@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from src.evaluation.exit_provenance import audit_exits, excluding_extreme
 
 from src.evaluation.walk_forward import (
     HORIZON, json_safe, portfolio_metrics, score_predictions, simulate_portfolios,
@@ -55,9 +56,14 @@ def replay(repo, models=None):
             mask=np.ones(len(benchmark),dtype=bool) if isinstance(period,str) else benchmark.date.dt.year.eq(period).to_numpy()
             frame=benchmark.loc[mask]
             metrics, _, orders=score_predictions(frame,scores[mask],scores[mask],scores[mask],rebalances)
-            portfolio=simulate_portfolios(orders, scheduled=[d for d in rebalances if frame.date.min() <= d <= frame.date.max()])
-            metrics['long']=portfolio_metrics(portfolio,'long')
-            metrics['long_short']=portfolio_metrics(portfolio,'spread')
+            schedule = [d for d in rebalances if frame.date.min() <= d <= frame.date.max()]
+            portfolio = simulate_portfolios(orders, scheduled=schedule)
+            _, _, restricted = score_predictions(excluding_extreme(frame), scores[mask], scores[mask], scores[mask], rebalances)
+            stress = simulate_portfolios(restricted, scheduled=schedule)
+            metrics['long'] = portfolio_metrics(portfolio, 'long')
+            metrics['long_short'] = portfolio_metrics(portfolio, 'spread')
+            metrics['exit_provenance'] = audit_exits(frame)
+            metrics['ex_post_extreme_cash_sensitivity'] = portfolio_metrics(stress, 'spread')
             result[tag][str(period)]=metrics
     return result
 
@@ -68,5 +74,7 @@ if __name__ == '__main__':
     parser.add_argument('--model', action='append')
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
+    if args.output.exists():
+        parser.error("Refusing to overwrite an existing result")
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(json_safe(replay(args.repo,args.model)), indent=2, allow_nan=False))
