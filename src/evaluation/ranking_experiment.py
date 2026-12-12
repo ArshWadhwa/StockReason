@@ -369,7 +369,7 @@ def run_experiment(repo, output, years, model_output, annual_filings=None):
             obs = cohort.excess.to_numpy() if calibrated is not None else None
             result, daily, orders = score_predictions(cohort,score,signal,price,rebalances,obs)
             result.update(trees=trees)
-            portfolio = simulate_portfolios(orders)
+            portfolio = simulate_portfolios(orders, scheduled=[d for d in rebalances if d.year == year])
             result.update(long=portfolio_metrics(portfolio,'long'),long_short=portfolio_metrics(portfolio,'spread'))
             if calibrated is not None:
                 measured = cohort.excess.notna().to_numpy()
@@ -453,7 +453,7 @@ def run_experiment(repo, output, years, model_output, annual_filings=None):
         daily=pd.concat([x[1] for x in items],ignore_index=True)
         non=daily.loc[daily.date.isin(rebalances),'ic']
         orders=[row for _,_,period in items for row in period]
-        portfolio=simulate_portfolios(orders)
+        portfolio=simulate_portfolios(orders, scheduled=[d for d in rebalances if d.year in years])
         res=dict(n=total,coverage=total/sum(v['denominator'] for v in stats),accuracy=accuracy,
                  base=base,acc_vs_base=accuracy-max(base,1-base),ic=daily.ic.mean(),nonoverlap_ic=non.mean(),
                  daily_ir=daily.ic.mean()/daily.ic.std(),nonoverlap_ir=non.mean()/non.std(),spread=daily.spread.mean(),

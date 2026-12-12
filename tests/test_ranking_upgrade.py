@@ -43,7 +43,7 @@ def test_formation_uses_observable_names_before_reading_labels():
     assert list(orders[0][1].index) == ['9']
     simulation = simulate_portfolios(orders)
     assert simulation.long_missing.iloc[0] == 1
-    np.testing.assert_allclose(simulation.long_net.iloc[0], -.0025)
+    np.testing.assert_allclose(simulation.long_net.iloc[0], 0.0)
 
 
 def test_named_schema_preserves_missing_values():

@@ -12,7 +12,7 @@ from src.evaluation.walk_forward import (
 )
 
 
-def replay(repo):
+def replay(repo, models=None):
     dates = pd.DatetimeIndex(pd.read_parquet(
         repo/'data/processed/canonical_panel.parquet', columns=['date']
     ).date.unique()).sort_values()
@@ -47,13 +47,15 @@ def replay(repo):
         if not col.startswith('pred_ret_'):
             continue
         tag=col.removeprefix('pred_ret_')
+        if models is not None and tag not in models:
+            continue
         scores=benchmark[col].to_numpy()
         result[tag] = {}
         for period in ('2024–2026',2024,2025,2026):
             mask=np.ones(len(benchmark),dtype=bool) if isinstance(period,str) else benchmark.date.dt.year.eq(period).to_numpy()
             frame=benchmark.loc[mask]
             metrics, _, orders=score_predictions(frame,scores[mask],scores[mask],scores[mask],rebalances)
-            portfolio=simulate_portfolios(orders)
+            portfolio=simulate_portfolios(orders, scheduled=[d for d in rebalances if frame.date.min() <= d <= frame.date.max()])
             metrics['long']=portfolio_metrics(portfolio,'long')
             metrics['long_short']=portfolio_metrics(portfolio,'spread')
             result[tag][str(period)]=metrics
@@ -63,7 +65,8 @@ def replay(repo):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=Path.cwd())
+    parser.add_argument('--model', action='append')
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
     args.output.parent.mkdir(parents=True,exist_ok=True)
-    args.output.write_text(json.dumps(json_safe(replay(args.repo)), indent=2, allow_nan=False))
+    args.output.write_text(json.dumps(json_safe(replay(args.repo,args.model)), indent=2, allow_nan=False))

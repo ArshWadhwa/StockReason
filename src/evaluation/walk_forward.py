@@ -75,32 +75,38 @@ def daily_statistics(frame, score, rebalances):
     return pd.DataFrame(daily, columns=['date', 'ic', 'spread']), orders
 
 
-def simulate_portfolios(orders, cost=ROUND_TRIP_COST):
-    """Use next-open holding returns, with explicit missing-price and turnover accounting."""
+def simulate_portfolios(orders, cost=ROUND_TRIP_COST, *, scheduled=None):
+    """Mark signed notional on each sleeve; no quote pair means an unfilled cash slot."""
+    by_date = {date: (long, short) for date, long, short in orders}
+    dates = sorted(by_date if scheduled is None else by_date.keys() | set(scheduled))
+    empty = pd.Series(dtype=float)
     records = []
-    weights = {'long': pd.Series(dtype=float), 'short': pd.Series(dtype=float)}
-    for date, long_returns, short_returns in orders:
-        record = {'date': date}
-        for name, returns in [('long', long_returns), ('short', short_returns)]:
-            signed = returns.fillna(0) * (1 if name == 'long' else -1)
-            target = pd.Series(1 / len(signed), index=signed.index)
-            previous, current = weights[name].align(target, fill_value=0)
-            traded = (current - previous).abs().sum()
-            gross = float(target.dot(signed))
-            weights[name] = target * (1 + signed) / (1 + gross) if 1 + gross > 0 else target
-            record[name + '_gross'] = gross
-            record[name + '_turnover'] = traded / 2
-            record[name + '_net'] = gross - traded * cost / 2
-            record[name + '_missing'] = int(returns.isna().sum())
-        for suffix in ('gross', 'net', 'turnover', 'missing'):
-            record['spread_' + suffix] = (record['long_' + suffix] + record['short_' + suffix]) / 2
+    drifted = {"long": empty, "short": empty}
+    for date in dates:
+        record = {"date": date}
+        for name, returns in zip(("long", "short"), by_date.get(date, (empty, empty))):
+            observed = returns[np.isfinite(returns) & returns.ge(-1)]
+            side = 1 if name == "long" else -1
+            signed_target = pd.Series(side / len(returns), index=observed.index) if len(returns) else empty
+            previous, current = drifted[name].align(signed_target, fill_value=0)
+            traded = float((current - previous).abs().sum())
+            gross = float(signed_target.dot(observed))
+            marked = signed_target * (1 + observed)
+            exit_traded = float(marked.abs().sum()) if date == dates[-1] else 0.0
+            net = gross - (traded + exit_traded) * cost / 2
+            drifted[name] = marked / (1 + net) if 1 + net > 0 else empty
+            total = marked.abs().sum()
+            record.update({
+                name + "_gross": gross, name + "_turnover": (traded + exit_traded) / 2,
+                name + "_net": net, name + "_missing": len(returns) - len(observed),
+                name + "_filled": len(observed),
+                name + "_largest_notional_share": float(marked.abs().max()/total) if total else np.nan,
+            })
+        for suffix in ("gross", "net", "turnover"):
+            record["spread_" + suffix] = (record["long_" + suffix] + record["short_" + suffix]) / 2
+        for suffix in ("missing", "filled"):
+            record["spread_" + suffix] = record["long_" + suffix] + record["short_" + suffix]
         records.append(record)
-    if records:
-        for name in ('long', 'short'):
-            records[-1][name + '_net'] -= cost / 2
-            records[-1][name + '_turnover'] += 0.5
-        for suffix in ('net', 'turnover'):
-            records[-1]['spread_' + suffix] = (records[-1]['long_' + suffix] + records[-1]['short_' + suffix]) / 2
     return pd.DataFrame(records)
 
 
@@ -117,7 +123,7 @@ def portfolio_metrics(returns, kind):
         periods=len(net), net=annualized(net), gross=annualized(gross),
         sharpe=net.mean()/net.std(ddof=1)*np.sqrt(periods) if len(net)>1 and net.std(ddof=1)>0 else np.nan,
         drawdown=(wealth/high-1).min(), turnover=returns[kind+'_turnover'].mean(),
-        missing=returns[kind+'_missing'].sum(),
+        missing=returns[kind+'_missing'].sum(), filled=returns[kind+'_filled'].sum(),
     )
 
 
