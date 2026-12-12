@@ -1,0 +1,15 @@
+inventory canonical
+Traceback (most recent call last):
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/inventory.py", line 116, in <module>
+    run()
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/inventory.py", line 81, in run
+    vals = iter(db.execute('select '+','.join(expr)+f' from {relation}').fetchone())
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_duckdb.OutOfMemoryException: Out of Memory Error: could not allocate block of size 382.9 MiB (516.4 MiB/858.3 MiB used)
+
+Possible solutions:
+* Reducing the number of threads (SET threads=X)
+* Disabling insertion-order preservation (SET preserve_insertion_order=false)
+* Increasing the memory limit (SET memory_limit='...GB')
+
+See also https://duckdb.org/docs/current/guides/performance/how_to_tune_workloads
