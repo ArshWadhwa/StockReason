@@ -83,3 +83,6 @@ scripts/fill_docx_report.py
 node_modules/
 frontend/dist/
 frontend/dist-ssr/
+
+# Local virtual environments can also be symlinks.
+.venv
