@@ -1,0 +1,14 @@
+{
+  "reason": "Correct the seeded ticker draw to be stable across score-producing treatments and record split counts",
+  "exact_agreement_of_all_per_cohort_ic_and_spread_statistics": {
+    "A-adjusted_early_42.json": true,
+    "A-adjusted_early_42_shuffled.json": true,
+    "C-quarterly_early_42.json": true,
+    "C-quarterly_early_42_shuffled.json": true,
+    "F-style_early_42.json": true,
+    "F-style_early_42_shuffled.json": true,
+    "G-micro_early_42.json": true,
+    "G-micro_early_42_shuffled.json": true
+  },
+  "selection_identical": true
+}

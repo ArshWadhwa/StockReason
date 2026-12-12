@@ -1,0 +1,242 @@
+{
+  "fits": [
+    [
+      2020,
+      "full",
+      245060,
+      80,
+      "shuffled",
+      {
+        "quarter_qoq_revenue_inr": 0,
+        "quarter_qoq_net_profit_inr": 0,
+        "quarter_qoq_ebitda_inr": 0,
+        "quarter_yoy_revenue_inr": 0,
+        "quarter_yoy_net_profit_inr": 0,
+        "quarter_yoy_ebitda_inr": 0,
+        "quarter_profit_margin": 0,
+        "quarter_ebitda_margin": 0,
+        "quarter_growth_surprise": 0
+      }
+    ],
+    [
+      2020,
+      "liquid",
+      94817,
+      80,
+      "shuffled",
+      {
+        "quarter_qoq_revenue_inr": 0,
+        "quarter_qoq_net_profit_inr": 0,
+        "quarter_qoq_ebitda_inr": 0,
+        "quarter_yoy_revenue_inr": 0,
+        "quarter_yoy_net_profit_inr": 0,
+        "quarter_yoy_ebitda_inr": 0,
+        "quarter_profit_margin": 0,
+        "quarter_ebitda_margin": 0,
+        "quarter_growth_surprise": 0
+      }
+    ],
+    [
+      2021,
+      "full",
+      272070,
+      80,
+      "shuffled",
+      {
+        "quarter_qoq_revenue_inr": 0,
+        "quarter_qoq_net_profit_inr": 0,
+        "quarter_qoq_ebitda_inr": 0,
+        "quarter_yoy_revenue_inr": 0,
+        "quarter_yoy_net_profit_inr": 0,
+        "quarter_yoy_ebitda_inr": 0,
+        "quarter_profit_margin": 0,
+        "quarter_ebitda_margin": 0,
+        "quarter_growth_surprise": 0
+      }
+    ],
+    [
+      2021,
+      "liquid",
+      105167,
+      80,
+      "shuffled",
+      {
+        "quarter_qoq_revenue_inr": 0,
+        "quarter_qoq_net_profit_inr": 0,
+        "quarter_qoq_ebitda_inr": 0,
+        "quarter_yoy_revenue_inr": 0,
+        "quarter_yoy_net_profit_inr": 0,
+        "quarter_yoy_ebitda_inr": 0,
+        "quarter_profit_margin": 0,
+        "quarter_ebitda_margin": 0,
+        "quarter_growth_surprise": 0
+      }
+    ],
+    [
+      2022,
+      "full",
+      297091,
+      80,
+      "shuffled",
+      {
+        "quarter_qoq_revenue_inr": 0,
+        "quarter_qoq_net_profit_inr": 0,
+        "quarter_qoq_ebitda_inr": 0,
+        "quarter_yoy_revenue_inr": 0,
+        "quarter_yoy_net_profit_inr": 0,
+        "quarter_yoy_ebitda_inr": 0,
+        "quarter_profit_margin": 0,
+        "quarter_ebitda_margin": 0,
+        "quarter_growth_surprise": 0
+      }
+    ],
+    [
+      2022,
+      "liquid",
+      114711,
+      80,
+      "shuffled",
+      {
+        "quarter_qoq_revenue_inr": 0,
+        "quarter_qoq_net_profit_inr": 0,
+        "quarter_qoq_ebitda_inr": 0,
+        "quarter_yoy_revenue_inr": 0,
+        "quarter_yoy_net_profit_inr": 0,
+        "quarter_yoy_ebitda_inr": 0,
+        "quarter_profit_margin": 0,
+        "quarter_ebitda_margin": 0,
+        "quarter_growth_surprise": 0
+      }
+    ],
+    [
+      2023,
+      "full",
+      324951,
+      80,
+      "shuffled",
+      {
+        "quarter_qoq_revenue_inr": 0,
+        "quarter_qoq_net_profit_inr": 0,
+        "quarter_qoq_ebitda_inr": 0,
+        "quarter_yoy_revenue_inr": 0,
+        "quarter_yoy_net_profit_inr": 0,
+        "quarter_yoy_ebitda_inr": 0,
+        "quarter_profit_margin": 0,
+        "quarter_ebitda_margin": 0,
+        "quarter_growth_surprise": 0
+      }
+    ],
+    [
+      2023,
+      "liquid",
+      124640,
+      48,
+      "shuffled",
+      {
+        "quarter_qoq_revenue_inr": 0,
+        "quarter_qoq_net_profit_inr": 0,
+        "quarter_qoq_ebitda_inr": 0,
+        "quarter_yoy_revenue_inr": 0,
+        "quarter_yoy_net_profit_inr": 0,
+        "quarter_yoy_ebitda_inr": 0,
+        "quarter_profit_margin": 0,
+        "quarter_ebitda_margin": 0,
+        "quarter_growth_surprise": 0
+      }
+    ]
+  ],
+  "full": {
+    "ic": 0.07806845908244918,
+    "nonoverlap_ic": 0.0714706404577961,
+    "decile_spread": 0.015500633719177297,
+    "paired_delta": 0.0019022553105597082,
+    "paired_ci95": [
+      -0.000348127231168732,
+      0.004251160888820571
+    ],
+    "paired_days": 994,
+    "annual_delta": {
+      "2020": 0.0074388582743646695,
+      "2021": -0.0017620171107069163,
+      "2022": 0.002887223707983707,
+      "2023": -0.00106829976653736
+    },
+    "annual_ic": {
+      "2020": 0.1037380059361934,
+      "2021": 0.060652412767602915,
+      "2022": 0.10828695225315818,
+      "2023": 0.038866293930426815
+    },
+    "covered_rows": 39419,
+    "covered_delta": {
+      "ic": 0.1005146326615065,
+      "nonoverlap_ic": 0.09234040510748122,
+      "decile_spread": 0.014238129001551374,
+      "paired_delta": 0.0029198146662845707,
+      "paired_ci95": [
+        -0.00440101594774979,
+        0.010099721919789847
+      ],
+      "paired_days": 994,
+      "annual_delta": {
+        "2020": 0.008978735602747515,
+        "2021": -0.00528551300219325,
+        "2022": 0.004141169762887972,
+        "2023": 0.0037538680070821084
+      },
+      "annual_ic": {
+        "2020": 0.13302253044986415,
+        "2021": 0.12992619119094326,
+        "2022": 0.07777091253895208,
+        "2023": 0.060491810842104206
+      }
+    }
+  },
+  "liquid": {
+    "ic": 0.05720583382226031,
+    "nonoverlap_ic": 0.05617725508668544,
+    "decile_spread": 0.017406084835600955,
+    "paired_delta": -0.00046743259127496296,
+    "paired_ci95": [
+      -0.0027863307063348036,
+      0.0020718733362966803
+    ],
+    "paired_days": 994,
+    "annual_delta": {
+      "2020": 0.0,
+      "2021": 0.005575908963855272,
+      "2022": -0.002528559196258906,
+      "2023": -0.004960856658907366
+    },
+    "annual_ic": {
+      "2020": 0.10845971726241327,
+      "2021": 0.045481210991999664,
+      "2022": 0.06572724159708096,
+      "2023": 0.007931113118319556
+    },
+    "covered_rows": 17104,
+    "covered_delta": {
+      "ic": 0.04867294810763694,
+      "nonoverlap_ic": 0.011780428472183697,
+      "decile_spread": 0.009854426116837922,
+      "paired_delta": 0.0024883229495506133,
+      "paired_ci95": [
+        -0.004848398315045105,
+        0.010915129901325921
+      ],
+      "paired_days": 994,
+      "annual_delta": {
+        "2020": 0.0,
+        "2021": 0.016653467648451346,
+        "2022": 0.000864280449878949,
+        "2023": -0.007605725676961804
+      },
+      "annual_ic": {
+        "2020": 0.0802353070210213,
+        "2021": 0.10575839648568201,
+        "2022": 0.009706109541464874,
+        "2023": -0.00192514002048239
+      }
+    }
+  }
+}

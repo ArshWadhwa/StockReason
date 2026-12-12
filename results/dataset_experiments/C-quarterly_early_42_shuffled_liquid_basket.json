@@ -1,0 +1,1336 @@
+{
+  "strategy": {
+    "beat_universe_median": {
+      "wins": 38,
+      "periods": 48,
+      "win_rate": 0.7916666666666666
+    },
+    "beat_nifty_50": {
+      "wins": 30,
+      "periods": 48,
+      "win_rate": 0.625
+    },
+    "long_short_positive": {
+      "wins": 31,
+      "periods": 48,
+      "win_rate": 0.6458333333333334
+    }
+  },
+  "random_equal_weight": {
+    "beat_universe_median": {
+      "wins": 33,
+      "periods": 48,
+      "win_rate": 0.6875
+    },
+    "beat_nifty_50": {
+      "wins": 25,
+      "periods": 48,
+      "win_rate": 0.5208333333333334
+    },
+    "long_short_positive": {
+      "wins": 23,
+      "periods": 48,
+      "win_rate": 0.4791666666666667
+    }
+  },
+  "return_type": "nominal close-to-close, observed members only after formation; missing outcomes never zero-filled",
+  "random_baseline": "one uniform equal-weight top and disjoint bottom decile per date, seed 42 plus date ordinal",
+  "periods": [
+    {
+      "date": "2020-01-01",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.03988870045255566,
+      "nifty_return": -0.012041879360763397,
+      "top_return": 0.0698295035666435,
+      "bottom_return": -0.008019307313413451,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.07784881088005695,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.0610397074543005,
+      "random_bottom_return": 0.02701600974907823,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.03402369770522227,
+        "observed_long": 40,
+        "observed_short": 39
+      }
+    },
+    {
+      "date": "2020-01-30",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.09427763833209751,
+      "nifty_return": -0.06929741423271829,
+      "top_return": -0.013560063910858766,
+      "bottom_return": -0.19844260298966612,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.18488253907880736,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.09415766761318727,
+      "random_bottom_return": -0.0680153980151517,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.02614226959803556,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-02-28",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.2973848987108656,
+      "nifty_return": -0.23246367755038277,
+      "top_return": -0.34530343897191174,
+      "bottom_return": -0.3673636886425435,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.02206024967063175,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.3026451691161397,
+      "random_bottom_return": -0.2765866684249506,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.02605850069118909,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-03-31",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.09785166583749894,
+      "nifty_return": 0.07829378507458351,
+      "top_return": 0.111142708397349,
+      "bottom_return": 0.10915162312274301,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.0019910852746059804,
+        "observed_long": 40,
+        "observed_short": 39
+      },
+      "random_top_return": 0.09880924434384611,
+      "random_bottom_return": 0.1432269256175746,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.0444176812737285,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-05-06",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.09691076247496799,
+      "nifty_return": 0.09397684834161657,
+      "top_return": 0.19458142847031545,
+      "bottom_return": 0.09745953670772527,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.09712189176259019,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.11668275911055434,
+      "random_bottom_return": 0.10331634345476373,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.013366415655790609,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-06-05",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.06149323940313778,
+      "nifty_return": 0.06127891778990868,
+      "top_return": 0.09211790421256955,
+      "bottom_return": 0.10038693835130622,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.00826903413873667,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.08264849176864388,
+      "random_bottom_return": 0.10278180246601001,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.02013331069736614,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-07-06",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.0029844632355093825,
+      "nifty_return": 0.03080735599363371,
+      "top_return": 0.09118990549188215,
+      "bottom_return": -0.036534375433698404,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.12772428092558055,
+        "observed_long": 39,
+        "observed_short": 40
+      },
+      "random_top_return": 0.042572855759824536,
+      "random_bottom_return": 0.03988030834020955,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.002692547419614985,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-08-04",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.07006725717979256,
+      "nifty_return": 0.03963407764583948,
+      "top_return": 0.0903436954579143,
+      "bottom_return": 0.13148849225777984,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.04114479679986553,
+        "observed_long": 39,
+        "observed_short": 40
+      },
+      "random_top_return": 0.08863484025953641,
+      "random_bottom_return": 0.07412677874701298,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.014508061512523429,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-09-02",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.014771622934888318,
+      "nifty_return": -0.010234053288903366,
+      "top_return": 0.04564633087778945,
+      "bottom_return": -0.07642060307993645,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.1220669339577259,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.0018594103666178668,
+      "random_bottom_return": 0.010289244881395154,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.012148655248013021,
+        "observed_long": 40,
+        "observed_short": 39
+      }
+    },
+    {
+      "date": "2020-10-01",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.022450396825396846,
+      "nifty_return": 0.022089979460192977,
+      "top_return": -0.0040926969514034715,
+      "bottom_return": -0.03312642295221794,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.02903372600081447,
+        "observed_long": 39,
+        "observed_short": 39
+      },
+      "random_top_return": 0.005957089383784317,
+      "random_bottom_return": -0.016334641014279793,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.022291730398064112,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-11-02",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.14237749005795863,
+      "nifty_return": 0.12379646855315118,
+      "top_return": 0.10932790019336025,
+      "bottom_return": 0.14757119312550962,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.03824329293214937,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.13213174873710487,
+      "random_bottom_return": 0.13058441059644954,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.00154733814065533,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2020-12-02",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.04894590681654942,
+      "nifty_return": 0.06899246973596407,
+      "top_return": 0.052650665105848225,
+      "bottom_return": 0.07081647153371737,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.018165806427869143,
+        "observed_long": 38,
+        "observed_short": 40
+      },
+      "random_top_return": 0.04736462056768552,
+      "random_bottom_return": 0.07568711421540887,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.02832249364772335,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2021-01-01",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.009114504738335194,
+      "nifty_return": 0.044894219023076554,
+      "top_return": 0.04485969457643533,
+      "bottom_return": 0.007062433365889337,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.03779726121054599,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.02389918842768373,
+      "random_bottom_return": 0.014507082321524093,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.009392106106159637,
+        "observed_long": 40,
+        "observed_short": 39
+      }
+    },
+    {
+      "date": "2021-02-02",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.0733516658076997,
+      "nifty_return": 0.04080803776258213,
+      "top_return": 0.12328742550993747,
+      "bottom_return": 0.06962707484454234,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.05366035066539514,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.11674743251417322,
+      "random_bottom_return": 0.10280239892988004,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.013945033584293179,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2021-03-03",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.04672990847752023,
+      "nifty_return": -0.03686962951784112,
+      "top_return": 0.02073986597417661,
+      "bottom_return": -0.03172184788020147,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.05246171385437808,
+        "observed_long": 39,
+        "observed_short": 40
+      },
+      "random_top_return": -0.005125711313440989,
+      "random_bottom_return": 0.007125522135752485,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.012251233449193474,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2021-04-06",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.016118294263989696,
+      "nifty_return": 0.009510701850716785,
+      "top_return": 0.042758686899781385,
+      "bottom_return": 0.062248000247682414,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.01948931334790103,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.04857246910385317,
+      "random_bottom_return": 0.016850519606333804,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.031721949497519365,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2021-05-07",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.09767242610309879,
+      "nifty_return": 0.061859267064438006,
+      "top_return": 0.06472050119311884,
+      "bottom_return": 0.13209066972340688,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.06737016853028804,
+        "observed_long": 40,
+        "observed_short": 38
+      },
+      "random_top_return": 0.14394681920995542,
+      "random_bottom_return": 0.11158354520054196,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.032363274009413454,
+        "observed_long": 40,
+        "observed_short": 38
+      }
+    },
+    {
+      "date": "2021-06-08",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.01616053780611737,
+      "nifty_return": 0.008865940160053487,
+      "top_return": 0.07796973053644825,
+      "bottom_return": 0.05375375303886267,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.024215977497585577,
+        "observed_long": 38,
+        "observed_short": 40
+      },
+      "random_top_return": 0.04952108108734878,
+      "random_bottom_return": 0.05689330800486216,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.00737222691751338,
+        "observed_long": 40,
+        "observed_short": 38
+      }
+    },
+    {
+      "date": "2021-07-07",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.008417711693374574,
+      "nifty_return": 0.022579200162944346,
+      "top_return": 0.02129636260906053,
+      "bottom_return": -0.013144964759267366,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.0344413273683279,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.007921266376914251,
+      "random_bottom_return": 0.012920599809405483,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.004999333432491232,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2021-08-06",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.003193527783691752,
+      "nifty_return": 0.06921329953715794,
+      "top_return": 0.03900236459546452,
+      "bottom_return": -0.056487109017986745,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.09548947361345127,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.02297076765047984,
+      "random_bottom_return": -0.01225057128578215,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.03522133893626199,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2021-09-07",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.04656028802830425,
+      "nifty_return": 0.024665795591263473,
+      "top_return": 0.04351799388056373,
+      "bottom_return": 0.07302523941323483,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.029507245532671096,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.06408812394274982,
+      "random_bottom_return": 0.05163463065717104,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.012453493285578779,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2021-10-07",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.006419488909921389,
+      "nifty_return": 0.014271804444540015,
+      "top_return": 0.019296767668271753,
+      "bottom_return": 0.01833898767198375,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.0009577799962880024,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.000629277556454521,
+      "random_bottom_return": 0.0041110815662725834,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.004740359122727104,
+        "observed_long": 38,
+        "observed_short": 39
+      }
+    },
+    {
+      "date": "2021-11-09",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.051703243795244325,
+      "nifty_return": -0.029228169118971414,
+      "top_return": -0.04660816248801461,
+      "bottom_return": -0.036287811940209205,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.010320350547805404,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.04458213896660888,
+      "random_bottom_return": -0.05783121340230722,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.013249074435698345,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2021-12-09",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.006374287343273055,
+      "nifty_return": 0.016889430232743585,
+      "top_return": 0.018218704997627257,
+      "bottom_return": -0.02827740224749655,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.046496107245123805,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.006504476171116746,
+      "random_bottom_return": 0.019771183377239383,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.013266707206122637,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-01-07",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.040525596825603305,
+      "nifty_return": -0.030649437911988264,
+      "top_return": -0.034878946922642054,
+      "bottom_return": -0.010468162103734116,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.02441078481890794,
+        "observed_long": 39,
+        "observed_short": 40
+      },
+      "random_top_return": -0.02877843990305855,
+      "random_bottom_return": -0.019758563059655784,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.009019876843402767,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-02-08",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.06562784909908748,
+      "nifty_return": -0.03891002124748433,
+      "top_return": -0.04594303468570643,
+      "bottom_return": -0.1084074157705448,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.06246438108483837,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.08440316594130401,
+      "random_bottom_return": -0.06758968722638523,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.016813478714918784,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-03-10",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.09788676236044647,
+      "nifty_return": 0.06508317631934424,
+      "top_return": 0.12580358337102715,
+      "bottom_return": 0.11487713136540216,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.01092645200562499,
+        "observed_long": 40,
+        "observed_short": 39
+      },
+      "random_top_return": 0.10187481986955453,
+      "random_bottom_return": 0.11281699876204301,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.010942178892488483,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-04-11",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.15943276363785397,
+      "nifty_return": -0.10708935028322886,
+      "top_return": -0.09204483221745345,
+      "bottom_return": -0.1945052551267225,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.10246042290926906,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.14882723618668758,
+      "random_bottom_return": -0.1592219624112609,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.010394726224573325,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-05-13",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.014949306473801327,
+      "nifty_return": -0.0004910610916877278,
+      "top_return": -0.006725519870852084,
+      "bottom_return": -0.017546980807770108,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.010821460936918024,
+        "observed_long": 40,
+        "observed_short": 38
+      },
+      "random_top_return": -0.020346333485028262,
+      "random_bottom_return": -0.014124292918048856,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.006222040566979406,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-06-13",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.03386619424427073,
+      "nifty_return": 0.017997477370437887,
+      "top_return": 0.04045833419038445,
+      "bottom_return": 0.02167822187193629,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.01878011231844816,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.01505960823308447,
+      "random_bottom_return": 0.009364529274593945,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.005695078958490526,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-07-12",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.07557216254086874,
+      "nifty_return": 0.09968055241098739,
+      "top_return": 0.09006019507288417,
+      "bottom_return": 0.08143778056535306,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.00862241450753111,
+        "observed_long": 40,
+        "observed_short": 39
+      },
+      "random_top_return": 0.05131545227606414,
+      "random_bottom_return": 0.06968796174917824,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.0183725094731141,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-08-11",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.058992460939176095,
+      "nifty_return": 0.023277126748400212,
+      "top_return": 0.023370648034831507,
+      "bottom_return": 0.08371451870261735,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.06034387066778585,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.05954028264291431,
+      "random_bottom_return": 0.04447535121726802,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.015064931425646293,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-09-13",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.0619126512982473,
+      "nifty_return": -0.058422700890825685,
+      "top_return": -0.051947407063927684,
+      "bottom_return": -0.08395051472588774,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.03200310766196006,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.04939652709365806,
+      "random_bottom_return": -0.05757028691049454,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.008173759816836476,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-10-13",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.023801540405969934,
+      "nifty_return": 0.08163995763226972,
+      "top_return": 0.026048155009321856,
+      "bottom_return": 0.05219921147872621,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.02615105646940435,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.04578454035039995,
+      "random_bottom_return": 0.021647227441749503,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.024137312908650448,
+        "observed_long": 40,
+        "observed_short": 39
+      }
+    },
+    {
+      "date": "2022-11-15",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.015490345805607042,
+      "nifty_return": 0.013959398001027523,
+      "top_return": 0.018851198309672655,
+      "bottom_return": 0.02534181127397054,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.006490612964297884,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.011604422007184544,
+      "random_bottom_return": 0.032272830933753105,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.02066840892656856,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2022-12-14",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.046606251155908995,
+      "nifty_return": -0.0429843855092602,
+      "top_return": -0.03264880307027833,
+      "bottom_return": -0.053991143666455965,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.021342340596177636,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.04725726188390285,
+      "random_bottom_return": -0.05328641430849033,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.006029152424587479,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-01-12",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.03798586572438167,
+      "nifty_return": -0.004888445192914093,
+      "top_return": -0.011719268354326297,
+      "bottom_return": -0.07834664332212338,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.06662737496779708,
+        "observed_long": 39,
+        "observed_short": 40
+      },
+      "random_top_return": -0.030574795510507815,
+      "random_bottom_return": -0.024473127500330576,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.006101668010177239,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-02-13",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.03504252500062299,
+      "nifty_return": -0.04494707541219345,
+      "top_return": -0.01800783381089973,
+      "bottom_return": -0.04394326170615033,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.0259354278952506,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.05437684922521282,
+      "random_bottom_return": -0.02963286520970187,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.02474398401551095,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-03-15",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.037622087099714596,
+      "nifty_return": 0.03809768323359686,
+      "top_return": 0.02021956652681263,
+      "bottom_return": 0.03583849801926115,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.015618931492448522,
+        "observed_long": 40,
+        "observed_short": 39
+      },
+      "random_top_return": 0.031091449024160174,
+      "random_bottom_return": 0.03891731485644983,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.007825865832289655,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-04-19",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.050334762089105256,
+      "nifty_return": 0.033183420539198316,
+      "top_return": 0.028518381735102183,
+      "bottom_return": 0.010916287479865826,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.01760209425523636,
+        "observed_long": 40,
+        "observed_short": 39
+      },
+      "random_top_return": 0.04789310016155707,
+      "random_bottom_return": 0.051170096457994786,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.003276996296437719,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-05-19",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.06955826902214035,
+      "nifty_return": 0.030326687117716356,
+      "top_return": 0.08017924615368592,
+      "bottom_return": 0.07295075355855313,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.007228492595132793,
+        "observed_long": 38,
+        "observed_short": 38
+      },
+      "random_top_return": 0.08010808271594254,
+      "random_bottom_return": 0.08495546313171791,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.004847380415775371,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-06-19",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.039570310129271036,
+      "nifty_return": 0.05746069631846584,
+      "top_return": 0.05797310297338115,
+      "bottom_return": 0.022643285266291825,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.03532981770708933,
+        "observed_long": 38,
+        "observed_short": 40
+      },
+      "random_top_return": 0.08423456502956021,
+      "random_bottom_return": 0.04611872322741001,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.038115841802150205,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-07-19",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.010105711056445754,
+      "nifty_return": -0.02636999113601335,
+      "top_return": 0.008062942151757874,
+      "bottom_return": 0.03293914110446612,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.024876198952708248,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.0377528437220364,
+      "random_bottom_return": 0.042058275495041826,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.004305431773005429,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-08-18",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.0638270575405735,
+      "nifty_return": 0.04262786016543063,
+      "top_return": 0.04124890369523508,
+      "bottom_return": 0.11729503048400744,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.07604612678877236,
+        "observed_long": 40,
+        "observed_short": 39
+      },
+      "random_top_return": 0.07637048601364622,
+      "random_bottom_return": 0.0671498404220208,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.009220645591625429,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-09-18",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": -0.0024492056054862266,
+      "nifty_return": -0.02526170785535853,
+      "top_return": -0.0019706287087874917,
+      "bottom_return": 0.043812013292965926,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.045782642001753415,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.01724548651211421,
+      "random_bottom_return": 0.0020012077839135583,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.019246694296027766,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-10-19",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.014018691588784993,
+      "nifty_return": 0.003531304122296408,
+      "top_return": 0.03950050840588076,
+      "bottom_return": 0.01086026306200286,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.028640245343877904,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": -0.009868099613952089,
+      "random_bottom_return": 0.03198524990874987,
+      "random_equal_weight": {
+        "beat_universe_median": false,
+        "beat_nifty_50": false,
+        "long_short_positive": false,
+        "spread": -0.041853349522701956,
+        "observed_long": 40,
+        "observed_short": 40
+      }
+    },
+    {
+      "date": "2023-11-20",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.044967832275960684,
+      "nifty_return": 0.07393878290976952,
+      "top_return": 0.06495046830208334,
+      "bottom_return": 0.04675862158937667,
+      "strategy": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.01819184671270667,
+        "observed_long": 39,
+        "observed_short": 39
+      },
+      "random_top_return": 0.04845175339057488,
+      "random_bottom_return": 0.044173461291548186,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": false,
+        "long_short_positive": true,
+        "spread": 0.004278292099026693,
+        "observed_long": 39,
+        "observed_short": 39
+      }
+    },
+    {
+      "date": "2023-12-20",
+      "basket_size": 40,
+      "count": 400,
+      "median_return": 0.08048792017508855,
+      "nifty_return": 0.02232844643077958,
+      "top_return": 0.07021484155274713,
+      "bottom_return": 0.14859089379484053,
+      "strategy": {
+        "beat_universe_median": false,
+        "beat_nifty_50": true,
+        "long_short_positive": false,
+        "spread": -0.0783760522420934,
+        "observed_long": 40,
+        "observed_short": 40
+      },
+      "random_top_return": 0.09106661868770595,
+      "random_bottom_return": 0.09000465230289524,
+      "random_equal_weight": {
+        "beat_universe_median": true,
+        "beat_nifty_50": true,
+        "long_short_positive": true,
+        "spread": 0.0010619663848107086,
+        "observed_long": 39,
+        "observed_short": 40
+      }
+    }
+  ]
+}

@@ -12,14 +12,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pyarrow as pa
-import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.evaluation.ranking_experiment import choose_count, fit_lgb, prepare, thin
 from src.evaluation.walk_forward import (
-    HORIZON, REALIZED, TARGET, daily_statistics, expanding_folds, json_safe,
-    portfolio_metrics, simulate_portfolios,
+    HORIZON, REALIZED, TARGET, expanding_folds, json_safe,
 )
 
 OUT = Path('results/dataset_experiments')
@@ -49,17 +46,22 @@ def basket_table(scored, score_col, schedule, benchmark, *, complete=True):
             continue
         outcomes = ranked[TARGET].to_numpy()
         n = len(outcomes)//10
+        random_outcomes = ranked.sort_values('symbol')[TARGET].to_numpy()
         draw = np.random.default_rng(42+day.toordinal()).permutation(len(outcomes))
         median = np.nanmedian(outcomes) if np.isfinite(outcomes).any() else np.nan
         market = benchmark.get(day, np.nan)
         selected = {
             'strategy': (outcomes[-n:], outcomes[:n]),
-            'random_equal_weight': (outcomes[draw[:n]], outcomes[draw[n:2*n]]),
+            'random_equal_weight': (random_outcomes[draw[:n]], random_outcomes[draw[n:2*n]]),
         }
-        row = {'date': day.date().isoformat(), 'basket_size': n, 'formation_rows': len(ranked)}
+        row = {'date': day.date().isoformat(), 'basket_size': n, 'count': len(ranked),
+               'median_return': median, 'nifty_return': market}
         for name, (long, short) in selected.items():
             one = long.mean() if complete else (np.nanmean(long) if np.isfinite(long).any() else np.nan)
             two = short.mean() if complete else (np.nanmean(short) if np.isfinite(short).any() else np.nan)
+            prefix = '' if name == 'strategy' else 'random_'
+            row[prefix+'top_return'] = one
+            row[prefix+'bottom_return'] = two
             row[name] = {
                 'beat_universe_median': bool(one > median) if np.isfinite(one) and np.isfinite(median) else None,
                 'beat_nifty_50': bool(one > market) if np.isfinite(one) and np.isfinite(market) else None,

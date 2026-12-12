@@ -1,0 +1,1606 @@
+{
+  "chosen": null,
+  "eligible": {},
+  "results": {
+    "A-adjusted": {
+      "status": "tested",
+      "feature_columns": [
+        "adjusted_label"
+      ],
+      "variants": {
+        "42": {
+          "fits": [
+            [
+              2020,
+              "full",
+              242856,
+              80,
+              "matched_nominal_fit"
+            ],
+            [
+              2020,
+              "full",
+              242856,
+              80,
+              "candidate",
+              {}
+            ],
+            [
+              2020,
+              "liquid",
+              94606,
+              80,
+              "matched_nominal_fit"
+            ],
+            [
+              2020,
+              "liquid",
+              94606,
+              80,
+              "candidate",
+              {}
+            ],
+            [
+              2021,
+              "full",
+              269543,
+              80,
+              "matched_nominal_fit"
+            ],
+            [
+              2021,
+              "full",
+              269543,
+              80,
+              "candidate",
+              {}
+            ],
+            [
+              2021,
+              "liquid",
+              104949,
+              80,
+              "matched_nominal_fit"
+            ],
+            [
+              2021,
+              "liquid",
+              104949,
+              80,
+              "candidate",
+              {}
+            ],
+            [
+              2022,
+              "full",
+              294245,
+              80,
+              "matched_nominal_fit"
+            ],
+            [
+              2022,
+              "full",
+              294245,
+              80,
+              "candidate",
+              {}
+            ],
+            [
+              2022,
+              "liquid",
+              114458,
+              80,
+              "matched_nominal_fit"
+            ],
+            [
+              2022,
+              "liquid",
+              114458,
+              80,
+              "candidate",
+              {}
+            ],
+            [
+              2023,
+              "full",
+              321978,
+              80,
+              "matched_nominal_fit"
+            ],
+            [
+              2023,
+              "full",
+              321978,
+              80,
+              "candidate",
+              {}
+            ],
+            [
+              2023,
+              "liquid",
+              124370,
+              48,
+              "matched_nominal_fit"
+            ],
+            [
+              2023,
+              "liquid",
+              124370,
+              48,
+              "candidate",
+              {}
+            ]
+          ],
+          "full": {
+            "ic": 0.07412593805552577,
+            "nonoverlap_ic": 0.06556691796398181,
+            "decile_spread": 0.013222907808271282,
+            "paired_delta": -0.002040265716363706,
+            "paired_ci95": [
+              -0.0035843264136845693,
+              -0.00047956389572726023
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.0020904935938528663,
+              "2021": -0.005224681621508747,
+              "2022": -0.0017734704687340733,
+              "2023": -0.003330434102992793
+            },
+            "annual_ic": {
+              "2020": 0.09838964125568159,
+              "2021": 0.05718974825680109,
+              "2022": 0.1036262580764404,
+              "2023": 0.03660415959397139
+            },
+            "adjusted_label_rows": 1067465,
+            "adjusted_label_ic": 0.07956386530615549,
+            "matched_nominal_adjusted_ic": 0.07964960977598992,
+            "matched_nominal_original_ic": 0.07455522379393105
+          },
+          "liquid": {
+            "ic": 0.05641958904867368,
+            "nonoverlap_ic": 0.05295923295117327,
+            "decile_spread": 0.016345816379410186,
+            "paired_delta": -0.001253677364861592,
+            "paired_ci95": [
+              -0.006288144262386183,
+              0.0024566448337208857
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": -0.00949136046814383,
+              "2021": 0.005660599267235294,
+              "2022": 0.005229229623173602,
+              "2023": -0.006321178973664974
+            },
+            "annual_ic": {
+              "2020": 0.09896835679426945,
+              "2021": 0.04556590129537968,
+              "2022": 0.07348503041651347,
+              "2023": 0.006570790803561956
+            },
+            "adjusted_label_rows": 394513,
+            "adjusted_label_ic": 0.058500522995812355,
+            "matched_nominal_adjusted_ic": 0.057930929898746715,
+            "matched_nominal_original_ic": 0.0558826712699867
+          }
+        },
+        "control": {
+          "fits": [
+            [
+              2020,
+              "full",
+              242856,
+              80,
+              "shuffled",
+              {}
+            ],
+            [
+              2020,
+              "liquid",
+              94606,
+              80,
+              "shuffled",
+              {}
+            ],
+            [
+              2021,
+              "full",
+              269543,
+              80,
+              "shuffled",
+              {}
+            ],
+            [
+              2021,
+              "liquid",
+              104949,
+              80,
+              "shuffled",
+              {}
+            ],
+            [
+              2022,
+              "full",
+              294245,
+              80,
+              "shuffled",
+              {}
+            ],
+            [
+              2022,
+              "liquid",
+              114458,
+              80,
+              "shuffled",
+              {}
+            ],
+            [
+              2023,
+              "full",
+              321978,
+              80,
+              "shuffled",
+              {}
+            ],
+            [
+              2023,
+              "liquid",
+              124370,
+              48,
+              "shuffled",
+              {}
+            ]
+          ],
+          "full": {
+            "ic": 0.07455920583617522,
+            "nonoverlap_ic": 0.06381139321405499,
+            "decile_spread": 0.013288917497718778,
+            "paired_delta": -0.001606997935714249,
+            "paired_ci95": [
+              -0.0036716876095002826,
+              0.0005944712011947403
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.004856616240030382,
+              "2021": -0.0039319475350021805,
+              "2022": -0.004646544868483782,
+              "2023": -0.0028201509126955324
+            },
+            "annual_ic": {
+              "2020": 0.1011557639018591,
+              "2021": 0.05848248234330766,
+              "2022": 0.1007531836766907,
+              "2023": 0.037114442784268654
+            },
+            "adjusted_label_rows": 1067465,
+            "adjusted_label_ic": 0.07975192797667141
+          },
+          "liquid": {
+            "ic": 0.05487944081530004,
+            "nonoverlap_ic": 0.04538925176119903,
+            "decile_spread": 0.015618076582085898,
+            "paired_delta": -0.002793825598235236,
+            "paired_ci95": [
+              -0.0059820970018305145,
+              9.419937838055962e-07
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": -0.006921178952995474,
+              "2021": 0.0006250125217437765,
+              "2022": -0.0005668170725355527,
+              "2023": -0.004257552926400832
+            },
+            "annual_ic": {
+              "2020": 0.1015385383094178,
+              "2021": 0.04053031454988816,
+              "2022": 0.06768898372080431,
+              "2023": 0.008634416850826093
+            },
+            "adjusted_label_rows": 394513,
+            "adjusted_label_ic": 0.056704163498895344
+          }
+        }
+      }
+    },
+    "C-quarterly": {
+      "status": "tested",
+      "feature_columns": [
+        "quarter_qoq_revenue_inr",
+        "quarter_qoq_net_profit_inr",
+        "quarter_qoq_ebitda_inr",
+        "quarter_yoy_revenue_inr",
+        "quarter_yoy_net_profit_inr",
+        "quarter_yoy_ebitda_inr",
+        "quarter_profit_margin",
+        "quarter_ebitda_margin",
+        "quarter_growth_surprise"
+      ],
+      "variants": {
+        "42": {
+          "fits": [
+            [
+              2020,
+              "full",
+              245060,
+              80,
+              "candidate",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2020,
+              "liquid",
+              94817,
+              80,
+              "candidate",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2021,
+              "full",
+              272070,
+              80,
+              "candidate",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2021,
+              "liquid",
+              105167,
+              80,
+              "candidate",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2022,
+              "full",
+              297091,
+              80,
+              "candidate",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2022,
+              "liquid",
+              114711,
+              80,
+              "candidate",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2023,
+              "full",
+              324951,
+              80,
+              "candidate",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2023,
+              "liquid",
+              124640,
+              48,
+              "candidate",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ]
+          ],
+          "full": {
+            "ic": 0.07806845908244918,
+            "nonoverlap_ic": 0.0714706404577961,
+            "decile_spread": 0.015500633719177297,
+            "paired_delta": 0.0019022553105597082,
+            "paired_ci95": [
+              -0.000348127231168732,
+              0.004251160888820571
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.0074388582743646695,
+              "2021": -0.0017620171107069163,
+              "2022": 0.002887223707983707,
+              "2023": -0.00106829976653736
+            },
+            "annual_ic": {
+              "2020": 0.1037380059361934,
+              "2021": 0.060652412767602915,
+              "2022": 0.10828695225315818,
+              "2023": 0.038866293930426815
+            },
+            "covered_rows": 39419,
+            "covered_delta": {
+              "ic": 0.1005146326615065,
+              "nonoverlap_ic": 0.09234040510748122,
+              "decile_spread": 0.014238129001551374,
+              "paired_delta": 0.0029198146662845707,
+              "paired_ci95": [
+                -0.00440101594774979,
+                0.010099721919789847
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": 0.008978735602747515,
+                "2021": -0.00528551300219325,
+                "2022": 0.004141169762887972,
+                "2023": 0.0037538680070821084
+              },
+              "annual_ic": {
+                "2020": 0.13302253044986415,
+                "2021": 0.12992619119094326,
+                "2022": 0.07777091253895208,
+                "2023": 0.060491810842104206
+              }
+            }
+          },
+          "liquid": {
+            "ic": 0.05720583382226031,
+            "nonoverlap_ic": 0.05617725508668544,
+            "decile_spread": 0.017406084835600955,
+            "paired_delta": -0.00046743259127496296,
+            "paired_ci95": [
+              -0.0027863307063348036,
+              0.0020718733362966803
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.0,
+              "2021": 0.005575908963855272,
+              "2022": -0.002528559196258906,
+              "2023": -0.004960856658907366
+            },
+            "annual_ic": {
+              "2020": 0.10845971726241327,
+              "2021": 0.045481210991999664,
+              "2022": 0.06572724159708096,
+              "2023": 0.007931113118319556
+            },
+            "covered_rows": 17104,
+            "covered_delta": {
+              "ic": 0.04867294810763694,
+              "nonoverlap_ic": 0.011780428472183697,
+              "decile_spread": 0.009854426116837922,
+              "paired_delta": 0.0024883229495506133,
+              "paired_ci95": [
+                -0.004848398315045105,
+                0.010915129901325921
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": 0.0,
+                "2021": 0.016653467648451346,
+                "2022": 0.000864280449878949,
+                "2023": -0.007605725676961804
+              },
+              "annual_ic": {
+                "2020": 0.0802353070210213,
+                "2021": 0.10575839648568201,
+                "2022": 0.009706109541464874,
+                "2023": -0.00192514002048239
+              }
+            }
+          }
+        },
+        "control": {
+          "fits": [
+            [
+              2020,
+              "full",
+              245060,
+              80,
+              "shuffled",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2020,
+              "liquid",
+              94817,
+              80,
+              "shuffled",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2021,
+              "full",
+              272070,
+              80,
+              "shuffled",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2021,
+              "liquid",
+              105167,
+              80,
+              "shuffled",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2022,
+              "full",
+              297091,
+              80,
+              "shuffled",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2022,
+              "liquid",
+              114711,
+              80,
+              "shuffled",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2023,
+              "full",
+              324951,
+              80,
+              "shuffled",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ],
+            [
+              2023,
+              "liquid",
+              124640,
+              48,
+              "shuffled",
+              {
+                "quarter_qoq_revenue_inr": 0,
+                "quarter_qoq_net_profit_inr": 0,
+                "quarter_qoq_ebitda_inr": 0,
+                "quarter_yoy_revenue_inr": 0,
+                "quarter_yoy_net_profit_inr": 0,
+                "quarter_yoy_ebitda_inr": 0,
+                "quarter_profit_margin": 0,
+                "quarter_ebitda_margin": 0,
+                "quarter_growth_surprise": 0
+              }
+            ]
+          ],
+          "full": {
+            "ic": 0.07806845908244918,
+            "nonoverlap_ic": 0.0714706404577961,
+            "decile_spread": 0.015500633719177297,
+            "paired_delta": 0.0019022553105597082,
+            "paired_ci95": [
+              -0.000348127231168732,
+              0.004251160888820571
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.0074388582743646695,
+              "2021": -0.0017620171107069163,
+              "2022": 0.002887223707983707,
+              "2023": -0.00106829976653736
+            },
+            "annual_ic": {
+              "2020": 0.1037380059361934,
+              "2021": 0.060652412767602915,
+              "2022": 0.10828695225315818,
+              "2023": 0.038866293930426815
+            },
+            "covered_rows": 39419,
+            "covered_delta": {
+              "ic": 0.1005146326615065,
+              "nonoverlap_ic": 0.09234040510748122,
+              "decile_spread": 0.014238129001551374,
+              "paired_delta": 0.0029198146662845707,
+              "paired_ci95": [
+                -0.00440101594774979,
+                0.010099721919789847
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": 0.008978735602747515,
+                "2021": -0.00528551300219325,
+                "2022": 0.004141169762887972,
+                "2023": 0.0037538680070821084
+              },
+              "annual_ic": {
+                "2020": 0.13302253044986415,
+                "2021": 0.12992619119094326,
+                "2022": 0.07777091253895208,
+                "2023": 0.060491810842104206
+              }
+            }
+          },
+          "liquid": {
+            "ic": 0.05720583382226031,
+            "nonoverlap_ic": 0.05617725508668544,
+            "decile_spread": 0.017406084835600955,
+            "paired_delta": -0.00046743259127496296,
+            "paired_ci95": [
+              -0.0027863307063348036,
+              0.0020718733362966803
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.0,
+              "2021": 0.005575908963855272,
+              "2022": -0.002528559196258906,
+              "2023": -0.004960856658907366
+            },
+            "annual_ic": {
+              "2020": 0.10845971726241327,
+              "2021": 0.045481210991999664,
+              "2022": 0.06572724159708096,
+              "2023": 0.007931113118319556
+            },
+            "covered_rows": 17104,
+            "covered_delta": {
+              "ic": 0.04867294810763694,
+              "nonoverlap_ic": 0.011780428472183697,
+              "decile_spread": 0.009854426116837922,
+              "paired_delta": 0.0024883229495506133,
+              "paired_ci95": [
+                -0.004848398315045105,
+                0.010915129901325921
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": 0.0,
+                "2021": 0.016653467648451346,
+                "2022": 0.000864280449878949,
+                "2023": -0.007605725676961804
+              },
+              "annual_ic": {
+                "2020": 0.0802353070210213,
+                "2021": 0.10575839648568201,
+                "2022": 0.009706109541464874,
+                "2023": -0.00192514002048239
+              }
+            }
+          }
+        }
+      }
+    },
+    "F-style": {
+      "status": "tested",
+      "feature_columns": [
+        "style_beta_500",
+        "style_beta_midcap",
+        "style_residual_21",
+        "style_idio_vol"
+      ],
+      "variants": {
+        "42": {
+          "fits": [
+            [
+              2020,
+              "full",
+              245060,
+              80,
+              "candidate",
+              {
+                "style_beta_500": 28,
+                "style_beta_midcap": 61,
+                "style_residual_21": 19,
+                "style_idio_vol": 50
+              }
+            ],
+            [
+              2020,
+              "liquid",
+              94817,
+              80,
+              "candidate",
+              {
+                "style_beta_500": 73,
+                "style_beta_midcap": 61,
+                "style_residual_21": 22,
+                "style_idio_vol": 46
+              }
+            ],
+            [
+              2021,
+              "full",
+              272070,
+              80,
+              "candidate",
+              {
+                "style_beta_500": 33,
+                "style_beta_midcap": 53,
+                "style_residual_21": 19,
+                "style_idio_vol": 41
+              }
+            ],
+            [
+              2021,
+              "liquid",
+              105167,
+              80,
+              "candidate",
+              {
+                "style_beta_500": 74,
+                "style_beta_midcap": 61,
+                "style_residual_21": 36,
+                "style_idio_vol": 47
+              }
+            ],
+            [
+              2022,
+              "full",
+              297091,
+              80,
+              "candidate",
+              {
+                "style_beta_500": 28,
+                "style_beta_midcap": 56,
+                "style_residual_21": 17,
+                "style_idio_vol": 52
+              }
+            ],
+            [
+              2022,
+              "liquid",
+              114711,
+              80,
+              "candidate",
+              {
+                "style_beta_500": 63,
+                "style_beta_midcap": 79,
+                "style_residual_21": 32,
+                "style_idio_vol": 53
+              }
+            ],
+            [
+              2023,
+              "full",
+              324951,
+              80,
+              "candidate",
+              {
+                "style_beta_500": 33,
+                "style_beta_midcap": 38,
+                "style_residual_21": 16,
+                "style_idio_vol": 64
+              }
+            ],
+            [
+              2023,
+              "liquid",
+              124640,
+              48,
+              "candidate",
+              {
+                "style_beta_500": 33,
+                "style_beta_midcap": 40,
+                "style_residual_21": 8,
+                "style_idio_vol": 41
+              }
+            ]
+          ],
+          "full": {
+            "ic": 0.07221457771755059,
+            "nonoverlap_ic": 0.06654547878142845,
+            "decile_spread": 0.012477739925638309,
+            "paired_delta": -0.00395162605433887,
+            "paired_ci95": [
+              -0.006597973870002997,
+              -0.0003586092175233429
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": -0.005244455207578868,
+              "2021": -0.0009415521633780504,
+              "2022": -0.004687246171732633,
+              "2023": -0.004920209750388262
+            },
+            "annual_ic": {
+              "2020": 0.09105469245424984,
+              "2021": 0.06147287771493178,
+              "2022": 0.10071248237344184,
+              "2023": 0.03501438394657591
+            },
+            "covered_rows": 1079914,
+            "covered_delta": {
+              "ic": 0.07102827393525697,
+              "nonoverlap_ic": 0.06541647992807974,
+              "decile_spread": 0.012120534173279985,
+              "paired_delta": -0.004032710546792571,
+              "paired_ci95": [
+                -0.006845675602581527,
+                -0.0003536094619345423
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": -0.005436263974109039,
+                "2021": -0.0005775551285366838,
+                "2022": -0.00483399667601218,
+                "2023": -0.005270369571171625
+              },
+              "annual_ic": {
+                "2020": 0.0906987310184958,
+                "2021": 0.05918626643987328,
+                "2022": 0.09908380023754283,
+                "2023": 0.03453271357311095
+              }
+            }
+          },
+          "liquid": {
+            "ic": 0.05518127116222885,
+            "nonoverlap_ic": 0.05262660977875733,
+            "decile_spread": 0.01470645116492208,
+            "paired_delta": -0.002491995251306415,
+            "paired_ci95": [
+              -0.006017177264742759,
+              0.003237300452978655
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.0005918149435801496,
+              "2021": 0.005064737273015265,
+              "2022": 0.0021533236114069025,
+              "2023": -0.01795227538584338
+            },
+            "annual_ic": {
+              "2020": 0.10905153220599342,
+              "2021": 0.04497003930115965,
+              "2022": 0.07040912440474675,
+              "2023": -0.005060305608616467
+            },
+            "covered_rows": 395917,
+            "covered_delta": {
+              "ic": 0.05515725542013031,
+              "nonoverlap_ic": 0.05252177883080092,
+              "decile_spread": 0.0150688006423237,
+              "paired_delta": -0.002383207450980294,
+              "paired_ci95": [
+                -0.005935002906573755,
+                0.0033158246936888223
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": 0.0005042136510121734,
+                "2021": 0.005319717409298346,
+                "2022": 0.0022601811136955734,
+                "2023": -0.017787743414764114
+              },
+              "annual_ic": {
+                "2020": 0.10831654711676783,
+                "2021": 0.04570324171117208,
+                "2022": 0.07070976407411315,
+                "2023": -0.005446680571409364
+              }
+            }
+          }
+        },
+        "control": {
+          "fits": [
+            [
+              2020,
+              "full",
+              245060,
+              80,
+              "shuffled",
+              {
+                "style_beta_500": 7,
+                "style_beta_midcap": 2,
+                "style_residual_21": 10,
+                "style_idio_vol": 5
+              }
+            ],
+            [
+              2020,
+              "liquid",
+              94817,
+              80,
+              "shuffled",
+              {
+                "style_beta_500": 10,
+                "style_beta_midcap": 11,
+                "style_residual_21": 36,
+                "style_idio_vol": 5
+              }
+            ],
+            [
+              2021,
+              "full",
+              272070,
+              80,
+              "shuffled",
+              {
+                "style_beta_500": 1,
+                "style_beta_midcap": 2,
+                "style_residual_21": 3,
+                "style_idio_vol": 2
+              }
+            ],
+            [
+              2021,
+              "liquid",
+              105167,
+              80,
+              "shuffled",
+              {
+                "style_beta_500": 3,
+                "style_beta_midcap": 11,
+                "style_residual_21": 23,
+                "style_idio_vol": 7
+              }
+            ],
+            [
+              2022,
+              "full",
+              297091,
+              80,
+              "shuffled",
+              {
+                "style_beta_500": 1,
+                "style_beta_midcap": 2,
+                "style_residual_21": 4,
+                "style_idio_vol": 0
+              }
+            ],
+            [
+              2022,
+              "liquid",
+              114711,
+              80,
+              "shuffled",
+              {
+                "style_beta_500": 5,
+                "style_beta_midcap": 6,
+                "style_residual_21": 26,
+                "style_idio_vol": 3
+              }
+            ],
+            [
+              2023,
+              "full",
+              324951,
+              80,
+              "shuffled",
+              {
+                "style_beta_500": 2,
+                "style_beta_midcap": 4,
+                "style_residual_21": 4,
+                "style_idio_vol": 0
+              }
+            ],
+            [
+              2023,
+              "liquid",
+              124640,
+              48,
+              "shuffled",
+              {
+                "style_beta_500": 0,
+                "style_beta_midcap": 1,
+                "style_residual_21": 4,
+                "style_idio_vol": 2
+              }
+            ]
+          ],
+          "full": {
+            "ic": 0.07691185893238243,
+            "nonoverlap_ic": 0.07139252293453306,
+            "decile_spread": 0.01571803876228958,
+            "paired_delta": 0.0007456551604929672,
+            "paired_ci95": [
+              -0.0010357027873438595,
+              0.0029393916850659857
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.006728899395564086,
+              "2021": -0.00036954970910334364,
+              "2022": -0.0027556393998041852,
+              "2023": -0.0007294899152157451
+            },
+            "annual_ic": {
+              "2020": 0.1030280470573928,
+              "2021": 0.062044880169206486,
+              "2022": 0.10264408914537028,
+              "2023": 0.039205103781748435
+            },
+            "covered_rows": 1079914,
+            "covered_delta": {
+              "ic": 0.0759179842200038,
+              "nonoverlap_ic": 0.07050689935616689,
+              "decile_spread": 0.015289281291709008,
+              "paired_delta": 0.000856999737954252,
+              "paired_ci95": [
+                -0.0009101807021587585,
+                0.0030509501809759393
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": 0.006966727481366932,
+                "2021": -0.0002669267609288617,
+                "2022": -0.0027496228557013567,
+                "2023": -0.000632736914039212
+              },
+              "annual_ic": {
+                "2020": 0.10310172247397176,
+                "2021": 0.0594968948074811,
+                "2022": 0.10116817405785367,
+                "2023": 0.03917034623024336
+              }
+            }
+          },
+          "liquid": {
+            "ic": 0.05616560653150303,
+            "nonoverlap_ic": 0.05127489126590914,
+            "decile_spread": 0.017064456573084676,
+            "paired_delta": -0.001507659882032246,
+            "paired_ci95": [
+              -0.004211578520391958,
+              0.0019196818191951277
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": -0.006054825531662717,
+              "2021": 0.005063901705960006,
+              "2022": 0.0021266186989169033,
+              "2023": -0.007138402232400493
+            },
+            "annual_ic": {
+              "2020": 0.10240489173075056,
+              "2021": 0.04496920373410439,
+              "2022": 0.07038241949225676,
+              "2023": 0.005753567544826422
+            },
+            "covered_rows": 395917,
+            "covered_delta": {
+              "ic": 0.05595433248409444,
+              "nonoverlap_ic": 0.05110332643304275,
+              "decile_spread": 0.01733657576855351,
+              "paired_delta": -0.0015861303870161679,
+              "paired_ci95": [
+                -0.004267461696704894,
+                0.0018364809359643175
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": -0.006350721915503921,
+                "2021": 0.005055404249625779,
+                "2022": 0.001978899332618813,
+                "2023": -0.006994873863348543
+              },
+              "annual_ic": {
+                "2020": 0.10146161155025174,
+                "2021": 0.045438928551499516,
+                "2022": 0.07042848229303639,
+                "2023": 0.005346188980006198
+              }
+            }
+          }
+        }
+      }
+    },
+    "G-micro": {
+      "status": "tested",
+      "feature_columns": [
+        "micro_open_gap",
+        "micro_range_turnover"
+      ],
+      "variants": {
+        "42": {
+          "fits": [
+            [
+              2020,
+              "full",
+              245060,
+              80,
+              "candidate",
+              {
+                "micro_open_gap": 12,
+                "micro_range_turnover": 38
+              }
+            ],
+            [
+              2020,
+              "liquid",
+              94817,
+              80,
+              "candidate",
+              {
+                "micro_open_gap": 14,
+                "micro_range_turnover": 30
+              }
+            ],
+            [
+              2021,
+              "full",
+              272070,
+              80,
+              "candidate",
+              {
+                "micro_open_gap": 9,
+                "micro_range_turnover": 42
+              }
+            ],
+            [
+              2021,
+              "liquid",
+              105167,
+              80,
+              "candidate",
+              {
+                "micro_open_gap": 18,
+                "micro_range_turnover": 37
+              }
+            ],
+            [
+              2022,
+              "full",
+              297091,
+              80,
+              "candidate",
+              {
+                "micro_open_gap": 10,
+                "micro_range_turnover": 25
+              }
+            ],
+            [
+              2022,
+              "liquid",
+              114711,
+              80,
+              "candidate",
+              {
+                "micro_open_gap": 22,
+                "micro_range_turnover": 31
+              }
+            ],
+            [
+              2023,
+              "full",
+              324951,
+              80,
+              "candidate",
+              {
+                "micro_open_gap": 4,
+                "micro_range_turnover": 34
+              }
+            ],
+            [
+              2023,
+              "liquid",
+              124640,
+              48,
+              "candidate",
+              {
+                "micro_open_gap": 9,
+                "micro_range_turnover": 30
+              }
+            ]
+          ],
+          "full": {
+            "ic": 0.07737494291689558,
+            "nonoverlap_ic": 0.07081737899641564,
+            "decile_spread": 0.01565483556380983,
+            "paired_delta": 0.0012087391450061168,
+            "paired_ci95": [
+              -0.000835346242672422,
+              0.004113021956050391
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.00975224378263648,
+              "2021": -0.002013684755704918,
+              "2022": -0.0010751015874285235,
+              "2023": -0.0019921126422407292
+            },
+            "annual_ic": {
+              "2020": 0.10605139144446521,
+              "2021": 0.06040074512260492,
+              "2022": 0.10432462695774593,
+              "2023": 0.037942481054723455
+            },
+            "covered_rows": 1090983,
+            "covered_delta": {
+              "ic": 0.0773697635494533,
+              "nonoverlap_ic": 0.07098817197540937,
+              "decile_spread": 0.015699512697444167,
+              "paired_delta": 0.0012092714569680708,
+              "paired_ci95": [
+                -0.0008450177726882623,
+                0.004101676983030259
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": 0.009782659662113084,
+                "2021": -0.0020194603966469347,
+                "2022": -0.0010777716505731023,
+                "2023": -0.002012605117543355
+              },
+              "annual_ic": {
+                "2020": 0.10613302141972233,
+                "2021": 0.06023384484851551,
+                "2022": 0.10440683621505534,
+                "2023": 0.03792331165293083
+              }
+            }
+          },
+          "liquid": {
+            "ic": 0.054421987452590664,
+            "nonoverlap_ic": 0.05020272172066237,
+            "decile_spread": 0.015531300804208633,
+            "paired_delta": -0.003251278960944619,
+            "paired_ci95": [
+              -0.005795200454978024,
+              -0.0003571265028611557
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": -0.008928521116232442,
+              "2021": -4.611304926002142e-05,
+              "2022": 0.003036953516893735,
+              "2023": -0.0070061479750468955
+            },
+            "annual_ic": {
+              "2020": 0.09953119614618083,
+              "2021": 0.039859188978884366,
+              "2022": 0.0712927543102336,
+              "2023": 0.005885821802180029
+            },
+            "covered_rows": 397590,
+            "covered_delta": {
+              "ic": 0.054414806558552596,
+              "nonoverlap_ic": 0.05020272172066237,
+              "decile_spread": 0.015537072558611508,
+              "paired_delta": -0.0032481482205114908,
+              "paired_ci95": [
+                -0.005793542804370651,
+                -0.00035754793535563577
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": -0.008922493081468537,
+                "2021": -4.611304926002142e-05,
+                "2022": 0.003036870757572389,
+                "2023": -0.006999589375283813
+              },
+              "annual_ic": {
+                "2020": 0.09953782208596837,
+                "2021": 0.039859188978884366,
+                "2022": 0.07130382085530221,
+                "2023": 0.005838862254711264
+              }
+            }
+          }
+        },
+        "control": {
+          "fits": [
+            [
+              2020,
+              "full",
+              245060,
+              80,
+              "shuffled",
+              {
+                "micro_open_gap": 2,
+                "micro_range_turnover": 1
+              }
+            ],
+            [
+              2020,
+              "liquid",
+              94817,
+              80,
+              "shuffled",
+              {
+                "micro_open_gap": 8,
+                "micro_range_turnover": 7
+              }
+            ],
+            [
+              2021,
+              "full",
+              272070,
+              80,
+              "shuffled",
+              {
+                "micro_open_gap": 0,
+                "micro_range_turnover": 0
+              }
+            ],
+            [
+              2021,
+              "liquid",
+              105167,
+              80,
+              "shuffled",
+              {
+                "micro_open_gap": 12,
+                "micro_range_turnover": 3
+              }
+            ],
+            [
+              2022,
+              "full",
+              297091,
+              80,
+              "shuffled",
+              {
+                "micro_open_gap": 2,
+                "micro_range_turnover": 2
+              }
+            ],
+            [
+              2022,
+              "liquid",
+              114711,
+              80,
+              "shuffled",
+              {
+                "micro_open_gap": 8,
+                "micro_range_turnover": 4
+              }
+            ],
+            [
+              2023,
+              "full",
+              324951,
+              80,
+              "shuffled",
+              {
+                "micro_open_gap": 0,
+                "micro_range_turnover": 1
+              }
+            ],
+            [
+              2023,
+              "liquid",
+              124640,
+              48,
+              "shuffled",
+              {
+                "micro_open_gap": 4,
+                "micro_range_turnover": 0
+              }
+            ]
+          ],
+          "full": {
+            "ic": 0.07768178395675358,
+            "nonoverlap_ic": 0.07213166401275578,
+            "decile_spread": 0.015813044449005022,
+            "paired_delta": 0.0015155801848641232,
+            "paired_ci95": [
+              -0.0012919445693948207,
+              0.00551012422739546
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": 0.011508670146755377,
+              "2021": -0.0017620171107069163,
+              "2022": -0.002523659737030317,
+              "2023": -0.001344919979628386
+            },
+            "annual_ic": {
+              "2020": 0.10780781780858409,
+              "2021": 0.060652412767602915,
+              "2022": 0.10287606880814415,
+              "2023": 0.03858967371733579
+            },
+            "covered_rows": 1090983,
+            "covered_delta": {
+              "ic": 0.07768721086511257,
+              "nonoverlap_ic": 0.072378468172471,
+              "decile_spread": 0.015937451313590912,
+              "paired_delta": 0.0015267187726273547,
+              "paired_ci95": [
+                -0.0012844751179043273,
+                0.0055426980743485295
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": 0.011543945017539695,
+                "2021": -0.0017478353408298386,
+                "2022": -0.0025145331197710024,
+                "2023": -0.001359545960160177
+              },
+              "annual_ic": {
+                "2020": 0.10789430677514893,
+                "2021": 0.06050546990433261,
+                "2022": 0.10297007474585745,
+                "2023": 0.038576370810314
+              }
+            }
+          },
+          "liquid": {
+            "ic": 0.05565711204878628,
+            "nonoverlap_ic": 0.049644359181853975,
+            "decile_spread": 0.01667304524015241,
+            "paired_delta": -0.0020161543647489954,
+            "paired_ci95": [
+              -0.004365149533493786,
+              0.0006351297266675368
+            ],
+            "paired_days": 994,
+            "annual_delta": {
+              "2020": -0.007013187907277047,
+              "2021": 0.006295581930744111,
+              "2022": 0.002494467133457851,
+              "2023": -0.009823846560360859
+            },
+            "annual_ic": {
+              "2020": 0.10144652935513623,
+              "2021": 0.04620088395888851,
+              "2022": 0.0707502679267977,
+              "2023": 0.0030681232168660658
+            },
+            "covered_rows": 397590,
+            "covered_delta": {
+              "ic": 0.05565047669758293,
+              "nonoverlap_ic": 0.049644359181853975,
+              "decile_spread": 0.016679200362200962,
+              "paired_delta": -0.0020124780814811476,
+              "paired_ci95": [
+                -0.004359238819103314,
+                0.0006351729130836864
+              ],
+              "paired_days": 994,
+              "annual_delta": {
+                "2020": -0.007007094256916508,
+                "2021": 0.006295581930744111,
+                "2022": 0.0024945574419125366,
+                "2023": -0.009815325303529063
+              },
+              "annual_ic": {
+                "2020": 0.1014532209105204,
+                "2021": 0.04620088395888851,
+                "2022": 0.07076150753964236,
+                "2023": 0.003023126326466014
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
