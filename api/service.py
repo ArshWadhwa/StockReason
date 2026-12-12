@@ -51,7 +51,7 @@ class StockReasonAPIService:
             return pred, None
         except Exception as exc:
             logger.warning("Could not initialize model_type=%s (%s); falling back to baseline.", mt, exc)
-            return self.predictor, f"Model '{mt}' unavailable in runtime ({exc}); fell back to NoChangeRandomWalk."
+            return self.predictor, f"Model {mt} unavailable; served NoChangeRandomWalk."
 
     def generate_forecast(
         self,

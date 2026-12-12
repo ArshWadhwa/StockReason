@@ -1,12 +1,19 @@
 """StockReason — FastAPI Production Intelligence Backend."""
 
 import logging
+import os
+import time
+import re
+from threading import Lock
+from typing import Literal
+from starlette.responses import JSONResponse
 from pathlib import Path
 from typing import Optional, Dict, Any
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from src.utils.calendar import parse_observation_date
 
 from api.data_hub import StockReasonDataHub
 from api.service import StockReasonAPIService
@@ -24,23 +31,64 @@ app = FastAPI(
 # Enable CORS for Frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[origin.strip() for origin in os.getenv("STOCKREASON_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if origin.strip() and origin.strip() != "*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 data_hub = StockReasonDataHub()
 service = StockReasonAPIService(data_hub=data_hub)
 
 
+ModelChoice = Literal["baseline", "lightgbm", "catboost", "best"]
+SYMBOL_PATTERN = r"[A-Z0-9][A-Z0-9&._-]{0,31}"
+_rate_lock = Lock()
+_rate_windows = {}
+_rate_enabled = os.getenv("STOCKREASON_RATE_LIMIT_ENABLED", "true").lower() in {"1", "true", "yes"}
+
+
+@app.middleware("http")
+async def request_boundary(request, call_next):
+    if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
+        parts = request.url.path.split("/")
+        if len(parts) > 3 and parts[2] == "stocks" and not re.fullmatch(SYMBOL_PATTERN, parts[3].upper()):
+            return JSONResponse({"detail": "Invalid symbol"}, status_code=422)
+        if _rate_enabled:
+            minute = int(time.monotonic() // 60)
+            peer = request.client.host if request.client else "local"
+            with _rate_lock:
+                if _rate_windows and next(iter(_rate_windows.values()))[0] != minute:
+                    _rate_windows.clear()
+                count = _rate_windows.get(peer, (minute, 0))[1]
+                if count >= 600:
+                    return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429,
+                                        headers={"Retry-After": "60"})
+                _rate_windows[peer] = minute, count + 1
+    return await call_next(request)
+
+
 class ForecastRequest(BaseModel):
     symbol: str
-    current_price: float = Field(..., gt=0)
+    current_price: float = Field(..., gt=0, allow_inf_nan=False)
     reference_date: Optional[str] = None
     horizon_days: int = Field(default=21, ge=1, le=126)
     features: Optional[Dict[str, float]] = None
-    model_type: str = Field(default="baseline")
+    model_type: ModelChoice = "baseline"
+
+    @field_validator("symbol")
+    @classmethod
+    def validate_symbol(cls, value):
+        if not re.fullmatch(SYMBOL_PATTERN, value.upper()):
+            raise ValueError("Invalid symbol")
+        return value
+
+    @field_validator("reference_date")
+    @classmethod
+    def validate_reference_date(cls, value):
+        if value is not None:
+            parse_observation_date(value)
+        return value
 
 
 @app.get("/api/health")
@@ -75,15 +123,15 @@ def create_forecast(req: ForecastRequest):
         raise HTTPException(status_code=404, detail="Unknown symbol") from None
     except Exception as e:
         logger.exception("Forecast generation error: %s", str(e))
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=500, detail="Forecast unavailable") from None
 
 
 @app.get("/api/stocks/{symbol}/forecast")
 def get_stock_forecast(
     symbol: str,
-    price: float = Query(..., gt=0),
+    price: float = Query(..., gt=0, allow_inf_nan=False),
     horizon: int = Query(default=21, ge=1, le=126),
-    model_type: str = Query(default="baseline"),
+    model_type: ModelChoice = Query(default="baseline"),
 ):
     try:
         return service.generate_forecast(
@@ -95,7 +143,7 @@ def get_stock_forecast(
     except KeyError:
         raise HTTPException(status_code=404, detail="Unknown symbol") from None
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=500, detail="Forecast unavailable") from None
 
 
 # ── Market, Stock & Decision Support Endpoints ──────────────────────────────
@@ -116,7 +164,7 @@ def get_stock_prices(ticker: str, days: int = Query(default=180, ge=5, le=1500))
     try:
         return data_hub.get_stock_prices(ticker, days=days)
     except KeyError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail="Unknown symbol") from None
 
 
 @app.get("/api/stocks/{ticker}/sentiment")
@@ -132,7 +180,7 @@ def get_stock_predictions(ticker: str):
     try:
         return data_hub.get_stock_predictions(ticker)
     except KeyError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail="Unknown symbol") from None
 
 
 @app.get("/api/stocks/{ticker}/signal")
@@ -140,15 +188,17 @@ def get_stock_signal(ticker: str):
     try:
         return data_hub.get_stock_signal(ticker)
     except KeyError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail="Unknown symbol") from None
 
 
 @app.get("/api/stocks/{ticker}/risk")
 def get_stock_risk(ticker: str, as_of: Optional[str] = None):
     try:
         return data_hub.get_stock_risk_profile(ticker, as_of=as_of)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid ISO date") from None
     except KeyError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail="Unknown symbol") from None
 
 
 @app.get("/api/signals/ranked")
