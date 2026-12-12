@@ -1,0 +1,11 @@
+{
+  "rows": 1965223,
+  "distinct_keys": 1965223,
+  "full_scored": 1965223,
+  "liquid_scored": 685200,
+  "liquid_missing_score": 0,
+  "nonliquid_with_liquid_score": 0,
+  "sessions": 1713,
+  "symbols": 1542,
+  "missing_outcome": 51800
+}
