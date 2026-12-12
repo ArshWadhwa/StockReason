@@ -160,7 +160,7 @@ export interface ForecastRequest {
 export interface ForecastResult {
   symbol: string;
   target_horizon_days: number;
-  target_trading_date: string;
+  target_trading_date: string | null;
   reference_close_price: number;
   predicted_price: number;
   predicted_return: number;
@@ -172,7 +172,7 @@ export interface ForecastResult {
   price_prediction_interval_80?: [number, number] | null;
   price_prediction_interval_90?: [number, number] | null;
   probability_positive_return?: number | null;
-  warnings: string[];
+  warnings: Array<string | { code: string }>;
 }
 
 export interface ConformalIntervalItem {
@@ -195,7 +195,7 @@ export interface StockRiskProfile {
   as_of_date: string;
   current_price: number;
   horizon_days: number;
-  target_trading_date: string;
+  target_trading_date: string | null;
   volatility_latest: {
     trailing_60d_pct: number;
     ewma_94_pct: number;

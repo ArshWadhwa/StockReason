@@ -129,6 +129,8 @@ class StockReasonPredictor:
         target_date = get_target_trading_date(start_date=reference_date, horizon_days=horizon)
         model = self.lgb_model or self.cb_model
         warnings = []
+        if target_date is None:
+            warnings.append("Target date is unavailable beyond observed exchange sessions.")
         pred_ret = 0.0
         model_name = "NoChangeRandomWalk"
         status = "STATISTICAL_BASELINE_FALLBACK"
