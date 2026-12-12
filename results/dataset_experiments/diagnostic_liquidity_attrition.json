@@ -1,0 +1,110 @@
+{
+  "vendor_comparison_days": 1697,
+  "vendor_mean_size": 400.0,
+  "panel_mean_size": 400.0,
+  "mean_intersection": 364.80494991160873,
+  "mean_jaccard": 0.838882915232773,
+  "isin_multiple_tickers": 453,
+  "inactivity_definition": "Last canonical bar more than 60 calendar days before panel end. Ex-post sensitivity only.",
+  "inactive_symbols": 539,
+  "inactive_by_last_bar_year": {
+    "2010": 1,
+    "2011": 24,
+    "2012": 22,
+    "2013": 34,
+    "2014": 30,
+    "2015": 36,
+    "2016": 28,
+    "2017": 37,
+    "2018": 43,
+    "2019": 43,
+    "2020": 42,
+    "2021": 27,
+    "2022": 39,
+    "2023": 39,
+    "2024": 33,
+    "2025": 31,
+    "2026": 30
+  },
+  "inactive_last_labeled_count": 539,
+  "last_labeled_return_median": 0.019607843137255054,
+  "last_labeled_return_mean": 0.04335009472926298,
+  "sensitivity": {
+    "full": {
+      "before_ic": 0.0882390043058601,
+      "after_ic": 0.08629109453594691,
+      "after_basket": {
+        "beat_universe_median": {
+          "wins": 66,
+          "periods": 81,
+          "win_rate": 0.8148148148148148
+        },
+        "beat_nifty_50": {
+          "wins": 56,
+          "periods": 79,
+          "win_rate": 0.7088607594936709
+        },
+        "long_short_positive": {
+          "wins": 53,
+          "periods": 81,
+          "win_rate": 0.654320987654321
+        }
+      },
+      "after_random_basket": {
+        "beat_universe_median": {
+          "wins": 74,
+          "periods": 81,
+          "win_rate": 0.9135802469135802
+        },
+        "beat_nifty_50": {
+          "wins": 52,
+          "periods": 79,
+          "win_rate": 0.6582278481012658
+        },
+        "long_short_positive": {
+          "wins": 39,
+          "periods": 81,
+          "win_rate": 0.48148148148148145
+        }
+      }
+    },
+    "liquid": {
+      "before_ic": 0.0658681508747619,
+      "after_ic": 0.0650855018771587,
+      "after_basket": {
+        "beat_universe_median": {
+          "wins": 59,
+          "periods": 81,
+          "win_rate": 0.7283950617283951
+        },
+        "beat_nifty_50": {
+          "wins": 48,
+          "periods": 79,
+          "win_rate": 0.6075949367088608
+        },
+        "long_short_positive": {
+          "wins": 52,
+          "periods": 81,
+          "win_rate": 0.6419753086419753
+        }
+      },
+      "after_random_basket": {
+        "beat_universe_median": {
+          "wins": 62,
+          "periods": 81,
+          "win_rate": 0.7654320987654321
+        },
+        "beat_nifty_50": {
+          "wins": 53,
+          "periods": 79,
+          "win_rate": 0.6708860759493671
+        },
+        "long_short_positive": {
+          "wins": 46,
+          "periods": 81,
+          "win_rate": 0.5679012345679012
+        }
+      }
+    }
+  }
+}

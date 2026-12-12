@@ -1,0 +1,65 @@
+{
+  "21": {
+    "close": {
+      "comparable": 4424705,
+      "absolute_gap_over_1e-5": 361039,
+      "mean_absolute_gap": 0.002177622563063139
+    },
+    "raw_close": {
+      "comparable": 4424705,
+      "absolute_gap_over_1e-5": 361039,
+      "mean_absolute_gap": 0.002177622563063139
+    },
+    "adj_close": {
+      "comparable": 4424705,
+      "absolute_gap_over_1e-5": 0,
+      "mean_absolute_gap": 0.0
+    },
+    "adjusted_at_vendor_factor_change": {
+      "comparable": 361546,
+      "absolute_gap_over_1e-5": 0
+    }
+  },
+  "63": {
+    "close": {
+      "comparable": 4333594,
+      "absolute_gap_over_1e-5": 1027599,
+      "mean_absolute_gap": 0.006856366349616111
+    },
+    "raw_close": {
+      "comparable": 4333594,
+      "absolute_gap_over_1e-5": 1027599,
+      "mean_absolute_gap": 0.006856366349616111
+    },
+    "adj_close": {
+      "comparable": 4333594,
+      "absolute_gap_over_1e-5": 0,
+      "mean_absolute_gap": 0.0
+    },
+    "adjusted_at_vendor_factor_change": {
+      "comparable": 1028710,
+      "absolute_gap_over_1e-5": 0
+    }
+  },
+  "126": {
+    "close": {
+      "comparable": 4197799,
+      "absolute_gap_over_1e-5": 1814661,
+      "mean_absolute_gap": 0.014898841702925115
+    },
+    "raw_close": {
+      "comparable": 4197799,
+      "absolute_gap_over_1e-5": 1814661,
+      "mean_absolute_gap": 0.014898841702925115
+    },
+    "adj_close": {
+      "comparable": 4197799,
+      "absolute_gap_over_1e-5": 0,
+      "mean_absolute_gap": 0.0
+    },
+    "adjusted_at_vendor_factor_change": {
+      "comparable": 1815785,
+      "absolute_gap_over_1e-5": 0
+    }
+  }
+}

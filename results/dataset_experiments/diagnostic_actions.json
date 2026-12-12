@@ -1,0 +1,22 @@
+{
+  "total": 9354,
+  "up": 3137,
+  "down": 6217,
+  "classification_by_adjusted_status": {
+    "bonus": {
+      "below_nominal_threshold": 9,
+      "still_extreme": 0,
+      "unverified": 0
+    },
+    "no_structural_action_matched": {
+      "below_nominal_threshold": 117,
+      "still_extreme": 8741,
+      "unverified": 467
+    },
+    "rights": {
+      "below_nominal_threshold": 0,
+      "still_extreme": 20,
+      "unverified": 0
+    }
+  }
+}

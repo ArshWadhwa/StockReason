@@ -1,0 +1,32 @@
+{
+  "delivery": {
+    "delivery_pct": {
+      "sampled": 8204,
+      "matched_keys": 8204,
+      "both_known": 8204,
+      "raw_mismatch": 0,
+      "after_times_100_mismatch": 8204
+    },
+    "volume": {
+      "sampled": 8204,
+      "matched_keys": 8204,
+      "both_known": 8204,
+      "raw_mismatch": 0,
+      "after_times_100_mismatch": 8204
+    }
+  },
+  "cross_exchange": {
+    "paired_quotes": 6832,
+    "abs_price_gap_over_1pct": 593,
+    "median_absolute_relative_gap": 0.0011809994193752726
+  },
+  "bse_isins_absent_from_nse_history": 232,
+  "index_csv_names": {
+    "NIFTY 50": 2843,
+    "NIFTY AUTO": 2843,
+    "NIFTY BANK": 2843,
+    "NIFTY FMCG": 2843,
+    "NIFTY IT": 2843,
+    "NIFTY PHARMA": 2843
+  }
+}

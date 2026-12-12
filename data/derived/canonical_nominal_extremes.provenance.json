@@ -1,0 +1,10 @@
+{
+  "source_manifest": "results/dataset_experiments/protected.sha256",
+  "sources": [
+    "data/processed/canonical_panel.parquet",
+    "data/indian-markets/actions/nse_*.parquet",
+    "data/indian-markets/prices_adjusted/nse_*.parquet"
+  ],
+  "computation": "Classify nominal 21-session returns >=1 or <=-0.5 by matching ex-date in (date, realized] and ISIN. Exact ticker is a fallback only for actions lacking an ISIN. A match is evidence of an action, not proof of attribution.",
+  "script": "scripts/dataset_value/diagnostics.py"
+}

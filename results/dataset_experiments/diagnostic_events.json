@@ -1,0 +1,55 @@
+{
+  "rows": 517737,
+  "non_null_dissemination": 517737,
+  "disagree_on_next_open": 3608,
+  "eligible_timing_before_identity": 495158,
+  "broadcast_after_dissemination": 0,
+  "flag_check_after_dissemination": 9067,
+  "ai_summary_nonnull": 8670,
+  "ai_reader_nonnull": 8670,
+  "events_with_verified_prices": 241792,
+  "windows": {
+    "results": {
+      "windows": 5078,
+      "isins": 1027,
+      "mean_excess": -0.008945516762374522,
+      "median_excess": -0.020756183204771128,
+      "positive_share": 0.41217014572666405
+    },
+    "dividend": {
+      "windows": 2239,
+      "isins": 710,
+      "mean_excess": 0.010694034687823711,
+      "median_excess": -0.005163656132703531,
+      "positive_share": 0.4734256364448414
+    },
+    "buyback": {
+      "windows": 140,
+      "isins": 34,
+      "mean_excess": -0.022529463344266892,
+      "median_excess": -0.02309249381905165,
+      "positive_share": 0.35714285714285715
+    },
+    "orders": {
+      "windows": 1319,
+      "isins": 180,
+      "mean_excess": -0.009079587728355381,
+      "median_excess": -0.028115025718324804,
+      "positive_share": 0.38514025777103866
+    },
+    "board": {
+      "windows": 10800,
+      "isins": 1075,
+      "mean_excess": -0.0036357338792587152,
+      "median_excess": -0.018097009898187688,
+      "positive_share": 0.42185185185185187
+    },
+    "pledge_insider": {
+      "windows": 0,
+      "isins": 0,
+      "mean_excess": null,
+      "median_excess": null,
+      "positive_share": null
+    }
+  }
+}

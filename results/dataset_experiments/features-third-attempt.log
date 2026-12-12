@@ -1,0 +1,12 @@
+Price labels and independent microstructure built
+Lagged stock-specific index features built
+Traceback (most recent call last):
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/features.py", line 213, in <module>
+    run()
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/features.py", line 192, in run
+    quarter = quarterly_signals(filings)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/features.py", line 106, in quarterly_signals
+    current = np.array([getattr(row,k) for k in financial], dtype=float)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: float() argument must be a string or a real number, not 'NAType'

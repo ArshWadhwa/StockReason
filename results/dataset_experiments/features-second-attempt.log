@@ -1,0 +1,37 @@
+Price labels and independent microstructure built
+Lagged stock-specific index features built
+Traceback (most recent call last):
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/features.py", line 212, in <module>
+    run()
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/features.py", line 190, in run
+    filings, mapping = first_known_quarters(pd.read_parquet(QUARTER),h1,h2,sessions,set(price.symbol.cat.categories))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/features.py", line 77, in first_known_quarters
+    df.loc[df.symbol.isna(),'symbol'] = df.row_id.map(by_isin).where(lambda x:x.isin(canonical))
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/indexing.py", line 1010, in __setitem__
+    iloc._setitem_with_indexer(indexer, value, self.name)
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/indexing.py", line 2651, in _setitem_with_indexer
+    self._setitem_with_indexer_split_path(indexer, value, name)
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/indexing.py", line 2693, in _setitem_with_indexer_split_path
+    self._setitem_single_column(ilocs[0], value, pi)
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/indexing.py", line 2898, in _setitem_single_column
+    self.obj._mgr.column_setitem(loc, plane_indexer, value)
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/internals/managers.py", line 1568, in column_setitem
+    new_mgr = col_mgr.setitem((idx,), value)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/internals/managers.py", line 625, in setitem
+    return self.apply("setitem", indexer=indexer, value=value)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/internals/managers.py", line 456, in apply
+    applied = getattr(b, f)(**kwargs)
+              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/internals/blocks.py", line 1793, in setitem
+    target[indexer] = value
+    ~~~~~~^^^^^^^^^
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/arrays/arrow/array.py", line 3115, in __setitem__
+    value = self._validate_setitem_value(value)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aryan/Documents/AI Projects/StockReason/.venv/lib/python3.12/site-packages/pandas/core/arrays/string_arrow.py", line 354, in _validate_setitem_value
+    raise TypeError(
+TypeError: Invalid value for dtype 'str'. Value should be a string or missing value (or array of those).

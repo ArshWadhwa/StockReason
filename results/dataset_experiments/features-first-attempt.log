@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/features.py", line 212, in <module>
+    run()
+  File "/Users/aryan/Documents/AI Projects/StockReason/scripts/dataset_value/features.py", line 177, in run
+    price.nominal.notna() & price.isin.notna() & price.isin.ne('') & price.isin.eq(observed.isin.to_numpy())
+                            ^^^^^^^^^^^^^^^^
+AttributeError: 'function' object has no attribute 'notna'

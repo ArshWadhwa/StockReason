@@ -1,0 +1,920 @@
+{
+  "quarterly_numeric_bse_rows": 3705,
+  "quarterly_numeric_bse_codes": 516,
+  "quarterly_report_same_as_end_by_source": {
+    "exchange filing": 1542,
+    "exchange filing + news": 809,
+    "news report": 15
+  },
+  "quarterly_any_feature_symbols": 132,
+  "quarterly_any_feature_stock_days": 72870,
+  "quarterly_any_feature_by_year": {
+    "2019": {
+      "stock_days": 3145,
+      "symbols": 24
+    },
+    "2020": {
+      "stock_days": 4909,
+      "symbols": 36
+    },
+    "2021": {
+      "stock_days": 6315,
+      "symbols": 47
+    },
+    "2022": {
+      "stock_days": 13723,
+      "symbols": 80
+    },
+    "2023": {
+      "stock_days": 14472,
+      "symbols": 93
+    },
+    "2024": {
+      "stock_days": 11185,
+      "symbols": 85
+    },
+    "2025": {
+      "stock_days": 10718,
+      "symbols": 82
+    },
+    "2026": {
+      "stock_days": 8403,
+      "symbols": 70
+    }
+  },
+  "brsr_sample": {
+    "brsr_P1.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 3,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 3,
+        "c2": 3,
+        "c3": 3,
+        "c4": 3,
+        "c5": 0,
+        "c6": 0,
+        "c7": 0,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P1"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P1"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P1"
+        }
+      ]
+    },
+    "brsr_P2.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 3,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 2,
+        "c2": 3,
+        "c3": 3,
+        "c4": 3,
+        "c5": 0,
+        "c6": 0,
+        "c7": 0,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P2"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P2"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P2"
+        }
+      ]
+    },
+    "brsr_P3.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 3,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 2,
+        "c2": 2,
+        "c3": 3,
+        "c4": 2,
+        "c5": 3,
+        "c6": 2,
+        "c7": 2,
+        "c8": 1,
+        "c9": 3,
+        "c10": 2,
+        "c11": 2,
+        "c12": 1,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P3"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P3"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P3"
+        }
+      ]
+    },
+    "brsr_P4.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 3,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 3,
+        "c2": 3,
+        "c3": 3,
+        "c4": 3,
+        "c5": 3,
+        "c6": 0,
+        "c7": 0,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P4"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P4"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P4"
+        }
+      ]
+    },
+    "brsr_P5.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 3,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 2,
+        "c2": 3,
+        "c3": 2,
+        "c4": 2,
+        "c5": 3,
+        "c6": 2,
+        "c7": 2,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 1
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P5"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P5"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P5"
+        }
+      ]
+    },
+    "brsr_P6.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 3,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 3,
+        "c2": 3,
+        "c3": 3,
+        "c4": 0,
+        "c5": 0,
+        "c6": 0,
+        "c7": 0,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P6"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P6"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P6"
+        }
+      ]
+    },
+    "brsr_P7.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 0,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 3,
+        "c2": 3,
+        "c3": 3,
+        "c4": 0,
+        "c5": 0,
+        "c6": 0,
+        "c7": 0,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P7"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P7"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P7"
+        }
+      ]
+    },
+    "brsr_P8.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 3,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 1,
+        "c2": 1,
+        "c3": 1,
+        "c4": 1,
+        "c5": 1,
+        "c6": 1,
+        "c7": 1,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P8"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P8"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P8"
+        }
+      ]
+    },
+    "brsr_P9.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 3,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 1,
+        "c2": 2,
+        "c3": 1,
+        "c4": 1,
+        "c5": 2,
+        "c6": 1,
+        "c7": 1,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P9"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P9"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "P9"
+        }
+      ]
+    },
+    "brsr_files_log.csv.gz": {
+      "columns": [
+        "file",
+        "start_page",
+        "end_page",
+        "tables",
+        "status"
+      ],
+      "non_null_in_first_three": {
+        "file": 3,
+        "start_page": 3,
+        "end_page": 3,
+        "tables": 3,
+        "status": 3
+      },
+      "sample_identifier_fields": [
+        {},
+        {},
+        {}
+      ]
+    },
+    "brsr_section_A.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 0,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 3,
+        "c2": 3,
+        "c3": 3,
+        "c4": 0,
+        "c5": 0,
+        "c6": 0,
+        "c7": 0,
+        "c8": 0,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "A"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "A"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "A"
+        }
+      ]
+    },
+    "brsr_section_B.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 0,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 3,
+        "c2": 2,
+        "c3": 2,
+        "c4": 2,
+        "c5": 2,
+        "c6": 2,
+        "c7": 2,
+        "c8": 2,
+        "c9": 2,
+        "c10": 2,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "B"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "B"
+        },
+        {
+          "symbol": "63MOONS",
+          "fy": "2024-2025",
+          "section": "B"
+        }
+      ]
+    },
+    "brsr_unclassified.csv.gz": {
+      "columns": [
+        "symbol",
+        "fy",
+        "section",
+        "indicator_type",
+        "pdf_page",
+        "table_no",
+        "row_no",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "method",
+        "qc"
+      ],
+      "non_null_in_first_three": {
+        "symbol": 3,
+        "fy": 3,
+        "section": 3,
+        "indicator_type": 2,
+        "pdf_page": 3,
+        "table_no": 3,
+        "row_no": 3,
+        "c1": 2,
+        "c2": 2,
+        "c3": 2,
+        "c4": 2,
+        "c5": 2,
+        "c6": 2,
+        "c7": 1,
+        "c8": 1,
+        "c9": 0,
+        "c10": 0,
+        "c11": 0,
+        "c12": 0,
+        "c13": 0,
+        "c14": 0,
+        "c15": 0,
+        "method": 3,
+        "qc": 0
+      },
+      "sample_identifier_fields": [
+        {
+          "symbol": "AARTIDRUGS",
+          "fy": "2024-2025",
+          "section": "unclassified"
+        },
+        {
+          "symbol": "AARTIIND",
+          "fy": "2025-2026",
+          "section": "unclassified"
+        },
+        {
+          "symbol": "AARTIIND",
+          "fy": "2025-2026",
+          "section": "unclassified"
+        }
+      ]
+    }
+  }
+}

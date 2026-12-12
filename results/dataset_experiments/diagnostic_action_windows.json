@@ -1,0 +1,68 @@
+{
+  "21": {
+    "rights": {
+      "windows": 3594,
+      "raw_disagreements": 164,
+      "adjusted_disagreements": 0
+    },
+    "split": {
+      "windows": 547,
+      "raw_disagreements": 547,
+      "adjusted_disagreements": 0
+    },
+    "bonus": {
+      "windows": 6776,
+      "raw_disagreements": 6671,
+      "adjusted_disagreements": 0
+    },
+    "demerger": {
+      "windows": 1539,
+      "raw_disagreements": 106,
+      "adjusted_disagreements": 0
+    }
+  },
+  "63": {
+    "rights": {
+      "windows": 10618,
+      "raw_disagreements": 1188,
+      "adjusted_disagreements": 0
+    },
+    "split": {
+      "windows": 1086,
+      "raw_disagreements": 1086,
+      "adjusted_disagreements": 0
+    },
+    "bonus": {
+      "windows": 19886,
+      "raw_disagreements": 19603,
+      "adjusted_disagreements": 0
+    },
+    "demerger": {
+      "windows": 4527,
+      "raw_disagreements": 1256,
+      "adjusted_disagreements": 0
+    }
+  },
+  "126": {
+    "rights": {
+      "windows": 20619,
+      "raw_disagreements": 4944,
+      "adjusted_disagreements": 0
+    },
+    "split": {
+      "windows": 1583,
+      "raw_disagreements": 1583,
+      "adjusted_disagreements": 0
+    },
+    "bonus": {
+      "windows": 38351,
+      "raw_disagreements": 38052,
+      "adjusted_disagreements": 0
+    },
+    "demerger": {
+      "windows": 8848,
+      "raw_disagreements": 4409,
+      "adjusted_disagreements": 0
+    }
+  }
+}

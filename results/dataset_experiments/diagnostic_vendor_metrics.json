@@ -1,0 +1,24 @@
+{
+  "scope": "canonical rows matched to NSE vendor metrics in 2025",
+  "rows": 306061,
+  "ret_252d": {
+    "comparable": 276384,
+    "match_at_rtol_1e-5_atol_1e-5": 243617
+  },
+  "ret_ytd": {
+    "comparable": 297966,
+    "match_at_rtol_1e-5_atol_1e-5": 1436
+  },
+  "pct_off_52w_high": {
+    "comparable": 285432,
+    "match_at_rtol_1e-5_atol_1e-5": 268988
+  },
+  "pct_off_52w_low": {
+    "comparable": 285432,
+    "match_at_rtol_1e-5_atol_1e-5": 266175
+  },
+  "avg_turnover_20d": {
+    "comparable": 304507,
+    "match_at_rtol_1e-5_atol_1e-5": 300459
+  }
+}

@@ -1,0 +1,126 @@
+[
+  {
+    "wide_rows": 64187,
+    "wide_rows_matching_any_flat_version_on_common_measures": 64187,
+    "qoq_rows_joined_wide": 64187,
+    "common_level_mismatches": {
+      "promoter_pct": 0,
+      "fii_pct": 0,
+      "dii_pct": 0,
+      "public_pct": 0,
+      "total_shares": 0
+    },
+    "promoter_d1q_adjacent_row_mismatches": 0,
+    "promoter_d4q_adjacent_row_mismatches": 0,
+    "fii_d1q_adjacent_row_mismatches": 0,
+    "fii_d4q_adjacent_row_mismatches": 0,
+    "dii_d1q_adjacent_row_mismatches": 0,
+    "dii_d4q_adjacent_row_mismatches": 0
+  },
+  {
+    "fin_bank_wide.csv.gz": {
+      "period_types": {
+        "fiscal": 865
+      },
+      "rows_by_end_year": {
+        "2009": 27,
+        "2010": 33,
+        "2011": 33,
+        "2012": 35,
+        "2013": 38,
+        "2014": 38,
+        "2015": 40,
+        "2016": 44,
+        "2017": 49,
+        "2018": 45,
+        "2019": 50,
+        "2020": 56,
+        "2021": 56,
+        "2022": 63,
+        "2023": 63,
+        "2024": 66,
+        "2025": 66,
+        "2026": 63
+      },
+      "notes_nonempty": 462,
+      "notes_marked_by_restatement_fill_regex": 349
+    },
+    "fin_core_wide.csv.gz": {
+      "period_types": {
+        "fiscal": 27584,
+        "calendar_year": 457,
+        "irregular": 19
+      },
+      "rows_by_end_year": {
+        "2009": 414,
+        "2010": 914,
+        "2011": 1035,
+        "2012": 1122,
+        "2013": 1122,
+        "2014": 1189,
+        "2015": 1330,
+        "2016": 1426,
+        "2017": 1507,
+        "2018": 1583,
+        "2019": 1646,
+        "2020": 1764,
+        "2021": 1903,
+        "2022": 2000,
+        "2023": 2165,
+        "2024": 2308,
+        "2025": 2357,
+        "2026": 2275
+      },
+      "notes_nonempty": 21390,
+      "notes_marked_by_restatement_fill_regex": 18207
+    },
+    "fin_insurer_wide.csv.gz": {
+      "period_types": {
+        "fiscal": 123
+      },
+      "rows_by_end_year": {
+        "2016": 1,
+        "2017": 8,
+        "2018": 10,
+        "2019": 10,
+        "2020": 10,
+        "2021": 11,
+        "2022": 13,
+        "2023": 14,
+        "2024": 14,
+        "2025": 16,
+        "2026": 16
+      },
+      "notes_nonempty": 86,
+      "notes_marked_by_restatement_fill_regex": 70
+    },
+    "fin_nbfc_wide.csv.gz": {
+      "period_types": {
+        "fiscal": 1170,
+        "calendar_year": 1
+      },
+      "rows_by_end_year": {
+        "2009": 10,
+        "2010": 30,
+        "2011": 36,
+        "2012": 39,
+        "2013": 41,
+        "2014": 43,
+        "2015": 49,
+        "2016": 54,
+        "2017": 63,
+        "2018": 72,
+        "2019": 74,
+        "2020": 83,
+        "2021": 85,
+        "2022": 85,
+        "2023": 97,
+        "2024": 102,
+        "2025": 103,
+        "2026": 105
+      },
+      "notes_nonempty": 384,
+      "notes_marked_by_restatement_fill_regex": 372
+    }
+  }
+]
