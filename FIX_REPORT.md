@@ -5,7 +5,7 @@
 Work is on local branch `fix/audit-2026-12`. The existing dirty ranking upgrade was recorded in baseline commit `09c4768` on the repair branch, before any repair changes. Main and remote refs were left alone.
 Existing data, native weights, legacy models, archived prediction tapes, saved ranking JSON and the audit were outside the edit set. The only new path in data is its requested Markdown contract. The corrected outputs are under a new subdirectory. No forecasting artifacts were retrained and no data or packages were downloaded.
 
-Baseline suite: **28 passed in 22.33s**. Final suite: **54 passed in 22.67s**. The local npm-installed TypeScript checker and Oxlint exited zero.
+Baseline suite: **28 passed in 22.33s**. Final suite in the installed checkout: **54 passed in 51.95s**. The local npm-installed TypeScript checker and Oxlint exited zero.
 
 ## Finding status
 
@@ -195,6 +195,12 @@ On the full archived F8 tape and the first-tape-session 21-session schedule, the
 - Ran `python scripts/archive_benchmark_report.py` against the preserved archive. Ran `python -m src.evaluation.legacy_replay --model F8_direct_log --output <new-path>` and `python scripts/win_rate_report.py --output results/ranking_upgrade/corrected/basket_win_rate.json`.
 - Ran `sh scripts/check_offline.sh`, `git diff 09c4768 --check`, and a source-only search for the removed calibration counts, fallback Sharpe, demo prices, estimated trades and Monte Carlo Dropout label. The application source search returned no matches.
 - The prior API tests were kept. Assertions were corrected where they required the unsafe behavior: pre-approval BUY/HOLD/AVOID, a nonempty unverified backtest, always-healthy/active flags, and transaction costs for an unavailable, unfilled leg. The same-date fixture now supplies a synthetic hash-verified manifest.
+
+## Final checkout and environment verification
+
+A staging symlink to the local virtual environment was accidentally included in the first repair commit. The local fast-forward replaced the ignored environment directory with a self-referencing link. Commit `ac78d29` removed the link from Git and added a rule to ignore both directory and symlink layouts. The checkout environment was then rebuilt from the pinned lock with the existing local uv cache. Offline sync resolved and installed all 98 locked packages. No packages were downloaded.
+
+Reran `sh scripts/check_offline.sh` in the restored checkout. It returned 54 passing tests, successful TypeScript compilation and successful Oxlint. Ran `shasum -a 256 -c` against before/after digests for the audit, canonical panel, serving native weights and calibration, original benchmark JSON, saved ranking and replay JSON, and archived predictions. All ten checks matched. The repair diff adds the data contract and new corrected outputs while preserving existing research evidence.
 
 ## Priority risks still open
 
