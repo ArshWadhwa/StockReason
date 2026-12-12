@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from src.utils.calendar import parse_observation_date
 
+from api.dashboard import DashboardUnavailable, dashboard_store, router as dashboard_router
 from api.data_hub import StockReasonDataHub
 from api.service import StockReasonAPIService
 from src.utils.config import RESULTS_FIGURES_DIR
@@ -25,6 +26,10 @@ logger = logging.getLogger("stockreason_api")
 
 @asynccontextmanager
 async def lifespan(app):
+    try:
+        app.state.dashboard_store.verified(force=True)
+    except DashboardUnavailable as error:
+        logger.warning("Dashboard bundle unavailable: %s", error)
     try:
         data_hub.dataset_manifest()
     except Exception:
@@ -37,6 +42,9 @@ app = FastAPI(
     description="Multi-Horizon Quantitative Forecasting & Decision Support API for Indian Equity Markets",
     version="0.14.0", lifespan=lifespan,
 )
+
+app.state.dashboard_store = dashboard_store
+app.include_router(dashboard_router)
 
 # Enable CORS for Frontend
 app.add_middleware(

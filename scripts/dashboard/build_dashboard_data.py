@@ -17,6 +17,7 @@ import warnings
 import duckdb
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -72,6 +73,13 @@ def clean(value):
 
 def write(path, obj):
     path.write_text(json.dumps(clean(obj), allow_nan=False, ensure_ascii=False, separators=(',',':'))+'\n')
+
+
+def publish_unavailable(output, manifest):
+    with TemporaryDirectory(dir=output) as scratch:
+        temporary=Path(scratch)/'manifest.json'
+        write(temporary,manifest)
+        temporary.replace(output/'manifest.json')
 
 
 def iso(value):
@@ -166,7 +174,7 @@ def fold_lineage(db, root, as_of):
     chosen=pd.DataFrame({'date':sessions[::10]})
     db.register('fit_grid',chosen)
     result=db.execute(f'SELECT max(date) FROM read_parquet(?) JOIN fit_grid USING(date) WHERE date < ? AND target_realization_date_21d < ? AND is_nominal_target_valid_21d AND {TARGET} IS NOT NULL',
-                      [path,embargo.to_pydatetime(),cutoff.to_pydatetime()]).fetchone()[0]
+                      [path,embargo.to_pydatetime(),cutoff.to_pydatetime()]).fetchall()[0][0]
     db.unregister('fit_grid')
     return {'year':cutoff.year,'model':MODEL,'calendar_training_end':iso(cutoff-pd.Timedelta(days=1)),
             'last_fit_observation':iso(result),'embargo_starts':iso(embargo),'horizon':HORIZON}
@@ -203,7 +211,7 @@ def limits_data(root, db):
     registered=registry['features']
     present=sorted(set(registered)-set(fields['absent_from_schema']))
     quoted=', '.join(f'count("{k}")' for k in present)
-    total,*counts=db.execute(f'SELECT count(*), {quoted} FROM read_parquet(?)',[str(root/PANEL)]).fetchone()
+    total,*counts=db.execute(f'SELECT count(*), {quoted} FROM read_parquet(?)',[str(root/PANEL)]).fetchall()[0]
     nonnull=dict(zip(present,counts))
     family=[{'name':family_id,'registered':len(row['features']),
              'physical':sum(f in nonnull for f in row['features']),
@@ -285,6 +293,41 @@ def pilot_data(root, include_intervals):
                   'headline_rows':len(news),'sentiment_rows':len(tone),'excluded_headlines':len(news)-len(safe)}
 
 
+def source_facts(root, paths, db, evidence):
+    """Read metadata without loading source frames for the request-time service."""
+    facts={}
+    for name in paths:
+        path=root/name
+        record={}
+        if path.suffix=='.parquet':
+            parquet=pq.ParquetFile(path)
+            names=parquet.schema_arrow.names
+            record['rows']=parquet.metadata.num_rows
+            field=next((k for k in ('date','Date','timestamp') if k in names),None)
+            if field:
+                limit=db.execute(f'SELECT max("{field}") FROM read_parquet(?)',[str(path)]).fetchall()[0][0]
+                record['as_of']=iso(limit)
+        elif path.suffix=='.json':
+            raw=read(root,name)
+            if name==REGISTRY:
+                record['rows']=len(raw['features'])
+                stamp=raw.get('execution_date')
+                if stamp and re.match(r'^\d{4}-\d{2}-\d{2}',str(stamp)):
+                    record['as_of']=iso(stamp)
+            else:
+                record['as_of']=evidence['end']
+                if 'overall' in raw:
+                    record['rows']=len(raw['overall'])
+                elif 'periods' in raw.get('full',{}):
+                    record['rows']=sum(len(raw[c]['periods']) for c in COHORTS)
+                elif 'results' in raw:
+                    record['rows']=len(raw['results'])
+                else:
+                    record['rows']=len(raw)
+        facts[name]=record
+    return facts
+
+
 def build(root, output, include_intervals=True):
     output.mkdir(parents=True,exist_ok=True)
     script_commit=subprocess.check_output(['git','log','-1','--format=%H','--','scripts/dashboard/build_dashboard_data.py'],cwd=ROOT,text=True).strip()
@@ -296,7 +339,7 @@ def build(root, output, include_intervals=True):
     if tape.empty:
         manifest={'version':2,'status':'unavailable','reason':'The saved score tape is missing or contains no observations.',
                   'built_at':built_at,'build_commit':script_commit,'artifacts':{},'sources':{}}
-        write(output/'manifest.json',manifest)
+        publish_unavailable(output,manifest)
         return manifest
     if tape.duplicated(['date','symbol']).any() or tape.score_full.notna().sum()==0:
         raise ValueError('Score tape cannot form a unique full-universe snapshot')
@@ -320,6 +363,8 @@ def build(root, output, include_intervals=True):
         evidence=study_evidence(root,tape,bins)
         limits=limits_data(root,db)
         pilot,pilot_stats=pilot_data(root,include_intervals)
+        for path, facts in source_facts(root,sources,db,evidence).items():
+            source_map[path].update(facts)
         db.close()
         write(tmp/'rankings_latest.json',{'cohorts':ranks,'prior_date':prior,'bands':BANDS})
         write(tmp/'evidence.json',evidence)
@@ -348,7 +393,9 @@ def build(root, output, include_intervals=True):
             source_map[path]['rows']=n
         manifest={'version':2,'status':'available','as_of':latest,'built_at':built_at,'build_commit':script_commit,
                   'sources':source_map,'freshness_sources':source_dates,'lineage':lineage,'counts':counts,'prices':prices,
-                  'artifacts':{name:{'sha256':sha(tmp/name),'rows':rows,'as_of':latest} for name,rows in records.items()}}
+                  'artifacts':{name:{'sha256':sha(tmp/name),'rows':rows,
+                                     'as_of':pilot_stats['news'] if name=='pilot.json' else latest}
+                               for name,rows in records.items()}}
         for name in records:
             (tmp/name).replace(output/name)
         write(tmp/'manifest.json',manifest)
@@ -364,7 +411,7 @@ if __name__=='__main__':
         result=build(ROOT,args.output)
     except (OSError,ValueError,KeyError,duckdb.Error) as error:
         args.output.mkdir(parents=True,exist_ok=True)
-        write(args.output/'manifest.json',{'version':2,'status':'unavailable','reason':f'Build failed: {type(error).__name__}.',
+        publish_unavailable(args.output,{'version':2,'status':'unavailable','reason':f'Build failed: {type(error).__name__}.',
                                             'built_at':datetime.now(UTC).isoformat(),'artifacts':{},'sources':{}})
         print(error,file=sys.stderr)
         raise SystemExit(1) from error
