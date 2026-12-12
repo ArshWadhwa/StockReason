@@ -137,9 +137,9 @@ def ranking_material(root, db, tape, market_paths, output):
         raise ValueError('Latest liquid flags disagree with feature snapshot')
     snapshot=snapshot.drop(columns='liquid')
     db.register('active',active)
-    db.execute('CREATE TEMP TABLE latest_quotes AS SELECT v.symbol, v.series, v.isin, v.name, v.close, v.date close_date FROM read_parquet(?) v JOIN active USING (symbol) JOIN read_parquet(?) p ON v.symbol=p.symbol AND v.series=p.series AND v.date=p.date WHERE v.date=? QUALIFY count(*) OVER (PARTITION BY v.symbol)=1',
+    db.execute('CREATE TEMP TABLE latest_quotes AS SELECT v.symbol, v.series, v.isin, v.name, v.close, v.turnover turnover_value, v.date close_date FROM read_parquet(?) v JOIN active USING (symbol) JOIN read_parquet(?) p ON v.symbol=p.symbol AND v.series=p.series AND v.date=p.date WHERE v.date=? QUALIFY count(*) OVER (PARTITION BY v.symbol)=1',
                [str(market_paths[-1]),str(root/PANEL),latest.date()])
-    quotes=db.sql('SELECT symbol, name, close, close_date FROM latest_quotes').df()
+    quotes=db.sql('SELECT symbol, name, close, turnover_value, close_date FROM latest_quotes').df()
     snapshot=snapshot.merge(quotes,on='symbol',how='left',validate='one_to_one')
     ranks={}; bins={}; counts={}
     with sqlite3.connect(output/'stock_history.sqlite') as history:
@@ -316,10 +316,13 @@ def source_facts(root, paths, db, evidence):
                     record['as_of']=iso(stamp)
             else:
                 record['as_of']=evidence['end']
+                if name in (STUDY, EXP+'late_selection.json'):
+                    record['as_of']='2023' if name==STUDY else None
                 if 'overall' in raw:
                     record['rows']=len(raw['overall'])
                 elif 'periods' in raw.get('full',{}):
                     record['rows']=sum(len(raw[c]['periods']) for c in COHORTS)
+                    record['as_of']=max(raw[c]['periods'][-1]['date'] for c in COHORTS)
                 elif 'results' in raw:
                     record['rows']=len(raw['results'])
                 else:

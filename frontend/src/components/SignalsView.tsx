@@ -90,7 +90,7 @@ export const SignalsView: React.FC<SignalsViewProps> = ({ signal, prediction, lo
             <div>
               <div className="ledger-panel-title">Interactive Forecast & National Stock Exchange Calendar Simulator</div>
               <div style={{ fontSize: '12px', color: 'var(--dash-muted)' }}>
-                Runs live <code style={{ fontFamily: 'var(--mono)' }}>POST /api/forecast</code> with nominal price reconstruction, National Stock Exchange holiday skipping, and automatic fail-safe fallback
+                Replays an archived scenario through <code style={{ fontFamily: 'var(--mono)' }}>POST /api/forecast</code> with nominal price reconstruction, National Stock Exchange holiday skipping, and automatic fail-safe fallback
               </div>
             </div>
           </div>
@@ -205,7 +205,7 @@ export const SignalsView: React.FC<SignalsViewProps> = ({ signal, prediction, lo
                 </div>
               </div>
               <div>
-                <div className="ledger-label" style={{ fontSize: '11px', fontWeight: '700' }}>Expected Return</div>
+                <div className="ledger-label" style={{ fontSize: '11px', fontWeight: '700' }}>Scenario return</div>
                 <div style={{ fontFamily: 'var(--serif)', fontSize: '34px', lineHeight: '1.05', color: simResult.predicted_return >= 0 ? 'var(--gain)' : 'var(--loss)', marginTop: '4px', fontVariantNumeric: 'tabular-nums' }}>
                   {simResult.predicted_return >= 0 ? '+' : ''}{(simResult.predicted_return * 100).toFixed(2)}%
                 </div>

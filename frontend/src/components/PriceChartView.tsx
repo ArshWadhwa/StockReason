@@ -339,14 +339,14 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
               <span style={{
                 fontFamily: 'var(--mono)',
                 fontSize: '10px',
-                color: priceData.quote_status === 'LIVE' ? '#15803d' : '#64748b',
-                background: priceData.quote_status === 'LIVE' ? '#f0fdf4' : '#f8fafc',
+                color: '#64748b',
+                background: '#f8fafc',
                 padding: '3px 8px',
                 borderRadius: '6px',
-                border: `1px solid ${priceData.quote_status === 'LIVE' ? '#bbf7d0' : '#e2e8f0'}`,
+                border: '1px solid #e2e8f0',
                 fontWeight: '700',
               }}>
-                {priceData.quote_status === 'LIVE' ? 'LIVE QUOTE' : `LAST CLOSE · ${priceData.quote_updated_at || latest.date}`}
+                {`LAST CLOSE · ${priceData.quote_updated_at || latest.date}`}
               </span>
             </div>
 

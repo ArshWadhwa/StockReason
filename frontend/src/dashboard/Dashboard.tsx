@@ -151,7 +151,7 @@ export default function Dashboard() {
       </aside>
       <div className="sr-workspace">
         <header className="sr-header">
-          <div className="sr-breadcrumb"><button className="sr-icon sr-menu" type="button" aria-label="Toggle navigation" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Menu size={19}/></button><span>Research</span><ChevronRight size={13}/><b>{title}</b></div>
+          <div className="sr-breadcrumb"><button className="sr-icon sr-menu" type="button" aria-label="Toggle navigation" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Menu size={19}/></button><Link href="/" className="sr-mobile-brand">StockReason</Link><span>Research</span><ChevronRight size={13}/><b>{title}</b></div>
           <div className="sr-header-controls">
             <button className="sr-search-toggle" onClick={()=>setSearch(true)} aria-label="Search stocks"><Search size={17}/><span>Search stocks</span><kbd>⌘ K</kbd></button>
             <div className="sr-segment" role="group" aria-label="Ranking universe">

@@ -55,7 +55,7 @@ export interface StockPriceData {
   universe: string;
   current_price: number;
   day_change_pct: number;
-  quote_status?: 'LIVE' | 'LAST_CLOSE' | 'UNAVAILABLE' | string;
+  quote_status?: 'LAST_CLOSE' | 'UNAVAILABLE' | string;
   quote_updated_at?: string;
   history: PricePoint[];
 }
@@ -120,7 +120,6 @@ export interface PredictionData {
     direction: 'positive' | 'negative';
     current_value?: number;
   }>;
-  prob_up?: number | null;
   prob_up_calibrated?: number | null;
   interval_80?: [number, number] | null;
   interval_coverage_observed?: number | null;

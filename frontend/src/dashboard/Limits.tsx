@@ -24,7 +24,7 @@ export default function Limits() {
   const walk='results/ranking_upgrade/ranking_walk_forward.json'
   const archive='results/ranking_upgrade/legacy_replay.json'
   return <>
-    <PageTitle title="Methodology & limits" sub="Trace the research process, available inputs and the results that did not hold up."/>
+    <PageTitle title="Methodology & limits" sub="Trace the research process, available inputs and results that fell short."/>
     {error?<ErrorState message={error} retry={retry}/>:!d||!r?<Loading/>:<>
       <Panel title="How the ranking is built" tools={<InfoTip source={walk} label="Walk-forward lineage" definition="Expanding annual folds with a 21-session embargo and realization-date label purging."/>}>
         <ol className="sr-flow">{steps.map(([name,note],i)=><li key={name}><strong>{name}</strong><small>{note}</small>{i<steps.length-1&&<ArrowRight size={15}/>}</li>)}</ol>

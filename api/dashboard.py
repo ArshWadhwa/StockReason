@@ -54,7 +54,7 @@ FIELD_DEFINITIONS = {
     'delivery_pct': [SNAPSHOT,'The saved percentage of traded units delivered.'],
     'promoter_pct': [SNAPSHOT,'The latest eligible disclosed promoter share of ownership used in the research snapshot.'],
     'fii_pct': [SNAPSHOT,'The latest eligible disclosed foreign institutional share of ownership used in the research snapshot.'],
-    'turnover': [SNAPSHOT,'The saved cross-sectional turnover percentile over all names in the research panel.'],
+    'turnover': ['Adjusted price history','Exact-date traded value in INR. The peer percentile is the saved research panel’s cross-sectional turnover rank.'],
     'profile_percentiles': [SNAPSHOT,'100 × average ascending rank ÷ nonmissing peer count within the selected cohort. Turnover keeps its saved reference cohort.'],
     'ic': [EXP+'baseline.json','Mean of daily Spearman correlations of predicted score and observed nominal 21-session returns.'],
     'nonoverlap_ic': [EXP+'baseline.json','Mean of daily rank correlations on the anchored, non-overlapping 21-session grid.'],

@@ -12,7 +12,7 @@ export type Meta = {
 export type RankRow = {
   date: string; symbol: string; name: string | null; liquid: boolean; rank: number; size: number
   percentile: number; quintile: number; rank_change: Value; prior_rank: Value
-  close: Value; close_date: string | null
+  close: Value; close_date: string | null; turnover_value: Value
   ret_21d: Value; ret_63d: Value; vol_20d: Value; vol_60d: Value
   delivery_pct: Value; promoter_pct: Value; fii_pct: Value; turnover_percentile: Value
   ret_21d_percentile: Value; ret_63d_percentile: Value; vol_20d_percentile: Value; vol_60d_percentile: Value

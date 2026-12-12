@@ -15,7 +15,7 @@ const descriptions:[string,keyof RankRow,keyof RankRow,(v:number)=>string][]=[
   ['Delivery percentage','delivery_pct','delivery_pct_percentile',v=>pct(v,1)],
   ['Promoter holding','promoter_pct','promoter_pct_percentile',v=>pct(v,1)],
   ['Foreign institutional holding','fii_pct','fii_pct_percentile',v=>pct(v,1)],
-  ['Turnover','turnover_percentile','turnover_percentile',v=>pct(v,1)],
+  ['Turnover','turnover_value','turnover_percentile',inr],
 ]
 const ranges=[['3M',3],['6M',6],['1Y',12],['3Y',36]] as const
 
@@ -64,7 +64,7 @@ export default function Stock({symbol}:{symbol:string}) {
     <div className="sr-grid-two">
       <Panel title="Profile versus universe" sub={'Descriptive measures · '+cohortName(cohort)+' · '+day(asOf)} tools={<InfoTip field="profile_percentiles" label="Profile percentile method"/>}>
         {!row?<Empty title="No profile for this cohort"/>:<div className="sr-profile">{descriptions.map(([label,field,percentile,format])=><div key={field}>
-          <div>{label}<InfoTip field={field==='turnover_percentile'?'turnover':field} label={label}/></div>
+          <div>{label}<InfoTip field={field==='turnover_value'?'turnover':field} label={label}/></div>
           <b><NumberValue value={row[field] as number|null} format={format}/></b>
           <Percentile value={row[percentile] as number|null}/>
         </div>)}</div>}
