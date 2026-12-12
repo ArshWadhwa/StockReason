@@ -25,6 +25,7 @@ from src.risk.volatility import (
     compute_forward_realized_variance,
     compute_normalized_qlike_loss,
 )
+from src.inference.releases import active_release, ReleaseError
 from src.utils.calendar import get_target_trading_date, observed_sessions, parse_observation_date
 from src.utils.config import (
     DATA_PROCESSED_DIR,
@@ -232,7 +233,11 @@ class StockReasonDataHub:
         close: Optional[float] = None,
     ) -> Optional[Dict[str, float]]:
         """Load the same named feature representation used to fit the research models."""
-        path = MODELS_DIR / "features_latest.parquet"
+        try:
+            _, directory, _ = active_release(MODELS_DIR)
+        except ReleaseError:
+            return None
+        path = directory / "features_latest.parquet"
         if not path.is_file() or any(
             name.startswith("Column_") or name.isdigit() for name in feature_names
         ):
@@ -253,9 +258,14 @@ class StockReasonDataHub:
         return {name: _clean_float(row[name], default=np.nan) for name in feature_names}
 
     def model_identity(self):
-        manifest = self._load_json(MODELS_DIR / "artifact_manifest.json")
+        try:
+            release, _, manifest = active_release(MODELS_DIR)
+            integrity = "verified"
+        except ReleaseError:
+            release, manifest, integrity = None, {}, "unavailable"
         run = self.manifest
         return {
+            "release_version": release, "artifact_integrity": integrity,
             "serving_artifacts": {
                 name: {
                     "experiment_id": "sha256:" + item["sha256"],
@@ -291,8 +301,9 @@ class StockReasonDataHub:
         latest_dt = pd.Timestamp(latest_str).date() if latest_str else None
         is_stale = latest_dt is None or (datetime.now(ZoneInfo("Asia/Kolkata")).date() - latest_dt).days > 5
 
+        identity = self.model_identity()
         return {
-            "status": "DEGRADED" if is_stale else "ACTIVE",
+            "status": "DEGRADED" if is_stale or identity["artifact_integrity"] != "verified" else "ACTIVE",
             "version": "0.14.0",
             "primary_horizon_days": 21,
             "default_baseline": "No-Change Random Walk",
@@ -302,7 +313,7 @@ class StockReasonDataHub:
             "data_as_of": latest_str,
             "model_version": "0.14.0",
             "rolling_oos_rank_ic": None,
-            **self.model_identity(),
+            **identity,
             "edge_verdict": "Archival ranking reference. No-Change is the nominal baseline.",
             "is_stale": is_stale,
             "freshness_message": (

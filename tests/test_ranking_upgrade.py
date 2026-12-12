@@ -76,6 +76,17 @@ def test_data_hub_uses_only_same_date_named_snapshot(tmp_path, monkeypatch):
         "macd_pct": [0.03],
     })
     frame.to_parquet(tmp_path / "features_latest.parquet")
+    import json
+    from hashlib import sha256
+    from src.inference.releases import REQUIRED
+
+    for name in REQUIRED - {"features_latest.parquet"}:
+        (tmp_path / name).write_text("synthetic bundle member")
+    manifest = {"artifacts": {
+        name: {"sha256": sha256((tmp_path / name).read_bytes()).hexdigest()} for name in REQUIRED
+    }}
+    (tmp_path / "artifact_manifest.json").write_text(json.dumps(manifest))
+
     hub = data_hub.StockReasonDataHub()
     features = hub.get_latest_features_for_model("RELIANCE.NS", ["macd_pct","pe_ratio"], "2024-01-15", 100)
     assert features["macd_pct"] == .03

@@ -5,6 +5,8 @@ import logging
 
 from src.inference.predictor import StockReasonPredictor
 from api.data_hub import StockReasonDataHub, _normalize_ticker
+from src.inference.releases import active_release
+from src.utils.config import MODELS_DIR
 
 logger = logging.getLogger("stockreason_service")
 
@@ -34,14 +36,18 @@ class StockReasonAPIService:
 
     def _get_predictor(self, model_type: str) -> tuple[StockReasonPredictor, Optional[str]]:
         mt = (model_type or "baseline").lower()
-        if mt in self._predictors:
-            return self._predictors[mt], None
+        if mt == "baseline":
+            return self.predictor, None
         try:
+            version, directory, manifest = active_release(MODELS_DIR)
+            key = (mt, version, tuple(sorted((k, v["sha256"]) for k, v in manifest["artifacts"].items())))
+            if key in self._predictors:
+                return self._predictors[key], None
             pred = StockReasonPredictor(
-                model_type=mt,
+                model_type=mt, models_dir=str(directory),
                 is_probability_calibrated=self.is_probability_calibrated,
             )
-            self._predictors[mt] = pred
+            self._predictors = {key: pred}
             return pred, None
         except Exception as exc:
             logger.warning("Could not initialize model_type=%s (%s); falling back to baseline.", mt, exc)

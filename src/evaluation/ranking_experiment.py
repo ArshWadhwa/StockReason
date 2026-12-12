@@ -5,6 +5,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
+from src.inference.releases import activate
 
 from catboost import CatBoostRegressor
 import lightgbm as lgb
@@ -327,12 +329,15 @@ def update_model_manifest(directory, run, source=None):
 
 def main(repo, output, years, model_output, annual_filings=None):
     model_output.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix='ranking-fit-',dir=model_output) as path:
+    releases = model_output / 'releases'
+    releases.mkdir(exist_ok=True)
+    version = uuid4().hex
+    with TemporaryDirectory(prefix='ranking-fit-',dir=releases) as path:
         staged = Path(path)
         result = run_experiment(repo, output, years, staged, annual_filings)
         update_model_manifest(staged,result,model_output/'legacy/manifest.json')
-        for artifact in sorted(staged.iterdir(), key=lambda p: p.name == 'artifact_manifest.json'):
-            artifact.replace(model_output/artifact.name)
+        staged.rename(releases / version)
+        activate(model_output, version)
 
 
 def run_experiment(repo, output, years, model_output, annual_filings=None):
@@ -346,7 +351,7 @@ def run_experiment(repo, output, years, model_output, annual_filings=None):
     registry = {}
     validation_cache = {}
     train_dates = dates[::10]
-    run = {'features': clean,'extra':extra,'folds':{},'overall':{},'alerts':[],
+    run = {'status': 'incomplete', 'features': clean,'extra':extra,'folds':{},'overall':{},'alerts':[],
            'coverage': {c: float(df[c].notna().mean()) for c in clean+extra},
            'dates': [str(dates[0].date()), str(dates[-1].date())]}
     latest = max(years)
@@ -465,6 +470,7 @@ def run_experiment(repo, output, years, model_output, annual_filings=None):
             res.update(bss=1-sum(v['model_squared_errors'] for v in stats)/sum(v['ref_squared_errors'] for v in stats),
                        reliability=combined.reset_index()[['bin','n','mean','hit']].to_dict('records'))
         run['overall'][name]=res
+    run['status'] = 'complete'
     (output/'ranking_walk_forward.json').write_text(json.dumps(json_safe(run), indent=2, allow_nan=False))
     verify_artifacts(model_output, clean, extra, latest)
     return run
@@ -473,7 +479,7 @@ def run_experiment(repo, output, years, model_output, annual_filings=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=Path.cwd())
-    parser.add_argument('--output',type=Path,default=Path('results/ranking_upgrade'))
+    parser.add_argument('--output',type=Path,default=Path('results/ranking_upgrade/new_run'))
     parser.add_argument('--models',type=Path,default=Path('models'))
     parser.add_argument('--annual-filings',type=Path)
     parser.add_argument('--years',nargs='+',type=int,default=list(range(2020,2027)))

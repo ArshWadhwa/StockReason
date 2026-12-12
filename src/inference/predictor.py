@@ -9,6 +9,7 @@ import pandas as pd
 
 from src.inference.forecast import ForecastResponse
 from src.inference.model_loader import ModelLoader
+from src.inference.releases import active_release, ReleaseError
 from src.utils.calendar import get_target_trading_date
 
 
@@ -34,12 +35,15 @@ class StockReasonPredictor:
         self.loader = ModelLoader(models_dir) if models_dir else ModelLoader()
         self.is_probability_calibrated = is_probability_calibrated
         self.baseline = self.loader.load_baseline(horizon=21)
-        manifest_path = self.loader.models_dir / "artifact_manifest.json"
         self.valid_from = None
-        if manifest_path.is_file():
-            manifest = json.loads(manifest_path.read_text())
+        try:
+            _, directory, manifest = active_release(self.loader.models_dir)
+            self.loader = ModelLoader(directory)
             if manifest.get("valid_from"):
                 self.valid_from = pd.Timestamp(manifest["valid_from"])
+        except ReleaseError:
+            if model_type != "baseline":
+                raise
         models_available = self.valid_from is not None
         self.lgb_model = None
         self.cb_model = None
