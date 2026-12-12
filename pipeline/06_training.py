@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pipeline Step 06: Model Training & Baseline Fitting."""
+"""Read-only diagnostic for existing StockReason inputs and artifacts."""
 
 import sys
 import logging
@@ -21,10 +21,11 @@ def main():
 
     # Check existing models
     lgb_path = MODELS_DIR / "lightgbm_21d.txt"
-    if lgb_path.exists():
-        forecaster = LightGBMForecaster()
-        forecaster.load_model(lgb_path)
-        logger.info("Loaded LightGBM model with %d features.", len(forecaster.feature_names))
+    if not lgb_path.is_file():
+        raise FileNotFoundError(f"Required diagnostic model is missing: {lgb_path}")
+    forecaster = LightGBMForecaster()
+    forecaster.load_model(lgb_path)
+    logger.info("Loaded LightGBM model with %d features.", len(forecaster.feature_names))
 
     rw_base = NoChangeRandomWalkBaseline(horizon=21)
     logger.info("Initialized No-Change Random Walk benchmark (Zero-return nominal price).")

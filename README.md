@@ -304,7 +304,7 @@ print(forecast.model_dump_json(indent=2))
 ```
 
 ### Teammate Workflow B: Full Research & Application Pipeline
-Requires the canonical dataset (`canonical_panel.parquet`) in `data/processed/`. Enables running the full feature engineering and evaluation suite.
+The numbered scripts in `pipeline/` are diagnostics against existing artifacts. They check ingestion, cleaning, feature coverage, splits, model loading and archived metrics. They do not rebuild the canonical panel or reproduce the original model training. The original build and acquisition workflow and source provenance are unavailable in this checkout.
 
 ---
 

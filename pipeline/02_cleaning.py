@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pipeline Step 02: Data Cleaning & Corporate Actions Quarantine."""
+"""Read-only diagnostic for existing StockReason inputs and artifacts."""
 
 import sys
 import logging

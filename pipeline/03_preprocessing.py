@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pipeline Step 03: Preprocessing & Feature Quality Validation."""
+"""Read-only diagnostic for existing StockReason inputs and artifacts."""
 
 import sys
 import logging

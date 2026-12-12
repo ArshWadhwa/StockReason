@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pipeline Step 08: Forecast Generation & Inference."""
+"""Read-only diagnostic for existing StockReason inputs and artifacts."""
 
 import sys
 import logging

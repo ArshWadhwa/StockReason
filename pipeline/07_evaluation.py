@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pipeline Step 07: Evaluation & Model Comparison."""
+"""Read-only diagnostic for existing StockReason inputs and artifacts."""
 
 import sys
 import logging
@@ -28,7 +28,7 @@ def main():
         logger.info("Loaded evaluation comparison (%d models/baselines):\n%s",
                     len(df_comp), df_comp[cols_to_show].head(10))
     else:
-        logger.warning("Comparison metrics file not found at %s", comp_file)
+        raise FileNotFoundError(f"Required archived metrics are missing: {comp_file}")
 
     print("STEP_07_EVALUATION_STATUS: SUCCESS")
 
