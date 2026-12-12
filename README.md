@@ -119,25 +119,44 @@ While $80$ features are registered in the schema ([feature_registry.json](file:/
 
 ## 8. Empirical Evaluation Results
 
-Evaluated across **836,297 matched observations** on the 2024–2026 historical diagnostic holdout:
+The archived prediction tape has **836,297 rows and 104 columns**.
+These are archived close-to-close results for a different artifact than the serving regressors.
 
-| Algorithm / Configuration | True Price MAPE (%) | Nominal Price MAE (₹) | Nominal Return MAE (%) | Directional Accuracy (%) | Mean Daily Rank IC | Relative Error Reduction vs No-Change |
-|:---|---:|---:|---:|---:|---:|---:|
-| **No-Change Random Walk Baseline** | **8.7648%** | **₹103.40** | 8.8875% | 0.15% | 0.0000 | **0.000% (Benchmark)** |
-| Historical Mean Return | 9.0599% | ₹110.82 | 9.1764% | 51.52% | 0.0000 | -3.367% |
-| Historical Median Return | 8.7665% | ₹103.62 | 8.8920% | 51.49% | 0.0000 | -0.019% |
-| Hierarchical Shrinkage ($\alpha=0.90$) | 8.7699% | ₹103.74 | 8.8953% | 51.49% | 0.0000 | -0.058% |
-| **LightGBM Direct Log Return (F0)** | **8.7549%** | **₹103.71** | **8.8856%** | **51.51%** | **+0.0731** | **+0.113% (Sub-Hurdle)** |
-| LightGBM Direct Return (F0) | 8.7599% | ₹103.71 | 8.8899% | 51.50% | +0.0718 | +0.057% (Sub-Hurdle) |
-| LightGBM F0 + F1 (Market) | 8.7640% | ₹103.74 | 8.8936% | 51.50% | +0.0706 | +0.010% (Sub-Hurdle) |
-| LightGBM All Verified (F0–F6) | 8.7700% | ₹103.78 | 8.8989% | 51.50% | +0.0686 | -0.059% (Sub-Hurdle) |
-| CatBoost Residual Regressor | 8.7612% | ₹103.65 | 8.8885% | 51.09% | +0.0654 | +0.041% (Sub-Hurdle) |
+| Archived model ID | Cohort | Rows | MAPE | INR MAE | Signed accuracy |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `no_change` | All archived rows | 836,297 | 8.7648% | ₹103.40 | 0.15% |
+| `hist_mean` | All archived rows | 836,297 | 9.0599% | ₹105.43 | 46.75% |
+| `hist_median` | All archived rows | 836,297 | 8.7665% | ₹103.41 | 46.75% |
+| `hier_shrinkage` | All archived rows | 836,297 | 8.7699% | ₹103.48 | 50.13% |
+| `Ablation_F0` | All archived rows | 836,297 | 8.7598% | ₹103.63 | 51.33% |
+| `Ablation_F0_F1` | All archived rows | 836,297 | 8.7639% | ₹103.42 | 52.24% |
+| `Ref_LGBM_F0_F1_F2` | All archived rows | 836,297 | 8.7705% | ₹103.48 | 50.17% |
+| `Ablation_F0_F1_F2_F3` | All archived rows | 836,297 | 8.7699% | ₹103.47 | 50.27% |
+| `Ablation_F0_F1_F2_F6` | All archived rows | 836,297 | 8.7695% | ₹103.47 | 50.14% |
+| `Ablation_All_Verified_F0_F6` | All archived rows | 836,297 | 8.7700% | ₹103.48 | 50.08% |
+| `F8_direct_nominal` | All archived rows | 836,297 | 8.7556% | ₹103.71 | 51.51% |
+| `F8_direct_log` | All archived rows | 836,297 | 8.7549% | ₹103.71 | 51.51% |
+| `F8_CatBoost` | All archived rows | 836,297 | 8.7628% | ₹103.67 | 51.09% |
+| `F8_Adaptive_3yr` | All archived rows | 836,297 | 8.8100% | ₹103.71 | 47.82% |
+| `F8_Adaptive_5yr` | All archived rows | 836,297 | 8.7859% | ₹103.66 | 50.14% |
+| `no_change` | India VIX ≥ 20 | 50,013 | 10.9604% | ₹132.78 | 0.13% |
+| `hist_mean` | India VIX ≥ 20 | 50,013 | 10.2164% | ₹123.09 | 84.33% |
+| `hist_median` | India VIX ≥ 20 | 50,013 | 10.9541% | ₹132.69 | 84.33% |
+3. **High volatility:** The archived table reports model-specific outcomes. The observed share of positive returns was 84.33% in the India VIX ≥ 20 slice.
+| `Ablation_F0` | India VIX ≥ 20 | 50,013 | 10.8853% | ₹130.57 | 54.88% |
+| `Ablation_F0_F1` | India VIX ≥ 20 | 50,013 | 10.9057% | ₹131.38 | 67.16% |
+| `Ref_LGBM_F0_F1_F2` | India VIX ≥ 20 | 50,013 | 10.9050% | ₹131.39 | 67.35% |
+| `Ablation_F0_F1_F2_F3` | India VIX ≥ 20 | 50,013 | 10.8961% | ₹131.28 | 69.31% |
+| `Ablation_F0_F1_F2_F6` | India VIX ≥ 20 | 50,013 | 10.9169% | ₹131.54 | 62.33% |
+| `Ablation_All_Verified_F0_F6` | India VIX ≥ 20 | 50,013 | 10.9199% | ₹131.60 | 61.46% |
+| `F8_direct_nominal` | India VIX ≥ 20 | 50,013 | 10.8859% | ₹130.60 | 52.67% |
+| `F8_direct_log` | India VIX ≥ 20 | 50,013 | 10.8891% | ₹130.58 | 52.66% |
+| `F8_CatBoost` | India VIX ≥ 20 | 50,013 | 10.8841% | ₹130.61 | 55.03% |
+| `F8_Adaptive_3yr` | India VIX ≥ 20 | 50,013 | 10.7645% | ₹129.76 | 79.50% |
+| `F8_Adaptive_5yr` | India VIX ≥ 20 | 50,013 | 10.7991% | ₹130.27 | 61.90% |
 
-### Key Academic Findings
-1. **Nominal Absolute Price Predictability:** **Machine learning models do not outperform the No-Change Random Walk baseline on 21-day nominal price forecasting in Indian equities.** The No-Change baseline achieved the lowest Rupee MAE (**₹103.40** vs LightGBM ₹103.71). The MAPE improvement from LightGBM is minuscule (**+0.113%**), failing the pre-declared 2.0% minimum hurdle.
-2. **Cross-Sectional Ranking Edge:** While nominal price levels follow a random walk, machine-learning models provide strong cross-sectional ranking alpha: **Mean Daily Rank IC of +0.0731** (Information Ratio = 0.78). In high-volatility regimes ($\text{India VIX} \ge 20$), directional accuracy reaches **62.12%**.
-
----
+India VIX ≥ 20 contains 50,013 rows across 41 dates, with 84.33% positive returns. The high-VIX result for hierarchical shrinkage and that for LightGBM refer to separate saved forecasts.
+A trading target date is available only where the local observed calendar covers the horizon. Displayed watchlist context is research-only. Attribution is unavailable unless separately supplied and verified.
 
 ## 9. Quick Start & Installation
 
@@ -243,7 +262,7 @@ StockReason/
 │
 ├── results/                 # Verified research evidence
 │   ├── metrics/             # model_comparison.csv, feature_family_audit.csv
-│   ├── predictions/         # predictions.parquet (836,297 rows x 25 cols)
+│   ├── predictions/         # predictions.parquet (836,297 rows × 104 columns)
 │   └── figures/             # Distribution and timeline plots
 │
 ├── scripts/                 # Operational CLI tools
@@ -293,7 +312,7 @@ Requires the canonical dataset (`canonical_panel.parquet`) in `data/processed/`.
 
 1. **Market Efficiency & Nominal Price Martianism:** Tabular ML models cannot reliably beat the No-Change random walk on nominal rupee price error. Future research should prioritize cross-sectional long/short dollar-neutral ranking rather than directional price level prediction.
 2. **Missing Historical Data Coverage:** Quarterly financial filings (F4) and corporate announcement feeds (F5) are unavailable pre-2024 for the vast majority of securities. Acquiring complete historical XBRL quarterly archives is necessary before testing quarterly fundamental surprise alpha.
-3. **High-Volatility Specialization:** ML models showed higher directional accuracy (62.12%) when India VIX was above 20. Future work can investigate regime-conditional models activated only during volatile macro environments.
+3. **High volatility:** The archived table reports model-specific outcomes. The observed share of positive returns was 84.33% in the India VIX ≥ 20 slice.
 
 ---
 
