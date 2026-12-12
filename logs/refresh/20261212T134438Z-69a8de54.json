@@ -1,0 +1,84 @@
+{
+  "run_id": "20261212T134438Z-69a8de54",
+  "started_at": "2026-12-12T13:44:38.569402+00:00",
+  "added_sessions": 0,
+  "rankings_as_of": "2026-11-23",
+  "upstream": {
+    "status": {
+      "trading_date": "2026-12-11",
+      "stage": "derived",
+      "prices_published_at": "2026-12-12T08:05:11Z",
+      "derived_published_at": "2026-12-12T08:09:36Z",
+      "run_url": "https://github.com/tejhq/tej-bazaar/actions/runs/48950253392",
+      "generated_at": "2026-12-12T08:09:36Z"
+    },
+    "date": "2026-12-11",
+    "revision": "83542cb1645916952cc371ce3f677394c3f7fcff",
+    "commit_time": "2026-12-12T08:09:35.000Z",
+    "files": {
+      "actions/nse_2026.parquet": {
+        "type": "file",
+        "oid": "b86f9b60f149781f3d5be1b1cf666fa356a93143",
+        "size": 61293,
+        "lfs": {
+          "oid": "02e0d4d06049ae586161488c2d4da5d9b8855d194c2dae214636d0e54a969ac7",
+          "size": 61293,
+          "pointerSize": 130
+        },
+        "xetHash": "74dfa2af80011f8247e12e005a7d5f2a0d993d8d6868c6021bce5e50fa8948b8",
+        "path": "actions/nse_2026.parquet"
+      },
+      "delivery/nse/year=2026/nse_2026.parquet": {
+        "type": "file",
+        "oid": "202e477870df571b43b97b5f1287f3fa2608697f",
+        "size": 5528091,
+        "lfs": {
+          "oid": "ace86b016e70fe6d494ef78c752fe95db608aa9b213e900acc93c3a23059786f",
+          "size": 5528091,
+          "pointerSize": 132
+        },
+        "xetHash": "5a3a69c254fa82e0bbd261f6e75a1d1ca98b402a7f8bd862d31c87162eddcf9c",
+        "path": "delivery/nse/year=2026/nse_2026.parquet"
+      },
+      "nse/year=2026/nse_2026.parquet": {
+        "type": "file",
+        "oid": "5b5a0f35c2e7b2c0fff4911d9c7fe8247386d58b",
+        "size": 18436964,
+        "lfs": {
+          "oid": "0f55b072c5f73990165eef1da3d2454911cbdd5fc017cea30652cc10c236f72c",
+          "size": 18436964,
+          "pointerSize": 133
+        },
+        "xetHash": "9333d14fd51a34b5e18c149d552d452eb034306914359dbb180b310fbc03dff3",
+        "path": "nse/year=2026/nse_2026.parquet"
+      },
+      "prices_adjusted/nse_2026.parquet": {
+        "type": "file",
+        "oid": "71789a38111e575f0dc60f1f80ba27d5564be70b",
+        "size": 21304634,
+        "lfs": {
+          "oid": "44c1d3d8e4fb4434c9dd7382a92b0cb98f5a92a100ab74bfe5fa1b9b11c2cfa6",
+          "size": 21304634,
+          "pointerSize": 133
+        },
+        "xetHash": "86d00faf69d8e25a14ec6cbc3bd9788005d082edd4c38c0acc5ec2a6b4d92478",
+        "path": "prices_adjusted/nse_2026.parquet"
+      },
+      "symbol_history/nse.parquet": {
+        "type": "file",
+        "oid": "65e3ad47c32c7e6ac42ddad25b4b86f805d1b2af",
+        "size": 74396,
+        "lfs": {
+          "oid": "b4ad1fe2893a129e99a53b33d3ed782dd9fedf5733079a230db76ed21c095d83",
+          "size": 74396,
+          "pointerSize": 130
+        },
+        "xetHash": "58fdd989bcfacda4b3fb69d5180130a44dad246b06e7d7bb419fb53fd21150eb",
+        "path": "symbol_history/nse.parquet"
+      }
+    }
+  },
+  "stage": "data/refresh/staging/20261212T134438Z-69a8de54",
+  "status": "staged_pending_validation",
+  "ended_at": "2026-12-12T13:46:09.051936+00:00"
+}

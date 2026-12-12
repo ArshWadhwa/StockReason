@@ -1,0 +1,231 @@
+{
+  "same_schemas": {
+    "nse/year=2026/nse_2026.parquet": true,
+    "prices_adjusted/nse_2026.parquet": true,
+    "delivery/nse/year=2026/nse_2026.parquet": true,
+    "actions/nse_2026.parquet": true,
+    "symbol_history/nse.parquet": true
+  },
+  "overlap": {
+    "raw": {
+      "matched": 602820,
+      "missing_in_stage": 0,
+      "new_historical_keys": 0,
+      "changed_rows": 0,
+      "changed_by_field": {
+        "open": 0,
+        "high": 0,
+        "low": 0,
+        "close": 0,
+        "last": 0,
+        "prev_close": 0,
+        "volume": 0,
+        "turnover": 0,
+        "trades": 0
+      },
+      "first_changed": null
+    },
+    "raw_fields_in_adjusted": {
+      "matched": 602820,
+      "missing_in_stage": 0,
+      "new_historical_keys": 0,
+      "changed_rows": 0,
+      "changed_by_field": {
+        "open": 0,
+        "high": 0,
+        "low": 0,
+        "close": 0,
+        "last": 0,
+        "prev_close": 0,
+        "volume": 0,
+        "turnover": 0,
+        "trades": 0
+      },
+      "first_changed": null
+    },
+    "delivery": {
+      "matched": 553511,
+      "missing_in_stage": 0,
+      "new_historical_keys": 0,
+      "changed_rows": 0,
+      "changed_by_field": {
+        "volume": 0,
+        "delivery_qty": 0,
+        "delivery_pct": 0
+      },
+      "first_changed": null
+    }
+  },
+  "adjusted_close": {
+    "changed_rows": 975,
+    "symbols": 6,
+    "first_changed": "2026-01-01",
+    "last_changed": "2026-11-23",
+    "max_absolute_change": 915.5,
+    "max_absolute_relative_change": 0.8,
+    "details": "data/refresh/staging/20261212T134438Z-69a8de54/audit/20261212T134646Z-57bdd342-adjustment-diff.parquet"
+  },
+  "indexes": {
+    "NIFTY_50.parquet": {
+      "ok": true,
+      "previous_last": "2026-11-20",
+      "staged_last": "2026-12-11",
+      "overlap_dates": 60,
+      "missing_overlap_dates": 0,
+      "different_cells": 0,
+      "max_absolute_difference": 0.0
+    },
+    "INDIA_VIX.parquet": {
+      "ok": true,
+      "previous_last": "2026-11-20",
+      "staged_last": "2026-12-11",
+      "overlap_dates": 60,
+      "missing_overlap_dates": 0,
+      "different_cells": 0,
+      "max_absolute_difference": 0.0
+    }
+  },
+  "sessions": [
+    {
+      "date": "2026-11-25",
+      "raw_eq_rows": 2774,
+      "adjusted_eq_rows": 2774,
+      "delivery_eq_rows": 2774,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-11-26",
+      "raw_eq_rows": 2782,
+      "adjusted_eq_rows": 2782,
+      "delivery_eq_rows": 2782,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-11-27",
+      "raw_eq_rows": 2783,
+      "adjusted_eq_rows": 2783,
+      "delivery_eq_rows": 2783,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-11-30",
+      "raw_eq_rows": 2795,
+      "adjusted_eq_rows": 2795,
+      "delivery_eq_rows": 2795,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-01",
+      "raw_eq_rows": 2791,
+      "adjusted_eq_rows": 2791,
+      "delivery_eq_rows": 2791,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-02",
+      "raw_eq_rows": 2790,
+      "adjusted_eq_rows": 2790,
+      "delivery_eq_rows": 2790,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-03",
+      "raw_eq_rows": 2792,
+      "adjusted_eq_rows": 2792,
+      "delivery_eq_rows": 2792,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-04",
+      "raw_eq_rows": 2787,
+      "adjusted_eq_rows": 2787,
+      "delivery_eq_rows": 2787,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-07",
+      "raw_eq_rows": 2803,
+      "adjusted_eq_rows": 2803,
+      "delivery_eq_rows": 2803,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-08",
+      "raw_eq_rows": 2800,
+      "adjusted_eq_rows": 2800,
+      "delivery_eq_rows": 2800,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-09",
+      "raw_eq_rows": 2797,
+      "adjusted_eq_rows": 2797,
+      "delivery_eq_rows": 2797,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-10",
+      "raw_eq_rows": 2788,
+      "adjusted_eq_rows": 2788,
+      "delivery_eq_rows": 2788,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    },
+    {
+      "date": "2026-12-11",
+      "raw_eq_rows": 2790,
+      "adjusted_eq_rows": 2790,
+      "delivery_eq_rows": 2790,
+      "delivery_volume_mismatches": 0,
+      "status": "session_inputs_match",
+      "reasons": []
+    }
+  ],
+  "eq_count_range": [
+    2195,
+    3292
+  ],
+  "global_blocks": [],
+  "acceptable_prefix": [
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11"
+  ],
+  "status": "awaiting_feature_parity",
+  "staging_run": "20261212T134438Z-69a8de54",
+  "added_sessions": 0,
+  "checked_at": "2026-12-12T13:46:48.991335+00:00"
+}
