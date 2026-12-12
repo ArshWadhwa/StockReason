@@ -1,0 +1,25 @@
+{
+  "status": "verified",
+  "checks": {
+    "full": {
+      "rows": 280412,
+      "matched_rows": 280412,
+      "key_sets_match": true,
+      "identical_rank_fraction": 1.0,
+      "max_absolute_score_difference": 0.0,
+      "baseline_2026_rank_ic": 0.10908080960640121,
+      "reproduced_2026_rank_ic": 0.10908080960640121,
+      "passed": true
+    },
+    "liquid": {
+      "rows": 88400,
+      "matched_rows": 88400,
+      "key_sets_match": true,
+      "identical_rank_fraction": 1.0,
+      "max_absolute_score_difference": 0.0,
+      "baseline_2026_rank_ic": 0.07865107037306801,
+      "reproduced_2026_rank_ic": 0.07865107037306801,
+      "passed": true
+    }
+  }
+}

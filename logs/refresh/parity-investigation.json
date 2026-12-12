@@ -1,0 +1,157 @@
+{
+  "window_start": "2026-08-27",
+  "candidate_formula_checks": {
+    "hl_range_div_close": {
+      "rows": 76173,
+      "numeric_pairs": 76173,
+      "both_missing": 0,
+      "one_missing": 0,
+      "fraction_within_tolerance": 0.015346645136728237,
+      "max_absolute_difference": 0.05879468355485687,
+      "max_relative_difference": 0.20750018863502598,
+      "nonzero_difference_at_zero_reference": 0
+    },
+    "hl_range_div_previous_close": {
+      "rows": 76173,
+      "numeric_pairs": 76173,
+      "both_missing": 0,
+      "one_missing": 0,
+      "fraction_within_tolerance": 0.015005316844551218,
+      "max_absolute_difference": 0.14627925865754487,
+      "max_relative_difference": 0.8116629020453028,
+      "nonzero_difference_at_zero_reference": 0
+    },
+    "hl_range_div_midpoint": {
+      "rows": 76173,
+      "numeric_pairs": 76173,
+      "both_missing": 0,
+      "one_missing": 0,
+      "fraction_within_tolerance": 0.0015228493035590038,
+      "max_absolute_difference": 0.07822790057969004,
+      "max_relative_difference": 0.17918010132920975,
+      "nonzero_difference_at_zero_reference": 0
+    },
+    "hl_range_div_low": {
+      "rows": 76173,
+      "numeric_pairs": 76173,
+      "both_missing": 0,
+      "one_missing": 0,
+      "fraction_within_tolerance": 1.0,
+      "max_absolute_difference": 2.2145330014211595e-10,
+      "max_relative_difference": 1.4084506567000187e-09,
+      "nonzero_difference_at_zero_reference": 0
+    },
+    "hl_range_div_adjusted_close": {
+      "rows": 76173,
+      "numeric_pairs": 76173,
+      "both_missing": 0,
+      "one_missing": 0,
+      "fraction_within_tolerance": 0.013429955496041904,
+      "max_absolute_difference": 0.3944505859556502,
+      "max_relative_difference": 4.015223880599999,
+      "nonzero_difference_at_zero_reference": 0
+    },
+    "volume_ratio_including_today": {
+      "rows": 76173,
+      "numeric_pairs": 76153,
+      "both_missing": 9,
+      "one_missing": 11,
+      "fraction_within_tolerance": 0.3446904049157082,
+      "max_absolute_difference": 1.4092109448794172,
+      "max_relative_difference": 2.8901564011609158,
+      "nonzero_difference_at_zero_reference": 0
+    },
+    "volume_ratio_prior_days": {
+      "rows": 76173,
+      "numeric_pairs": 76149,
+      "both_missing": 9,
+      "one_missing": 15,
+      "fraction_within_tolerance": 3.938868756893021e-05,
+      "max_absolute_difference": 404.36962282842353,
+      "max_relative_difference": 21.147876181829474,
+      "nonzero_difference_at_zero_reference": 0
+    }
+  },
+  "volume_source_disagreements": 0,
+  "ownership_population": "All staged EQ rows after frozen rank date. Diagnostic only, never treated as the T1 universe.",
+  "ownership_by_date": {
+    "2026-11-25": {
+      "candidate_EQ_rows": 2774,
+      "missing": 597,
+      "stale": 10,
+      "eligible": 2167
+    },
+    "2026-11-26": {
+      "candidate_EQ_rows": 2782,
+      "missing": 607,
+      "stale": 10,
+      "eligible": 2165
+    },
+    "2026-11-27": {
+      "candidate_EQ_rows": 2783,
+      "missing": 608,
+      "stale": 10,
+      "eligible": 2165
+    },
+    "2026-11-30": {
+      "candidate_EQ_rows": 2795,
+      "missing": 614,
+      "stale": 11,
+      "eligible": 2170
+    },
+    "2026-12-01": {
+      "candidate_EQ_rows": 2791,
+      "missing": 611,
+      "stale": 11,
+      "eligible": 2169
+    },
+    "2026-12-02": {
+      "candidate_EQ_rows": 2790,
+      "missing": 611,
+      "stale": 11,
+      "eligible": 2168
+    },
+    "2026-12-03": {
+      "candidate_EQ_rows": 2792,
+      "missing": 614,
+      "stale": 11,
+      "eligible": 2167
+    },
+    "2026-12-04": {
+      "candidate_EQ_rows": 2787,
+      "missing": 609,
+      "stale": 11,
+      "eligible": 2167
+    },
+    "2026-12-07": {
+      "candidate_EQ_rows": 2803,
+      "missing": 618,
+      "stale": 11,
+      "eligible": 2174
+    },
+    "2026-12-08": {
+      "candidate_EQ_rows": 2800,
+      "missing": 617,
+      "stale": 11,
+      "eligible": 2172
+    },
+    "2026-12-09": {
+      "candidate_EQ_rows": 2797,
+      "missing": 614,
+      "stale": 11,
+      "eligible": 2172
+    },
+    "2026-12-10": {
+      "candidate_EQ_rows": 2788,
+      "missing": 614,
+      "stale": 11,
+      "eligible": 2163
+    },
+    "2026-12-11": {
+      "candidate_EQ_rows": 2790,
+      "missing": 620,
+      "stale": 11,
+      "eligible": 2159
+    }
+  }
+}
