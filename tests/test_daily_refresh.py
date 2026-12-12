@@ -209,3 +209,15 @@ def test_matched_2026_order_and_datewise_ic_gate():
     assert score_fidelity(d,scores,'score_full')['passed']
     bad=scores.assign(new_score=-scores.new_score)
     assert not score_fidelity(d,bad,'score_full')['passed']
+
+
+def test_outcome_bank_keeps_preexisting_historical_nulls():
+    from scripts.refresh.publish import REALIZED, newly_observable
+
+    dates=pd.bdate_range('2026-10-01',periods=35)
+    realization=pd.Series(dates[21:],index=dates[:-21])
+    cutoff=dates[30]
+    candidates=pd.DataFrame({'date':dates[[0,9,10,14]],'symbol':'X'})
+    retained=newly_observable(candidates,realization,cutoff)
+    assert retained.date.tolist()==[dates[10]]
+    assert retained[REALIZED].tolist()==[dates[31]]

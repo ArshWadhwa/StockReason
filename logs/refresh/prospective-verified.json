@@ -1,0 +1,198 @@
+{
+  "status": "verified",
+  "roster_size": 1840,
+  "historical_roster_checks": 76173,
+  "lookahead": {
+    "2026-11-25": {
+      "rows": 1287,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-11-26": {
+      "rows": 1287,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-11-27": {
+      "rows": 1287,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-11-30": {
+      "rows": 1287,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-12-02": {
+      "rows": 1287,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-12-03": {
+      "rows": 1287,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-12-04": {
+      "rows": 1287,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-12-07": {
+      "rows": 1288,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-12-08": {
+      "rows": 1286,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    },
+    "2026-12-09": {
+      "rows": 1286,
+      "keys_match": true,
+      "liquid_match": true,
+      "failed": []
+    }
+  },
+  "challenge": "Cutoffs use verified accepted ex-date factors and trailing vintages.",
+  "daily": {
+    "2026-11-25": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-11-26": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-11-27": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-11-30": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-01": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-02": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-03": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-04": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-07": {
+      "full": 1288,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-08": {
+      "full": 1286,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-09": {
+      "full": 1286,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-10": {
+      "full": 1285,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-11": {
+      "full": 1284,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    }
+  },
+  "corporate_action_factors": {
+    "INTERARCH": [
+      [
+        "2026-11-30 00:00:00",
+        0.2
+      ]
+    ],
+    "PATANJALI": [
+      [
+        "2026-12-11 00:00:00",
+        0.9968318337346344
+      ]
+    ],
+    "TECHM": [
+      [
+        "2026-11-30 00:00:00",
+        0.5
+      ]
+    ]
+  },
+  "delivery_cutoff_checks": {
+    "2026-11-25": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1287
+    },
+    "2026-11-26": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1287
+    },
+    "2026-11-27": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1287
+    },
+    "2026-11-30": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1287
+    },
+    "2026-12-02": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1287
+    },
+    "2026-12-03": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1287
+    },
+    "2026-12-04": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1287
+    },
+    "2026-12-07": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1288
+    },
+    "2026-12-08": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1286
+    },
+    "2026-12-09": {
+      "delivery_sessions_after_t_removed": true,
+      "rows": 1286
+    }
+  },
+  "feature_sha256": "70272ab1ebf43aeab444a1e6e4df7b8e5cd4876a50bd1db99e19f22a2f9d1e47"
+}

@@ -1,0 +1,140 @@
+{
+  "status": "published",
+  "added_sessions": 0,
+  "rankings_as_of": "2026-12-11",
+  "run_id": "20261212T141208Z-7c99a61c",
+  "staging_run": "20261212T134438Z-69a8de54",
+  "revision": "83542cb1645916952cc371ce3f677394c3f7fcff",
+  "as_of": "2026-12-11",
+  "upstream_completed_session": "2026-12-11",
+  "calendar_sessions": [
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11"
+  ],
+  "last_successful_refresh": "2026-12-12T14:12:08.835627+00:00",
+  "new_sessions": [],
+  "evidence_correction": true,
+  "model_manifest": "models/experimental/t1_2026fold/manifest.json",
+  "research_end": "2026-11-23",
+  "tape": "results/live_scores/20261212T141208Z-7c99a61c/combined.parquet",
+  "features": "data/refresh/features/20261212T134438Z-69a8de54/features.parquet",
+  "adjusted_prices": "data/refresh/accepted/20261212T141208Z-7c99a61c/sources/prices_adjusted/nse_2026.parquet",
+  "baseline": "data/refresh/accepted/20261212T141208Z-7c99a61c/evidence/baseline.json",
+  "basket_observed": "data/refresh/accepted/20261212T141208Z-7c99a61c/evidence/observed.json",
+  "basket_complete": "data/refresh/accepted/20261212T141208Z-7c99a61c/evidence/complete.json",
+  "maturity": {
+    "label_validation_rows": 74646,
+    "label_validation_comparable_price_pairs": 74624,
+    "label_validation_exact_price_pairs": 74622,
+    "historical_structural_endpoint_mismatches": 2,
+    "historical_labels_without_two_observed_closes": 22,
+    "new_labels_withheld_for_structural_actions": 49,
+    "rows_matured": 16497,
+    "dates_matured": 13,
+    "end": "2026-11-11",
+    "last_realized_session": "2026-12-11"
+  },
+  "older_adjustment_multipliers": {
+    "INTERARCH": 0.2,
+    "PATANJALI": 0.9968318337346344,
+    "TECHM": 0.5
+  },
+  "supporting_sources": [
+    "data/refresh/accepted/20261212T141208Z-7c99a61c/sources/provenance.json",
+    "logs/refresh/20261212T134646Z-57bdd342-validation.json",
+    "logs/refresh/prospective-verified.json",
+    "results/live_scores/20261212T141208Z-7c99a61c/outcomes.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-11-25/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-11-26/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-11-27/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-11-30/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-01/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-02/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-03/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-04/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-07/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-08/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-09/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-10/part.parquet",
+    "results/live_scores/20261212T140503Z-858dafbd/date=2026-12-11/part.parquet"
+  ],
+  "daily": {
+    "2026-11-25": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-11-26": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-11-27": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-11-30": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-01": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-02": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-03": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-04": {
+      "full": 1287,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-07": {
+      "full": 1288,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-08": {
+      "full": 1286,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-09": {
+      "full": 1286,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-10": {
+      "full": 1285,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    },
+    "2026-12-11": {
+      "full": 1284,
+      "liquid": 400,
+      "missing_or_stale_ownership": 30
+    }
+  },
+  "bundle": "data/refresh/accepted/20261212T141208Z-7c99a61c/dashboard"
+}

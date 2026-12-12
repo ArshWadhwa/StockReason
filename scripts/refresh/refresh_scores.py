@@ -94,12 +94,12 @@ def validate(root, stage_id):
 
 
 def refresh_pipeline(root, source):
-    from scripts.refresh.prospective import build
-    from scripts.refresh.publish import publish
-
     result=run(root,source,download=True)
     if result['status']!='staged_pending_validation':
         return result
+    from scripts.refresh.prospective import build
+    from scripts.refresh.publish import publish
+
     stage=root/result['stage']
     try:
         validation=validate(root,stage.name)

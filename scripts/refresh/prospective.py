@@ -109,7 +109,7 @@ def make_delivery_cutoff(directory, new_file, days, parent):
     target.mkdir()
     year=new_file.parent.name
     for old in directory.iterdir():
-        if old.name!=year:
+        if old.name.startswith('year=') and old.name!=year:
             (target/old.name).symlink_to(old.resolve())
     (target/year).mkdir()
     contents=pd.read_parquet(new_file)

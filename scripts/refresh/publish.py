@@ -75,6 +75,11 @@ def structural_windows(rows, actions):
     return coverage
 
 
+def newly_observable(candidates, realization, cutoff):
+    schedule=candidates.assign(**{REALIZED:candidates.date.map(realization)})
+    return schedule.loc[schedule[REALIZED].gt(pd.Timestamp(cutoff))].copy()
+
+
 def label_ledger(root, all_scores, features, actions):
     panels=pd.read_parquet(root/PANEL,columns=['date','symbol','close',TARGET,REALIZED,'target_price_21d','is_nominal_target_valid_21d'])
     prices=pd.concat([panels[['date','symbol','close']],features[['date','symbol','close']]],ignore_index=True)
@@ -98,7 +103,8 @@ def label_ledger(root, all_scores, features, actions):
     if (differences&~explained).any():
         raise ValueError('A nominal endpoint mismatch has no documented corporate action.')
     candidates=all_scores.loc[all_scores[TARGET].isna(),['date','symbol']].copy()
-    candidates[REALIZED]=candidates.date.map(realization)
+    # Preserve historical nulls whose nominal horizons were already complete.
+    candidates=newly_observable(candidates,realization,latest_score(root,frozen=True))
     base=prices.reindex(pd.MultiIndex.from_frame(candidates[['date','symbol']])).to_numpy()
     end=prices.reindex(pd.MultiIndex.from_arrays([candidates[REALIZED],candidates.symbol])).to_numpy()
     keep=np.isfinite(base)&np.isfinite(end)&(base>0)&(end>0)
@@ -179,10 +185,12 @@ def verify_dashboard(root, work, frame, scores, tape, meta):
     return manifest
 
 
-def _publish(root,stage,validation,feature_path,feature_report):
+def _publish(root,stage,validation,feature_path,feature_report,repair_evidence=False):
     src=json.loads((stage/'provenance.json').read_text())
     old=pointer_state(root)
-    if old and old['staging_run']==stage.name:
+    if repair_evidence and (not old or old['staging_run']!=stage.name):
+        raise ValueError('Evidence correction requires the same already published staging run.')
+    if old and old['staging_run']==stage.name and not repair_evidence:
         return {'status':'no_new_session','rankings_as_of':old['as_of'],'added_sessions':0}
     verified=json.loads(validation.read_text())
     causal=json.loads(feature_report.read_text())
@@ -216,7 +224,7 @@ def _publish(root,stage,validation,feature_path,feature_report):
     scores=score_rows(frames,components,features,pq.ParquetFile(root/TAPE).schema_arrow)
     as_of=dates[-1]
     previous=old['as_of'] if old else str(latest_score(root,frozen=True))
-    if as_of<=previous:
+    if as_of<=previous and not repair_evidence:
         return {'status':'no_new_session','rankings_as_of':previous,'added_sessions':0}
     if old:
         prior=pd.read_parquet(root/old['tape'])
@@ -235,7 +243,7 @@ def _publish(root,stage,validation,feature_path,feature_report):
     final=updated_tape(combined,ledger)
     maturity['end']=str(final.loc[final[TARGET].notna(),'date'].max().date())
     maturity['last_realized_session']=str(final[REALIZED].dropna().max().date())
-    if old:
+    if old and not repair_evidence:
         before=pd.read_parquet(root/old['tape'],columns=['date','symbol',TARGET])
         old_observed=pd.MultiIndex.from_frame(before.loc[before[TARGET].notna(),['date','symbol']])
         newly_matured=ledger.loc[~pd.MultiIndex.from_frame(ledger[['date','symbol']]).isin(old_observed)]
@@ -244,6 +252,8 @@ def _publish(root,stage,validation,feature_path,feature_report):
     accepted.mkdir(parents=True,exist_ok=False)
     score_dir.mkdir(parents=True,exist_ok=False)
     partitions=[]
+    if repair_evidence:
+        partitions=[root/name for name in old['supporting_sources'] if name.endswith('/part.parquet')]
     for day,group in scores.loc[scores.date.gt(pd.Timestamp(previous))].groupby('date'):
         path=score_dir/f'date={day.date()}'/'part.parquet'
         path.parent.mkdir()
@@ -258,6 +268,7 @@ def _publish(root,stage,validation,feature_path,feature_report):
     meta={'run_id':run_id,'staging_run':stage.name,'revision':src['revision'],'as_of':as_of,
           'upstream_completed_session':src['status']['trading_date'],'calendar_sessions':dates,
           'last_successful_refresh':started.isoformat(),'new_sessions':[d for d in dates if d>previous],
+          'evidence_correction':repair_evidence,
           'model_manifest':relative(m/'manifest.json'),'research_end':str(latest_score(root,frozen=True)),
           'tape':relative(score_dir/'combined.parquet'),'features':relative(feature_path),
           'adjusted_prices':relative(sources/market_paths(pd.Timestamp(as_of).year)[1]),
@@ -276,17 +287,18 @@ def _publish(root,stage,validation,feature_path,feature_report):
     return report
 
 
-def publish(root,stage,validation,feature_path,feature_report):
-    lock_path=root/'logs/refresh/publish.lock'
+def publish(root,stage,validation,feature_path,feature_report,repair_evidence=False):
+    lock_path=root/'logs/refresh/.cache/publish.lock'
     lock_path.parent.mkdir(parents=True,exist_ok=True)
     with lock_path.open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        return _publish(root,stage,validation,feature_path,feature_report)
+        return _publish(root,stage,validation,feature_path,feature_report,repair_evidence)
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for field in ('stage','validation','features','feature_report'):
         parser.add_argument(field,type=Path)
+    parser.add_argument('--repair-evidence',action='store_true',help='Rebuild the served evidence without appending duplicate scores.')
     args=parser.parse_args()
-    print(json.dumps(publish(ROOT,args.stage,args.validation,args.features,args.feature_report),indent=2))
+    print(json.dumps(publish(ROOT,args.stage,args.validation,args.features,args.feature_report,args.repair_evidence),indent=2))
