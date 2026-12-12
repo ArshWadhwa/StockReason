@@ -45,12 +45,12 @@ class ForecastRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
+    status = data_hub.get_system_status()
     return {
-        "status": "HEALTHY",
-        "version": "0.14.0",
-        "environment": "production",
-        "ready_for_week4_swap": True,
-        "tickers_available": len(data_hub.get_available_tickers()),
+        "status": "DEGRADED" if status["is_stale"] else "HEALTHY",
+        "version": app.version, "ready": not status["is_stale"],
+        "data_as_of": status["data_as_of"], "last_refreshed": status["last_refreshed"],
+        "tickers_available": status["tickers_loaded"],
     }
 
 

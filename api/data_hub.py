@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
+from zoneinfo import ZoneInfo
 import logging
 import math
 from datetime import datetime
@@ -92,7 +94,8 @@ class StockReasonDataHub:
         self._manifest: Optional[Dict[str, Any]] = None
         self._model_config: Optional[Dict[str, Any]] = None
         self._feature_registry: Optional[Dict[str, Any]] = None
-        self._indices: Dict[str, pd.DataFrame] = {}
+        self._file_cache = {}
+        self._dataset_manifest = {}
         self._risk_cache: Dict[str, Dict[str, Any]] = {}
 
     def _load_json(self, path: Path) -> Dict[str, Any]:
@@ -101,96 +104,102 @@ class StockReasonDataHub:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
 
-    @property
-    def price_features(self) -> pd.DataFrame:
-        if self._price_features is None:
-            path = DATA_PROCESSED_DIR / "price_features.parquet"
-            if path.exists():
-                df = pd.read_parquet(path)
-                df["date"] = pd.to_datetime(df["date"])
-                self._price_features = df.sort_values(["ticker", "date"]).reset_index(drop=True)
+    def _versioned(self, name, path, reader):
+        for _ in range(2):
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                stat = None
+            version = (stat.st_ino, stat.st_size, stat.st_mtime_ns) if stat else None
+            if name in self._file_cache and self._file_cache[name][0] == version:
+                return self._file_cache[name][1]
+            if stat:
+                value = reader(path)
+                digest = sha256(path.read_bytes()).hexdigest()
+                try:
+                    final = path.stat()
+                except FileNotFoundError:
+                    continue
+                if version != (final.st_ino, final.st_size, final.st_mtime_ns):
+                    continue
             else:
-                self._price_features = pd.DataFrame()
-        return self._price_features
+                value = pd.DataFrame() if path.suffix == ".parquet" else {}
+                digest = None
+            date_field = next((col for col in ("date", "timestamp") if isinstance(value, pd.DataFrame) and col in value), None)
+            source_date = None
+            if date_field and len(value):
+                latest = pd.to_datetime(value[date_field], errors="coerce").max()
+                source_date = str(latest.date()) if pd.notna(latest) else None
+            self._dataset_manifest[name] = {
+                "source_date": source_date,
+                "row_count": len(value),
+                "sha256": digest,
+                "last_refreshed": datetime.fromtimestamp(stat.st_mtime, ZoneInfo("Asia/Kolkata")).isoformat() if stat else None,
+            }
+            if name in {"price_features", "raw_prices"}:
+                self._risk_cache.clear()
+            self._file_cache[name] = version, value
+            return value
+        raise OSError(f"Dataset {name} changed while loading")
+
+    @staticmethod
+    def _read_prices(path):
+        rows = pd.read_parquet(path)
+        rows["date"] = pd.to_datetime(rows["date"])
+        columns = ["ticker", "date"] if "ticker" in rows else ["date"]
+        return rows.sort_values(columns).reset_index(drop=True)
 
     @property
-    def raw_prices(self) -> pd.DataFrame:
-        if self._raw_prices is None:
-            path = DATA_RAW_DIR / "prices" / "all_stocks_raw.parquet"
-            if path.exists():
-                df = pd.read_parquet(path)
-                df["date"] = pd.to_datetime(df["date"])
-                self._raw_prices = df.sort_values(["ticker", "date"]).reset_index(drop=True)
-            else:
-                self._raw_prices = pd.DataFrame()
-        return self._raw_prices
+    def price_features(self):
+        if self._price_features is not None:
+            return self._price_features
+        return self._versioned("price_features", DATA_PROCESSED_DIR / "price_features.parquet", self._read_prices)
 
     @property
-    def sentiment_features(self) -> pd.DataFrame:
-        if self._sentiment_features is None:
-            path = DATA_PROCESSED_DIR / "sentiment_features.parquet"
-            if path.exists():
-                df = pd.read_parquet(path)
-                df["date"] = pd.to_datetime(df["date"])
-                self._sentiment_features = df.sort_values(["ticker", "date"]).reset_index(drop=True)
-            else:
-                self._sentiment_features = pd.DataFrame()
-        return self._sentiment_features
+    def raw_prices(self):
+        if self._raw_prices is not None:
+            return self._raw_prices
+        return self._versioned("raw_prices", DATA_RAW_DIR / "prices/all_stocks_raw.parquet", self._read_prices)
 
     @property
-    def headlines(self) -> pd.DataFrame:
-        if self._headlines is None:
-            path = DATA_RAW_DIR / "news" / "headlines.parquet"
-            if path.exists():
-                self._headlines = pd.read_parquet(path)
-            else:
-                self._headlines = pd.DataFrame()
-        return self._headlines
+    def sentiment_features(self):
+        return self._versioned("sentiment", DATA_PROCESSED_DIR / "sentiment_features.parquet", self._read_prices)
 
     @property
-    def predictions(self) -> Dict[str, Any]:
-        if self._predictions is None:
-            self._predictions = self._load_json(DATA_PROCESSED_DIR / "predictions.json")
-        return self._predictions
+    def headlines(self):
+        return self._versioned("headlines", DATA_RAW_DIR / "news/headlines.parquet", pd.read_parquet)
 
     @property
-    def model_comparison(self) -> Dict[str, Any]:
-        if self._model_comparison is None:
-            self._model_comparison = self._load_json(RESULTS_METRICS_DIR / "model_comparison.json")
-        return self._model_comparison
+    def predictions(self):
+        return self._versioned("predictions", DATA_PROCESSED_DIR / "predictions.json", self._load_json)
 
     @property
-    def manifest(self) -> Dict[str, Any]:
-        if self._manifest is None:
-            self._manifest = self._load_json(MODELS_DIR / "manifest.json")
-        return self._manifest
+    def model_comparison(self):
+        return self._versioned("model_comparison", RESULTS_METRICS_DIR / "model_comparison.json", self._load_json)
 
     @property
-    def model_config(self) -> Dict[str, Any]:
-        if self._model_config is None:
-            self._model_config = self._load_json(MODELS_DIR / "config.json")
-        return self._model_config
+    def manifest(self):
+        return self._versioned("model_manifest", MODELS_DIR / "manifest.json", self._load_json)
 
     @property
-    def feature_registry(self) -> Dict[str, Any]:
-        if self._feature_registry is None:
-            self._feature_registry = self._load_json(PROJECT_ROOT / "feature_registry.json")
-        return self._feature_registry
+    def model_config(self):
+        return self._versioned("model_config", MODELS_DIR / "config.json", self._load_json)
 
-    def get_index_df(self, symbol: str) -> pd.DataFrame:
-        if symbol not in self._indices:
-            meta = next((m for m in INDEX_METADATA if m["symbol"] == symbol), None)
-            if meta:
-                path = DATA_RAW_DIR / "indices" / meta["file"]
-                if path.exists():
-                    df = pd.read_parquet(path)
-                    df["date"] = pd.to_datetime(df["date"])
-                    self._indices[symbol] = df.sort_values("date").reset_index(drop=True)
-                else:
-                    self._indices[symbol] = pd.DataFrame()
-            else:
-                self._indices[symbol] = pd.DataFrame()
-        return self._indices[symbol]
+    @property
+    def feature_registry(self):
+        return self._versioned("feature_registry", PROJECT_ROOT / "feature_registry.json", self._load_json)
+
+    def get_index_df(self, symbol):
+        meta = next((item for item in INDEX_METADATA if item["symbol"] == symbol), None)
+        if meta is None:
+            return pd.DataFrame()
+        return self._versioned(symbol, DATA_RAW_DIR / "indices" / meta["file"], self._read_prices)
+
+    def dataset_manifest(self):
+        _ = self.price_features, self.raw_prices, self.sentiment_features, self.headlines, self.predictions
+        for index in INDEX_METADATA:
+            self.get_index_df(index["symbol"])
+        return dict(self._dataset_manifest)
 
     def get_available_tickers(self) -> List[str]:
         if not self.price_features.empty:
@@ -257,10 +266,10 @@ class StockReasonDataHub:
             0.0732,
         )
         latest_dt = pd.Timestamp(latest_str).date() if latest_str else None
-        is_stale = latest_dt is None or (datetime.now().date() - latest_dt).days > 5
+        is_stale = latest_dt is None or (datetime.now(ZoneInfo("Asia/Kolkata")).date() - latest_dt).days > 5
 
         return {
-            "status": "ACTIVE",
+            "status": "DEGRADED" if is_stale else "ACTIVE",
             "version": "0.14.0",
             "primary_horizon_days": 21,
             "default_baseline": "No-Change Random Walk",
@@ -275,7 +284,8 @@ class StockReasonDataHub:
             "freshness_message": (
                 f"Historical cohort through {latest_str}" if is_stale else f"Current through {latest_str}"
             ),
-            "last_refreshed": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "last_refreshed": self.dataset_manifest()["price_features"]["last_refreshed"],
+            "datasets": self.dataset_manifest(),
             "tickers_loaded": len(tickers),
             "predictions_loaded": len(self.predictions),
             "sentiment_loaded": int(self.sentiment_features["ticker"].nunique())
@@ -689,7 +699,8 @@ class StockReasonDataHub:
         int80 = next((i for i in risk["conformal_intervals"] if i["coverage_label"] == "80%"), None)
         prob_cal = risk["probability_calibration"]
 
-        # Scale stored prediction prices to current parquet close to avoid stale-price mismatches
+        forecast_origin = pred_entry.get("prediction_date") or pred_entry.get("date")
+        # Preserve archived values and disclose quote and forecast origins independently.
         raw_horizons = pred_entry.get("horizons", {})
         horizons_out: Dict[str, Any] = {}
         for h_key in ("1D", "1W", "1M", "6M"):
@@ -709,13 +720,14 @@ class StockReasonDataHub:
         return {
             "ticker": norm,
             **self.release_policy(),
-            "prediction_date": latest_date,
+            "prediction_date": forecast_origin,
+            "price_origin_date": latest_date,
             "current_price": round(latest_close, 2),
             "horizons": horizons_out,
             "shap_explainability": pred_entry.get("shap_explainability", []),
             "interval_80": [int80["return_lower"], int80["return_upper"]] if int80 else None,
             "interval_coverage_observed": int80["empirical_coverage"] if int80 else None,
-            "forecast_origin_date": latest_date,
+            "forecast_origin_date": forecast_origin,
             "target_trading_date": get_target_trading_date(latest_date, horizon_days=21),
             "calibration_action": prob_cal.get("action", "SUPPRESS_PROBABILITY"),
         }

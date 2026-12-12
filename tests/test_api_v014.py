@@ -14,7 +14,7 @@ def test_api_health(client):
     res = client.get("/api/health")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "HEALTHY"
+    assert data["status"] == ("HEALTHY" if data["ready"] else "DEGRADED")
     assert data["version"] == "0.14.0"
 
 
@@ -22,7 +22,7 @@ def test_api_system_status(client):
     res = client.get("/api/system/status")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "ACTIVE"
+    assert data["status"] == ("DEGRADED" if data["is_stale"] else "ACTIVE")
     assert data["baseline_mae_inr"] == 103.40
     assert data["baseline_mape_pct"] == 8.7648
     assert data["tickers_loaded"] >= 16

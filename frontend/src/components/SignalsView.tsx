@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api';
 import type { SignalData, PredictionData, ForecastResult } from '../types';
-import { ModelReliabilityPanel } from './ModelReliabilityPanel';
 import { SlidersHorizontal, Calendar, AlertCircle } from 'lucide-react';
 
 interface SignalsViewProps {
@@ -49,7 +48,7 @@ export const SignalsView: React.FC<SignalsViewProps> = ({ signal, prediction, lo
         current_price: priceNum,
         horizon_days: simHorizon,
         model_type: simModel,
-        reference_date: prediction?.forecast_origin_date,
+        reference_date: signal.price_origin_date,
       });
       setSimResultState({ ticker: signal.ticker, result: res });
     } catch (err: any) {
@@ -242,7 +241,7 @@ export const SignalsView: React.FC<SignalsViewProps> = ({ signal, prediction, lo
                 {simResult.warnings.map((w, idx) => (
                   <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#92400e' }}>
                     <AlertCircle size={12} style={{ flexShrink: 0 }} />
-                    <span>{w}</span>
+                    <span>{typeof w === "string" ? w : w.code}</span>
                   </div>
                 ))}
               </div>
