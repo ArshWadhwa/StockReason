@@ -239,43 +239,14 @@ export interface StockRiskProfile {
 }
 
 export interface BacktestData {
-  strategy_metrics: {
-    cumulative_return: number;
-    annualized_return: number;
-    sharpe_ratio: number;
-    max_drawdown: number;
-    win_rate: number;
-    total_trades: number;
-  };
-  benchmark_metrics: {
-    name: string;
-    cumulative_return: number;
-    annualized_return: number;
-    sharpe_ratio: number;
-    max_drawdown: number;
-    win_rate: number;
-  };
-  random_baseline_metrics: {
-    name: string;
-    cumulative_return: number;
-    annualized_return: number;
-    sharpe_ratio: number;
-    max_drawdown: number;
-    win_rate: number;
-    total_trades: number;
-  };
-  confidence_calibration: Array<{
-    confidence_bin: string;
-    predicted_prob: number;
-    actual_accuracy: number;
-    sample_count: number;
-  }>;
-  equity_curve: Array<{
-    date: string;
-    strategy: number;
-    benchmark: number;
-    random_baseline: number;
-  }>;
+  status: 'unavailable';
+  unavailable_reason: string;
+  strategy_metrics: null;
+  benchmark_metrics: null;
+  random_baseline_metrics: null;
+  confidence_calibration: [];
+  equity_curve: [];
+
 }
 
 export interface DailyDigestData {

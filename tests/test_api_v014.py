@@ -97,7 +97,8 @@ def test_api_portfolio_and_research_endpoints(client):
 
     res_bt = client.get("/api/backtest")
     assert res_bt.status_code == 200
-    assert len(res_bt.json()["equity_curve"]) > 10
+    assert res_bt.json()["status"] == "unavailable"
+    assert res_bt.json()["equity_curve"] == []
 
     res_dig = client.get("/api/digest/daily")
     assert res_dig.status_code == 200

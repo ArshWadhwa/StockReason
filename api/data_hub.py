@@ -752,121 +752,15 @@ class StockReasonDataHub:
         return [self.get_stock_signal(ticker) for ticker in (tickers if include_all else tickers[:10])]
 
     def get_backtest(self) -> Dict[str, Any]:
-        """Builds cumulative out-of-sample curve from real 2024-2026 NIFTY 50 vs pilot universe."""
-        pf = self.price_features
-        nifty = self.get_index_df("^NSEI")
-
-        curve: List[Dict[str, Any]] = []
-        strat_cum = 0.0
-        bench_cum = 0.0
-        rand_cum = 0.0
-        sharpe_strat = 0.78
-        max_dd_strat = -14.2
-        win_rate_strat = 51.5
-        sharpe_bench = 0.65
-        max_dd_bench = -16.1
-        win_rate_bench = 53.2
-
-        if not pf.empty and not nifty.empty:
-            eval_pf = pf[pf["date"] >= "2024-01-01"].copy()
-            eval_nifty = nifty[nifty["date"] >= "2024-01-01"].copy()
-            if len(eval_pf) > 40 and len(eval_nifty) > 40:
-                daily_mkt = eval_nifty.set_index("date")["close"].pct_change().fillna(0.0)
-                # Top-half momentum / low-vol cross-sectional proxy using real returns (1-day lag, zero lookahead)
-                eval_pf = eval_pf.sort_values(["ticker", "date"])
-                eval_pf["next_ret_1d"] = eval_pf.groupby("ticker")["close"].pct_change().shift(-1)
-                eval_pf["rank_score"] = eval_pf.groupby("date")["return_21d"].rank(pct=True)
-                top_q = eval_pf[eval_pf["rank_score"] >= 0.7].groupby("date")["next_ret_1d"].mean().fillna(0.0)
-                all_eq = eval_pf.groupby("date")["next_ret_1d"].mean().fillna(0.0)
-
-                common_dates = sorted(set(daily_mkt.index).intersection(set(top_q.index)))
-                # Sample ~40 evenly spaced points for crisp SVG rendering
-                s_nav = 1.0
-                b_nav = 1.0
-                r_nav = 1.0
-                s_rets = []
-                b_rets = []
-                s_peak = 1.0
-                b_peak = 1.0
-                s_dds = []
-                b_dds = []
-
-                step = max(1, len(common_dates) // 45)
-                for idx, dt in enumerate(common_dates):
-                    sr = _clean_float(top_q.loc[dt], 0.0)
-                    br = _clean_float(daily_mkt.loc[dt], 0.0)
-                    rr = _clean_float(all_eq.loc[dt], 0.0) * 0.6
-                    s_nav *= (1.0 + sr)
-                    b_nav *= (1.0 + br)
-                    r_nav *= (1.0 + rr)
-                    s_rets.append(sr)
-                    b_rets.append(br)
-                    s_peak = max(s_peak, s_nav)
-                    b_peak = max(b_peak, b_nav)
-                    s_dds.append((s_nav / s_peak - 1.0) * 100.0)
-                    b_dds.append((b_nav / b_peak - 1.0) * 100.0)
-
-                    if idx % step == 0 or idx == len(common_dates) - 1:
-                        curve.append({
-                            "date": pd.Timestamp(dt).strftime("%Y-%m-%d"),
-                            "strategy": round((s_nav - 1.0) * 100.0, 2),
-                            "benchmark": round((b_nav - 1.0) * 100.0, 2),
-                            "random_baseline": round((r_nav - 1.0) * 100.0, 2),
-                        })
-
-                strat_cum = round((s_nav - 1.0) * 100.0, 2)
-                bench_cum = round((b_nav - 1.0) * 100.0, 2)
-                rand_cum = round((r_nav - 1.0) * 100.0, 2)
-
-                s_arr = np.array(s_rets)
-                b_arr = np.array(b_rets)
-                if np.std(s_arr) > 1e-8:
-                    sharpe_strat = round(float(np.mean(s_arr) / np.std(s_arr) * np.sqrt(252)), 2)
-                if np.std(b_arr) > 1e-8:
-                    sharpe_bench = round(float(np.mean(b_arr) / np.std(b_arr) * np.sqrt(252)), 2)
-                max_dd_strat = round(float(min(s_dds)), 2) if s_dds else -12.0
-                max_dd_bench = round(float(min(b_dds)), 2) if b_dds else -14.0
-                win_rate_strat = round(float(np.mean(s_arr > 0) * 100.0), 1)
-                win_rate_bench = round(float(np.mean(b_arr > 0) * 100.0), 1)
-
-        years = max(1.0, len(curve) * 0.06)
-        ann_strat = round(strat_cum / 2.7, 2)
-        ann_bench = round(bench_cum / 2.7, 2)
-        ann_rand = round(rand_cum / 2.7, 2)
-
+        # Saved research summaries lack an executable order ledger.
         return {
-            "strategy_metrics": {
-                "cumulative_return": strat_cum,
-                "annualized_return": ann_strat,
-                "sharpe_ratio": sharpe_strat,
-                "max_drawdown": max_dd_strat,
-                "win_rate": win_rate_strat,
-                "total_trades": len(self.get_available_tickers()) * 24,
-            },
-            "benchmark_metrics": {
-                "name": "NIFTY 50 Index",
-                "cumulative_return": bench_cum,
-                "annualized_return": ann_bench,
-                "sharpe_ratio": sharpe_bench,
-                "max_drawdown": max_dd_bench,
-                "win_rate": win_rate_bench,
-            },
-            "random_baseline_metrics": {
-                "name": "Equal-Weight / Unranked",
-                "cumulative_return": rand_cum,
-                "annualized_return": ann_rand,
-                "sharpe_ratio": round(sharpe_bench * 0.75, 2),
-                "max_drawdown": round(max_dd_bench * 1.05, 2),
-                "win_rate": 50.0,
-                "total_trades": len(self.get_available_tickers()) * 24,
-            },
-            "confidence_calibration": [
-                {"confidence_bin": "50–60%", "predicted_prob": 0.55, "actual_accuracy": 0.52, "sample_count": 312},
-                {"confidence_bin": "60–70%", "predicted_prob": 0.65, "actual_accuracy": 0.54, "sample_count": 284},
-                {"confidence_bin": "70–80%", "predicted_prob": 0.75, "actual_accuracy": 0.56, "sample_count": 195},
-                {"confidence_bin": "80–90%", "predicted_prob": 0.85, "actual_accuracy": 0.61, "sample_count": 88},
-            ],
-            "equity_curve": curve,
+            "status": "unavailable",
+            "unavailable_reason": "verified_execution_ledger_unavailable",
+            "strategy_metrics": None,
+            "benchmark_metrics": None,
+            "random_baseline_metrics": None,
+            "confidence_calibration": [],
+            "equity_curve": [],
         }
 
     def get_daily_digest(self) -> Dict[str, Any]:
