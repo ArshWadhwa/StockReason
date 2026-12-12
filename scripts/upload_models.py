@@ -23,13 +23,14 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("upload_models")
 
 DEFAULT_REPO_ID = "stockreason-models"
+PUBLISHED_MODELS = Path("models/legacy")
 
 # Strict upload allowlist
 UPLOAD_ALLOWLIST = [
-    "models/manifest.json",
-    "models/config.json",
-    "models/lightgbm_21d.txt",
-    "models/catboost_21d.cbm",
+    PUBLISHED_MODELS / "manifest.json",
+    PUBLISHED_MODELS / "config.json",
+    PUBLISHED_MODELS / "lightgbm_21d.txt",
+    PUBLISHED_MODELS / "catboost_21d.cbm",
 ]
 
 
@@ -49,16 +50,16 @@ def prepare_staging_bundle(staging_dir: Path) -> Path:
     (staging_dir / "examples").mkdir(exist_ok=True)
 
     # 1. Manifest and Requirements
-    with open("models/manifest.json", "r") as f:
+    with open(PUBLISHED_MODELS / "manifest.json", "r") as f:
         manifest = json.load(f)
     with open(staging_dir / "manifest.json", "w") as f:
         json.dump(manifest, f, indent=2)
 
-    with open("models/config.json", "r") as f:
+    with open(PUBLISHED_MODELS / "config.json", "r") as f:
         config = json.load(f)
 
     # 2. LightGBM
-    lgb_src = Path("models/lightgbm_21d.txt")
+    lgb_src = PUBLISHED_MODELS / "lightgbm_21d.txt"
     if lgb_src.exists():
         with open(lgb_src, "rb") as f_in, open(staging_dir / "lightgbm" / "model.txt", "wb") as f_out:
             f_out.write(f_in.read())
@@ -71,7 +72,7 @@ def prepare_staging_bundle(staging_dir: Path) -> Path:
             }, f, indent=2)
 
     # 3. CatBoost
-    cb_src = Path("models/catboost_21d.cbm")
+    cb_src = PUBLISHED_MODELS / "catboost_21d.cbm"
     if cb_src.exists():
         with open(cb_src, "rb") as f_in, open(staging_dir / "catboost" / "model.cbm", "wb") as f_out:
             f_out.write(f_in.read())

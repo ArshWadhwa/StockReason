@@ -1,21 +1,29 @@
-"""Unified Production Predictor Module."""
+"""Named 21-session forecast and ranking inference."""
 
-from typing import Dict, List, Tuple, Any, Optional, Union
+import json
+from typing import Dict, Optional
+
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from src.utils.calendar import get_target_trading_date
+
 from src.inference.forecast import ForecastResponse
 from src.inference.model_loader import ModelLoader
+from src.utils.calendar import get_target_trading_date
+
+
+def named_matrix(frame, features):
+    """Use native NaNs for known inputs; reject missing or anonymous schemas."""
+    if not features or not frame.columns.is_unique or not set(features).issubset(frame):
+        return None
+    if any(name.isdigit() or name.startswith("Column_") for name in features):
+        return None
+    return frame[features].astype("float32").replace([np.inf, -np.inf], np.nan)
 
 
 class StockReasonPredictor:
-    """
-    Unified production inference engine:
-    1. Loads verified model artifacts or falls back safely to statistical baseline.
-    2. Performs nominal-price reconstruction: P_pred = P_t * (1 + R_pred).
-    3. Calculates verified target session dates skipping NSE holidays.
-    4. Enforces calibration gating for downside probabilities and intervals.
-    """
+    """Keep the verified price baseline available independently of research models."""
+
     def __init__(
         self,
         model_type: str = "baseline",
@@ -25,98 +33,124 @@ class StockReasonPredictor:
         self.model_type = model_type
         self.loader = ModelLoader(models_dir) if models_dir else ModelLoader()
         self.is_probability_calibrated = is_probability_calibrated
-
-        # Load models
         self.baseline = self.loader.load_baseline(horizon=21)
+        manifest_path = self.loader.models_dir / "artifact_manifest.json"
+        self.valid_from = None
+        if manifest_path.is_file():
+            manifest = json.loads(manifest_path.read_text())
+            if manifest.get("valid_from"):
+                self.valid_from = pd.Timestamp(manifest["valid_from"])
+        models_available = self.valid_from is not None
         self.lgb_model = None
         self.cb_model = None
-
-        if model_type in ["lightgbm", "best"]:
+        if models_available and model_type in {"lightgbm", "best"}:
             self.lgb_model = self.loader.load_lightgbm()
-        elif model_type == "catboost":
+        if models_available and model_type == "catboost":
             self.cb_model = self.loader.load_catboost()
+        self._excess_model = None
+        self._calibration = None
 
-    def predict_dataframe(
-        self,
-        df: pd.DataFrame,
-        horizon: int = 21,
-        close_col: str = "close",
-    ) -> pd.DataFrame:
-        """Generates batch predictions on input DataFrame."""
+    def _dates_ready(self, dates) -> bool:
+        observations = pd.to_datetime(dates, errors="coerce", utc=True)
+        if self.valid_from is None:
+            return False
+        return bool((observations >= self.valid_from.tz_localize("UTC")).all())
+
+    def predict_dataframe(self, df: pd.DataFrame, horizon: int = 21, close_col: str = "close") -> pd.DataFrame:
+        """Forecast from features already constructed at the observation time."""
         out = df.copy()
-        close = out[close_col].values
-
-        if self.model_type == "lightgbm" and self.lgb_model is not None and self.lgb_model.feature_names:
-            feats = self.lgb_model.feature_names
-            # Check availability of features
-            avail_feats = [f for f in feats if f in out.columns]
-            if len(avail_feats) == len(feats):
-                X = out[feats].fillna(0.0).values
-                raw_pred = self.lgb_model.predict(X)
-                # If model was trained on log return:
-                pred_ret = np.expm1(raw_pred) if np.max(np.abs(raw_pred)) < 1.0 else raw_pred
-                pred_price = close * (1.0 + pred_ret)
-                out[f"pred_ret_{horizon}d"] = pred_ret
-                out[f"pred_price_{horizon}d"] = pred_price
-                return out
-
-        # Fallback to No-Change baseline
-        pred_ret, pred_price = self.baseline.predict(out, close_col=close_col)
+        model = self.lgb_model or self.cb_model
+        usable = model is not None and horizon == 21 and "date" in out and self._dates_ready(out.date)
+        matrix = named_matrix(out, model.feature_names) if usable else None
+        if matrix is not None and len(matrix):
+            pred_ret = np.expm1(model.predict(matrix))
+            pred_price = out[close_col].to_numpy() * (1 + pred_ret)
+        else:
+            pred_ret, pred_price = self.baseline.predict(out, close_col=close_col)
         out[f"pred_ret_{horizon}d"] = pred_ret
         out[f"pred_price_{horizon}d"] = pred_price
         return out
 
+    def _calibrated_excess(self, frame):
+        if "date" not in frame or not self._dates_ready(frame.date):
+            return None
+        if self._excess_model is None:
+            path = self.loader.models_dir / "excess_calibration_21d.json"
+            model_path = self.loader.models_dir / "excess_classifier_21d.txt"
+            if not path.is_file() or not model_path.is_file():
+                return None
+            calibration = json.loads(path.read_text())
+            if not self.is_probability_calibrated or not calibration.get("approved", False):
+                return None
+            self._excess_model = lgb.Booster(model_file=str(model_path))
+            self._calibration = calibration
+        matrix = named_matrix(frame, self._excess_model.feature_name())
+        if matrix is None or matrix.empty:
+            return None
+        raw = self._excess_model.predict(matrix)
+        probability = np.interp(raw, self._calibration["x"], self._calibration["y"])
+        return raw, probability
+
+    def rank_dataframe(self, frame: pd.DataFrame) -> pd.DataFrame:
+        """Assign conviction only within the observable, point-in-time liquid cohort."""
+        if not {"date", "symbol", "liquid"}.issubset(frame):
+            raise ValueError("Ranking requires date, symbol, and the point-in-time liquidity flag")
+        if frame.duplicated(["date", "symbol"]).any():
+            raise ValueError("Ranking requires unique date/symbol rows")
+        out = frame.copy()
+        out["probability_positive_excess_return"] = np.nan
+        out["signal"] = "ABSTAIN"
+        positions = np.flatnonzero(out.liquid.eq(True).to_numpy())
+        cohort = out.iloc[positions].copy()
+        cohort["_row"] = positions
+        result = self._calibrated_excess(cohort)
+        if result is None:
+            return out
+        raw, probability = result
+        cohort = cohort.assign(raw=raw, probability=probability).sort_values(
+            ["date", "probability", "raw", "symbol"], kind="stable"
+        )
+        group = cohort.groupby("date")
+        index = group.cumcount()
+        size = group.symbol.transform("size")
+        tail = (size * .2).astype(int)
+        out.iloc[cohort._row, out.columns.get_loc("probability_positive_excess_return")] = cohort.probability.to_numpy()
+        out.iloc[cohort._row, out.columns.get_loc("signal")] = np.select(
+            [index < tail, index >= size-tail], ["BOTTOM", "TOP"], default="ABSTAIN"
+        )
+        return out
+
     def predict_single(
-        self,
-        symbol: str,
-        close: float,
-        features: Optional[Dict[str, float]] = None,
-        reference_date: Optional[str] = None,
-        horizon: int = 21,
+        self, symbol: str, close: float, features: Optional[Dict[str, float]] = None,
+        reference_date: Optional[str] = None, horizon: int = 21,
     ) -> ForecastResponse:
-        """Generates single-security forecast with fail-safe fallback and transparency."""
-        warnings = []
-        target_date = get_target_trading_date(start_date=reference_date, horizon_days=horizon)
-
-        # Check if close is valid
-        if close <= 0 or np.isnan(close):
+        if close <= 0 or not np.isfinite(close):
             raise ValueError(f"Invalid reference price for {symbol}: {close}")
-
+        target_date = get_target_trading_date(start_date=reference_date, horizon_days=horizon)
+        model = self.lgb_model or self.cb_model
+        warnings = []
         pred_ret = 0.0
         model_name = "NoChangeRandomWalk"
-        model_status = "STATISTICAL_BASELINE_FALLBACK"
-
-        if self.model_type == "lightgbm" and self.lgb_model is not None and features is not None:
-            feats = self.lgb_model.feature_names
-            missing = [f for f in feats if f not in features]
-            if len(missing) == 0:
-                X = np.array([[features[f] for f in feats]], dtype=np.float32)
-                raw_p = float(self.lgb_model.predict(X)[0])
-                pred_ret = float(np.expm1(raw_p)) if abs(raw_p) < 1.0 else raw_p
-                model_name = "LightGBM_21d"
-                model_status = "EXPERIMENTAL_NOT_PROMOTED"
-                warnings.append("Model is experimental; nominal price error does not beat No-Change baseline.")
-            else:
-                warnings.append(f"Missing {len(missing)} required features. Fell back to statistical baseline.")
-
-        pred_price = close * (1.0 + pred_ret)
-
-        # Gated probability
-        prob_positive = None
-        if self.is_probability_calibrated:
-            prob_positive = 0.55 if pred_ret > 0 else 0.45
-        else:
-            warnings.append("Probability of positive return is suppressed due to uncalibrated Brier Skill Score.")
-
+        status = "STATISTICAL_BASELINE_FALLBACK"
+        prob = None
+        observation = reference_date or pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()
+        if horizon == 21 and features is not None and self._dates_ready([observation]):
+            frame = pd.DataFrame([features]).assign(date=observation)
+            matrix = named_matrix(frame, model.feature_names) if model is not None else None
+            if matrix is not None:
+                pred_ret = float(np.expm1(model.predict(matrix)[0]))
+                model_name = "LightGBM_21d" if self.lgb_model is not None else "CatBoost_21d"
+                status = "EXPERIMENTAL_NOT_PROMOTED"
+            calibrated = self._calibrated_excess(frame)
+            if calibrated is not None:
+                prob = float(calibrated[1][0])
+        if self.model_type != "baseline" and model_name == "NoChangeRandomWalk":
+            warnings.append("A matching named 21-session feature record is unavailable. Served the statistical baseline.")
+        if prob is None:
+            warnings.append("Probability is suppressed pending out-of-sample calibration approval.")
         return ForecastResponse(
-            symbol=symbol,
-            target_horizon_days=horizon,
-            target_trading_date=target_date,
-            reference_close_price=round(close, 2),
-            predicted_price=round(pred_price, 2),
-            predicted_return=round(pred_ret, 4),
-            model_name=model_name,
-            model_status=model_status,
-            probability_positive_return=prob_positive,
-            warnings=warnings,
+            symbol=symbol,target_horizon_days=horizon,target_trading_date=target_date,
+            reference_close_price=round(close,2),predicted_price=round(close*(1+pred_ret),2),
+            predicted_return=round(pred_ret,4),model_name=model_name,model_status=status,
+            probability_positive_excess_return=prob,warnings=warnings,
         )

@@ -21,8 +21,8 @@ class LightGBMForecaster:
         feature_names: Optional[List[str]] = None,
         n_estimators: int = 300,
         learning_rate: float = 0.03,
-        max_depth: int = 6,
-        num_leaves: int = 31,
+        max_depth: int = 5,
+        num_leaves: int = 24,
         objective: str = "regression_l1",
     ):
         if lgb is None:
@@ -52,8 +52,11 @@ class LightGBMForecaster:
             num_leaves=self.num_leaves,
             objective=self.objective,
             subsample=0.8,
-            colsample_bytree=0.8,
-            min_child_samples=50,
+            subsample_freq=1,
+            colsample_bytree=0.7,
+            min_child_samples=200,
+            reg_alpha=0.2,
+            reg_lambda=4.0,
             random_state=42,
             n_jobs=4,
             verbosity=-1,
@@ -66,8 +69,10 @@ class LightGBMForecaster:
             sample_weight=sample_weights,
             eval_set=eval_set,
             callbacks=callbacks,
+            feature_name=self.feature_names or "auto",
         )
         self.booster_ = self.model_.booster_
+        self.feature_names = self.booster_.feature_name()
         return self
 
     def predict(self, X: np.ndarray) -> np.ndarray:

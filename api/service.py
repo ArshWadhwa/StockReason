@@ -71,39 +71,17 @@ class StockReasonAPIService:
             model_obj = predictor.lgb_model if mt in ("lightgbm", "best") else predictor.cb_model
             if model_obj is not None and getattr(model_obj, "feature_names", None):
                 effective_features = self.data_hub.get_latest_features_for_model(
-                    symbol, model_obj.feature_names
+                    symbol, model_obj.feature_names, reference_date, current_price
                 )
                 hydrated_used = effective_features is not None
 
-        # CatBoost direct inference support if requested & available
-        if mt == "catboost" and predictor.cb_model is not None and effective_features is not None:
-            resp = predictor.predict_single(
-                symbol=symbol,
-                close=current_price,
-                features=None,
-                reference_date=reference_date,
-                horizon=horizon_days,
-            )
-            feats = predictor.cb_model.feature_names
-            if feats and all(f in effective_features for f in feats):
-                X = np.array([[effective_features[f] for f in feats]], dtype=np.float32)
-                pred_ret = float(predictor.cb_model.predict(X)[0])
-                resp.predicted_return = round(pred_ret, 4)
-                resp.predicted_price = round(current_price * (1.0 + pred_ret), 2)
-                resp.model_name = "CatBoost_21d"
-                resp.model_status = "EXPERIMENTAL_NOT_PROMOTED"
-                resp.warnings.insert(
-                    0,
-                    "Model is experimental; CatBoost residual return does not beat No-Change baseline on INR MAE.",
-                )
-        else:
-            resp = predictor.predict_single(
-                symbol=symbol,
-                close=current_price,
-                features=effective_features,
-                reference_date=reference_date,
-                horizon=horizon_days,
-            )
+        resp = predictor.predict_single(
+            symbol=symbol,
+            close=current_price,
+            features=effective_features,
+            reference_date=reference_date,
+            horizon=horizon_days,
+        )
 
         data = resp.model_dump()
         if init_warning:

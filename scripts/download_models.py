@@ -51,6 +51,9 @@ def download_models(
     Downloads and verifies model artifacts.
     If HF is unauthenticated or repo is not found, falls back gracefully to local staging/models cache.
     """
+    if (dest_dir / "artifact_manifest.json").is_file():
+        logger.error("Published legacy downloads require a separate directory from the ranking artifacts.")
+        return False
     dest_dir.mkdir(parents=True, exist_ok=True)
     token = token or os.environ.get("HF_TOKEN")
 
@@ -86,7 +89,9 @@ def download_models(
     if not remote_success:
         logger.info("Using local verified artifact cache from models/ directory...")
         for fname in ["lightgbm_21d.txt", "catboost_21d.cbm", "manifest.json", "config.json"]:
-            src = Path("models") / fname
+            src = Path("models/legacy") / fname
+            if not src.exists() and not Path("models/artifact_manifest.json").exists():
+                src = Path("models") / fname
             dst = dest_dir / fname
             if src.exists():
                 if src.resolve() != dst.resolve():
@@ -115,7 +120,7 @@ def download_models(
 
 
 def main():
-    dest_dir = Path("models")
+    dest_dir = Path("models/legacy")
     ok = download_models(dest_dir)
     if ok:
         print("MODEL_DOWNLOAD_STATUS: SUCCESS")

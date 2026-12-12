@@ -17,7 +17,7 @@ Implements Section 6 & Section 7 Requirements:
    - Historical comparable expectation proxies (prior-year, sequential, seasonal).
    - Explicitly marked: is_analyst_consensus = False.
 8. Point-in-Time Availability:
-   - Enforces conservative 120-day publication lag (July 31) for annual statements.
+   - Requires dated, original annual filing versions and applies a minimum publication lag.
    - Enforces exact report_date publication timestamps for quarterly statements.
    - Generates feature age, staleness flags, and availability masks. Zero lookahead leakage.
 """
@@ -35,7 +35,7 @@ logger = logging.getLogger("v013b_financials")
 
 def load_and_clean_annual_fundamentals(
     phd_path: str = "data/external/company_financials/Phddata/downloads/fin_core_wide.csv.gz",
-    publication_lag_days: int = 120, # July 31 after March 31 fiscal year end
+    publication_lag_days: int = 120,
 ) -> pd.DataFrame:
     """
     Loads annual statements from Phddata, calculates derived fundamental ratios,
@@ -55,28 +55,44 @@ def load_and_clean_annual_fundamentals(
         "total_equity", "non_current_borrowings", "current_borrowings",
         "total_current_liabilities", "cfo", "capex", "cash_and_equivalents"
     ]
-    df = pd.read_csv(phd_path, usecols=use_cols)
-    df = df[df["period_type"] == "fiscal"].copy()
-    df["fy_end_year"] = pd.to_numeric(df["fy_end_year"], errors="coerce")
-    df = df.dropna(subset=["symbol", "fy_end_year"]).sort_values(["symbol", "fy_end_year"]).reset_index(drop=True)
+    required = {"fiscal_period_end", "source_publication_date", "xyear_notes", "basis"}
+    fields = set(pd.read_csv(phd_path, nrows=0).columns)
+    if not required.issubset(fields):
+        logger.warning("Annual history excluded because original filing dates and provenance are unavailable")
+        return pd.DataFrame()
 
-    # Point-in-time publication date: July 31 of fiscal year
-    # E.g. FY2023 ends 2023-03-31 -> Publication date 2023-07-31 (122 days lag)
-    df["publication_date"] = pd.to_datetime(df["fy_end_year"].astype(int).astype(str) + "-07-31")
+    df = pd.read_csv(phd_path, usecols=set(use_cols) | required)
+    revised = df.xyear_notes.str.contains(
+        r"filled_from_next_prior|replaced_from_next_prior|source_report:", na=False
+    )
+    df = df.loc[~revised].copy()
+    df["fiscal_period_end"] = pd.to_datetime(df.fiscal_period_end, errors="coerce")
+    df["source_publication_date"] = pd.to_datetime(df.source_publication_date, errors="coerce")
+    df = df.dropna(subset=["symbol", "basis", "fiscal_period_end", "source_publication_date"])
+    df = df.loc[df.source_publication_date.ge(df.fiscal_period_end)].copy()
+    df["publication_date"] = pd.concat([
+        df.source_publication_date.dt.normalize() + pd.Timedelta(days=1),
+        df.fiscal_period_end + pd.Timedelta(days=publication_lag_days),
+    ], axis=1).max(axis=1)
+    df = df.sort_values(["symbol", "basis", "publication_date", "fiscal_period_end"])
+    df = df.drop_duplicates(["symbol", "basis", "fiscal_period_end"], keep="first")
+    # Drop out-of-order old releases before computing trailing ratios.
+    previous_end = df.groupby(["symbol", "basis"]).fiscal_period_end.transform(lambda s: s.cummax().shift())
+    df = df.loc[previous_end.isna() | df.fiscal_period_end.gt(previous_end)].reset_index(drop=True)
 
     # 1. Revenue Intelligence
-    df["rev_lag1"] = df.groupby("symbol")["revenue_from_operations"].shift(1)
-    df["rev_lag2"] = df.groupby("symbol")["revenue_from_operations"].shift(2)
+    df["rev_lag1"] = df.groupby(["symbol", "basis"])["revenue_from_operations"].shift(1)
+    df["rev_lag2"] = df.groupby(["symbol", "basis"])["revenue_from_operations"].shift(2)
     df["rev_growth_yoy"] = np.where(df["rev_lag1"] > 0, (df["revenue_from_operations"] / df["rev_lag1"]) - 1.0, np.nan)
     rev_growth_lag1 = np.where(df["rev_lag2"] > 0, (df["rev_lag1"] / df["rev_lag2"]) - 1.0, np.nan)
     df["rev_acceleration"] = df["rev_growth_yoy"] - rev_growth_lag1
 
     # 2. Earnings Intelligence
-    df["pat_lag1"] = df.groupby("symbol")["profit_for_year"].shift(1)
+    df["pat_lag1"] = df.groupby(["symbol", "basis"])["profit_for_year"].shift(1)
     df["pat_growth_yoy"] = np.where(df["pat_lag1"] > 0, (df["profit_for_year"] / df["pat_lag1"]) - 1.0, np.nan)
-    df["eps_lag1"] = df.groupby("symbol")["eps_basic"].shift(1)
+    df["eps_lag1"] = df.groupby(["symbol", "basis"])["eps_basic"].shift(1)
     df["eps_growth_yoy"] = np.where(df["eps_lag1"] > 0, (df["eps_basic"] / df["eps_lag1"]) - 1.0, np.nan)
-    df["pbt_lag1"] = df.groupby("symbol")["profit_before_tax"].shift(1)
+    df["pbt_lag1"] = df.groupby(["symbol", "basis"])["profit_before_tax"].shift(1)
     df["ebit_growth_yoy"] = np.where(df["pbt_lag1"] > 0, (df["profit_before_tax"] / df["pbt_lag1"]) - 1.0, np.nan)
     df["earnings_quality"] = np.where(df["revenue_from_operations"] > 0, df["cfo"] / df["revenue_from_operations"], np.nan)
 
@@ -86,7 +102,7 @@ def load_and_clean_annual_fundamentals(
     df["net_profit_margin"] = np.where(rev > 0, df["profit_for_year"] / rev, np.nan)
     raw_mats = df["cost_of_materials"].fillna(0.0)
     df["gross_margin"] = np.where(rev > 0, (rev - raw_mats) / rev, np.nan)
-    df["op_margin_lag1"] = df.groupby("symbol")["operating_margin"].shift(1)
+    df["op_margin_lag1"] = df.groupby(["symbol", "basis"])["operating_margin"].shift(1)
     df["margin_expansion_yoy"] = df["operating_margin"] - df["op_margin_lag1"]
 
     # 4. Balance Sheet Intelligence
@@ -100,12 +116,12 @@ def load_and_clean_annual_fundamentals(
     df["interest_coverage"] = np.where(fc > 0, df["profit_before_tax"] / fc, np.nan)
     cur_liab = df["total_current_liabilities"]
     df["current_ratio"] = np.where(cur_liab > 0, df["total_current_assets"] / cur_liab, np.nan)
-    df["debt_lag1"] = df.groupby("symbol")["total_debt"].shift(1)
+    df["debt_lag1"] = df.groupby(["symbol", "basis"])["total_debt"].shift(1)
     df["debt_growth_yoy"] = np.where(df["debt_lag1"] > 0, (tot_debt / df["debt_lag1"]) - 1.0, np.nan)
 
     # 5. Cash Flow Intelligence
-    capex_abs = df["capex"].abs().fillna(0.0)
-    df["free_cash_flow"] = df["cfo"].fillna(0.0) - capex_abs
+    capex_abs = df["capex"].abs()
+    df["free_cash_flow"] = df["cfo"] - capex_abs
     df["capex_intensity"] = np.where(rev > 0, capex_abs / rev, np.nan)
     df["cash_conversion"] = np.where(df["profit_for_year"] > 0, df["cfo"] / df["profit_for_year"], np.nan)
     df["profit_to_fcf_divergence"] = df["profit_for_year"] - df["free_cash_flow"]
@@ -119,6 +135,10 @@ def load_and_clean_annual_fundamentals(
         "debt_to_equity", "interest_coverage", "current_ratio", "debt_growth_yoy",
         "free_cash_flow", "capex_intensity", "cash_conversion", "profit_to_fcf_divergence", "earnings_quality",
     ]
+    # Prefer consolidated statements when both versions are available on the same date.
+    df = df.assign(is_consolidated=df.basis.eq("consolidated")).sort_values(
+        ["symbol", "publication_date", "is_consolidated"]
+    ).drop_duplicates(["symbol", "publication_date"], keep="last")
     clean_df = df[keep_cols].copy()
     logger.info("Prepared clean annual fundamentals: %d statements across %d symbols", len(clean_df), clean_df["symbol"].nunique())
     return clean_df
@@ -152,10 +172,10 @@ def load_quarterly_financials_with_expectation_proxies(
     df["q_ebitda"] = pd.to_numeric(df["ebitda_inr"], errors="coerce")
 
     # Sequential QoQ and YoY
-    df["q_rev_lag1"] = df.groupby("symbol")["q_revenue"].shift(1)
-    df["q_rev_lag4"] = df.groupby("symbol")["q_revenue"].shift(4)
-    df["q_pat_lag1"] = df.groupby("symbol")["q_pat"].shift(1)
-    df["q_pat_lag4"] = df.groupby("symbol")["q_pat"].shift(4)
+    df["q_rev_lag1"] = df.groupby(["symbol", "basis"])["q_revenue"].shift(1)
+    df["q_rev_lag4"] = df.groupby(["symbol", "basis"])["q_revenue"].shift(4)
+    df["q_pat_lag1"] = df.groupby(["symbol", "basis"])["q_pat"].shift(1)
+    df["q_pat_lag4"] = df.groupby(["symbol", "basis"])["q_pat"].shift(4)
 
     df["q_rev_growth_qoq"] = np.where(df["q_rev_lag1"] > 0, (df["q_revenue"] / df["q_rev_lag1"]) - 1.0, np.nan)
     df["q_rev_growth_yoy"] = np.where(df["q_rev_lag4"] > 0, (df["q_revenue"] / df["q_rev_lag4"]) - 1.0, np.nan)

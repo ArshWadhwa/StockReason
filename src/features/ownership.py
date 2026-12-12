@@ -51,12 +51,7 @@ def parse_shareholding_publication_date(row: pd.Series) -> pd.Timestamp:
         d, m_str, y = m.group(1), m.group(2), m.group(3)
         return pd.to_datetime(f"{y}-{m_str}-{d}")
 
-    # Fallback to period + 21 days (SEBI Reg 31 LODR filing deadline)
-    p = str(row.get("period", ""))
-    try:
-        return pd.to_datetime(p + "-01") + pd.offsets.MonthEnd(1) + pd.Timedelta(days=21)
-    except Exception:
-        return pd.NaT
+    return pd.NaT
 
 
 def load_clean_shareholding_data(
@@ -69,13 +64,20 @@ def load_clean_shareholding_data(
 
     df = pd.read_csv(flat_csv_path)
     df["symbol"] = df["ticker"].astype(str)
-    df["publication_date"] = df.apply(parse_shareholding_publication_date, axis=1)
-    df = df.dropna(subset=["symbol", "publication_date"]).sort_values(["symbol", "publication_date"]).reset_index(drop=True)
+    submitted = pd.to_datetime(df.submission_date, format="%d-%b-%Y", errors="coerce")
+    source = df.source_filename.str.extract(FN_DATE_REGEX).fillna("")
+    from_filename = pd.to_datetime(source[2] + source[1] + source[0], format="%Y%m%d", errors="coerce")
+    published = submitted.fillna(from_filename)
+    period_end = pd.to_datetime(df.period + "-01", format="%Y-%m-%d", errors="coerce") + pd.offsets.MonthEnd(0)
+    df["publication_date"] = published.where(published.ge(period_end)) + pd.Timedelta(days=1)
+    df = df.dropna(subset=["symbol", "publication_date"]).sort_values(
+        ["symbol", "publication_date", "source_filename"], kind="stable"
+    ).drop_duplicates(["symbol", "period"], keep="first").reset_index(drop=True)
 
     # Ownership percentages
     df["promoter_pct"] = pd.to_numeric(df["promoter_pct"], errors="coerce")
-    df["fii_pct"] = pd.to_numeric(df["fii_pct"], errors="coerce").fillna(0.0)
-    df["dii_pct"] = pd.to_numeric(df["dii_pct"], errors="coerce").fillna(0.0)
+    df["fii_pct"] = pd.to_numeric(df["fii_pct"], errors="coerce")
+    df["dii_pct"] = pd.to_numeric(df["dii_pct"], errors="coerce")
     df["public_pct"] = pd.to_numeric(df["public_pct"], errors="coerce")
     df["institutional_pct"] = df["fii_pct"] + df["dii_pct"]
 
@@ -97,7 +99,7 @@ def load_clean_shareholding_data(
     df["public_lag1"] = df.groupby("symbol")["public_pct"].shift(1)
     df["public_change_qoq"] = df["public_pct"] - df["public_lag1"]
 
-    df["smart_money_delta"] = (df["fii_change_qoq"] + df["dii_change_qoq"]) - df["public_change_qoq"].fillna(0.0)
+    df["smart_money_delta"] = (df["fii_change_qoq"] + df["dii_change_qoq"]) - df["public_change_qoq"]
 
     keep_cols = [
         "symbol", "publication_date", "period",

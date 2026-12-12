@@ -110,6 +110,14 @@ def compute_cross_sectional_features(panel_df: pd.DataFrame) -> pd.DataFrame:
     return panel
 
 
+def point_in_time_vix(observation_dates: pd.Series, market: pd.DataFrame) -> pd.Series:
+    """Fill one calendar series in chronological order before attaching it to stocks."""
+    observed = market.set_index("date").india_vix_level
+    sessions = observed.index.union(pd.Index(observation_dates.unique())).sort_values()
+    trailing = observed.reindex(sessions).ffill()
+    return observation_dates.map(trailing)
+
+
 def merge_market_and_sector_features(
     panel_df: pd.DataFrame,
     market_df: pd.DataFrame,
@@ -123,8 +131,9 @@ def merge_market_and_sector_features(
 
     mkt = market_df.copy()
     mkt["date"] = pd.to_datetime(mkt["date"]).astype("datetime64[ns]")
-
-    merged = pd.merge(panel, mkt, on="date", how="left")
+    merged = pd.merge(panel, mkt, on="date", how="left", validate="many_to_one")
+    if "india_vix_level" in mkt:
+        merged["india_vix_level"] = point_in_time_vix(merged.date,mkt)
 
     # Excess return relative to NIFTY 50
     if "ret_1d" in merged.columns and "nifty50_ret_1d" in merged.columns:
@@ -137,12 +146,50 @@ def merge_market_and_sector_features(
     else:
         merged["excess_ret_market_21d"] = np.nan
 
-    # Fill VIX forward with neutral baseline if missing
-    merged["india_vix_level"] = merged["india_vix_level"].ffill().fillna(15.0)
-    merged["india_vix_change_5d"] = merged["india_vix_change_5d"].fillna(0.0)
-
     # Cross-sectional ranks
     merged = compute_cross_sectional_features(merged)
 
     logger.info("Sector, market and cross-sectional features constructed successfully.")
     return merged
+
+
+def add_ranking_features(panel: pd.DataFrame) -> pd.DataFrame:
+    """Compute trailing scale-free inputs on a symbol/date-sorted daily panel."""
+    group = panel.groupby('symbol', observed=True, sort=False)
+    panel['risk_momentum_21'] = panel.ret_21d / panel.vol_20d.where(panel.vol_20d > 0)
+    panel['risk_momentum_63'] = panel.ret_63d / panel.vol_60d.where(panel.vol_60d > 0)
+    panel['proximity_high_252'] = panel.close / group.close.transform(lambda s: s.rolling(252).max())
+    true_range = np.maximum(
+        panel.high - panel.low,
+        np.maximum((panel.high-panel.prev_close).abs(), (panel.low-panel.prev_close).abs()),
+    )
+    panel['atr_pct'] = true_range.groupby(panel.symbol, observed=True).transform(
+        lambda s: s.rolling(14).mean()
+    ) / panel.close
+    stocks = panel.ret_1d.where(~panel.is_trading_resumption)
+    market = panel.nifty50_ret_1d.where(stocks.notna())
+    products = stocks * market
+    def trailing_mean(values):
+        return values.groupby(panel.symbol, observed=True).transform(lambda s: s.rolling(60, min_periods=40).mean())
+    market_mean = trailing_mean(market)
+    var = trailing_mean(market**2) - market_mean**2
+    panel['beta_60'] = (trailing_mean(products) - trailing_mean(stocks)*market_mean) / var.where(var > 0)
+    keys = ['ret_21d', 'ret_63d', 'vol_20d', 'macd_pct', 'earnings_yield', 'fcf_to_revenue', 'promoter_pct', 'delivery_pct']
+    for key in keys:
+        if key in panel and panel[key].notna().any():
+            panel['rank_' + key] = panel.groupby('date')[key].rank(pct=True)
+    return panel
+
+
+def liquid_universe(panel: pd.DataFrame, limit: int = 400) -> pd.Series:
+    """Rank current listings by median turnover over the last 60 exchange sessions."""
+    turnover = panel.pivot(index='date', columns='symbol', values='turnover').sort_index()
+    turnover = turnover.sort_index(axis=1)
+    trailing = turnover.fillna(0).rolling(60, min_periods=60).median()
+    eligible = panel.close.ge(20) & panel.is_prolonged_suspension.eq(False)
+    eligibility = panel.assign(eligible=eligible).pivot(index='date', columns='symbol', values='eligible')
+    trailing = trailing.where(eligibility.eq(True) & trailing.gt(0))
+    ranks = trailing.rank(axis=1, method='first', ascending=False)
+    row = ranks.index.get_indexer(panel.date)
+    col = ranks.columns.get_indexer(panel.symbol)
+    return pd.Series(ranks.to_numpy()[row, col] <= limit, index=panel.index)

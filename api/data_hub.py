@@ -218,50 +218,30 @@ class StockReasonDataHub:
                 return sub.copy()
         return pd.DataFrame()
 
-    def get_latest_features_for_model(self, ticker: str, feature_names: List[str]) -> Optional[Dict[str, float]]:
-        """Extracts or maps latest F0/F1 features for a ticker for live model scoring."""
-        df = self.get_stock_history_df(ticker)
-        if df.empty:
+    def get_latest_features_for_model(
+        self, ticker: str, feature_names: List[str], reference_date: Optional[str] = None,
+        close: Optional[float] = None,
+    ) -> Optional[Dict[str, float]]:
+        """Load the same named feature representation used to fit the research models."""
+        path = MODELS_DIR / "features_latest.parquet"
+        if not path.is_file() or any(
+            name.startswith("Column_") or name.isdigit() for name in feature_names
+        ):
             return None
-        row = df.iloc[-1]
-        close = _clean_float(row.get("close"), 0.0)
-        high = _clean_float(row.get("high"), close)
-        low = _clean_float(row.get("low"), close)
-        vol = _clean_float(row.get("volume"), 0.0)
-        alias_map: Dict[str, float] = {
-            "close": close,
-            "ret_1d": _clean_float(row.get("return_1d", row.get("ret_1d"))),
-            "ret_5d": _clean_float(row.get("return_5d", row.get("ret_5d"))),
-            "ret_10d": _clean_float(row.get("return_10d", row.get("ret_10d"))),
-            "ret_21d": _clean_float(row.get("return_21d", row.get("ret_21d"))),
-            "ret_63d": _clean_float(row.get("return_63d", row.get("ret_63d"))),
-            "ret_126d": _clean_float(row.get("return_126d", row.get("ret_126d"))),
-            "vol_20d": _clean_float(row.get("volatility_20d", row.get("vol_20d"))),
-            "vol_60d": _clean_float(row.get("volatility_60d", row.get("vol_60d"))),
-            "dist_ma20": _clean_float(row.get("dist_sma_20", row.get("dist_ma20"))),
-            "dist_ma50": _clean_float(row.get("dist_sma_50", row.get("dist_ma50"))),
-            "dist_ma200": _clean_float(row.get("dist_sma_200", row.get("dist_ma200"))),
-            "rsi_14": _clean_float(row.get("rsi_14"), 50.0),
-            "macd_diff": _clean_float(row.get("macd_hist_12_26", row.get("macd_diff"))),
-            "hl_spread": (high - low) / close if close > 0 else 0.0,
-            "vol_ratio_20d": _clean_float(row.get("vol_ratio_20", row.get("vol_ratio_20d")), 1.0),
-            "log_turnover": float(np.log1p(max(close * vol, 0.0))),
-            "nifty50_ret_1d": _clean_float(row.get("nifty_50_close_return")),
-            "india_vix_level": _clean_float(row.get("vix_close"), 15.0),
-            "india_vix_change_5d": _clean_float(row.get("vix_close_return")),
-        }
-        result: Dict[str, float] = {}
-        ordered_vals = list(alias_map.values())
-        for idx, fname in enumerate(feature_names):
-            if fname in row.index:
-                result[fname] = _clean_float(row.get(fname))
-            elif fname in alias_map:
-                result[fname] = alias_map[fname]
-            elif fname.startswith("Column_") and idx < len(ordered_vals):
-                result[fname] = ordered_vals[idx]
-            else:
-                result[fname] = 0.0
-        return result
+        day = pd.Timestamp(reference_date).normalize() if reference_date else pd.Timestamp.now(
+            tz="Asia/Kolkata"
+        ).tz_localize(None).normalize()
+        symbols = [_normalize_ticker(ticker).removesuffix(".NS")]
+        try:
+            rows = pd.read_parquet(path, filters=[("symbol", "in", symbols), ("date", "==", day)])
+        except (ValueError, TypeError, OSError):
+            return None
+        if len(rows) != 1 or not set(feature_names).issubset(rows.columns):
+            return None
+        row = rows.iloc[0]
+        if close is not None and not np.isclose(close, row.close, atol=.01, rtol=0):
+            return None
+        return {name: _clean_float(row[name], default=np.nan) for name in feature_names}
 
     def get_system_status(self) -> Dict[str, Any]:
         tickers = self.get_available_tickers()

@@ -17,4 +17,5 @@ class ForecastResponse(BaseModel):
     price_prediction_interval_80: Optional[List[float]] = None
     price_prediction_interval_90: Optional[List[float]] = None
     probability_positive_return: Optional[float] = None
+    probability_positive_excess_return: Optional[float] = None
     warnings: List[str] = Field(default_factory=list)

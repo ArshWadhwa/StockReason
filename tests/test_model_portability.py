@@ -24,7 +24,7 @@ def test_model_portability_and_parity():
         fixture = json.load(f)
 
     # 2. Check local models
-    local_loader = ModelLoader("models")
+    local_loader = ModelLoader("models/legacy")
     lgb_local = local_loader.load_lightgbm()
     assert lgb_local is not None, "Local LightGBM could not be loaded"
     assert len(lgb_local.feature_names) == 21

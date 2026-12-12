@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Union
 import numpy as np
+import pandas as pd
 
 try:
     from catboost import CatBoostRegressor
@@ -20,7 +21,7 @@ class CatBoostForecaster:
         feature_names: Optional[List[str]] = None,
         iterations: int = 300,
         learning_rate: float = 0.03,
-        depth: int = 6,
+        depth: int = 5,
         loss_function: str = "MAE",
     ):
         if CatBoostRegressor is None:
@@ -46,15 +47,22 @@ class CatBoostForecaster:
             depth=self.depth,
             loss_function=self.loss_function,
             verbose=0,
+            l2_leaf_reg=6,
+            allow_writing_files=False,
             random_seed=42,
             thread_count=4,
         )
+        if self.feature_names and not isinstance(X_train, pd.DataFrame):
+            X_train = pd.DataFrame(X_train, columns=self.feature_names)
+            if X_val is not None:
+                X_val = pd.DataFrame(X_val, columns=self.feature_names)
         eval_set = (X_val, y_val) if (X_val is not None and y_val is not None) else None
         self.model_.fit(
             X_train, y_train,
             eval_set=eval_set,
             early_stopping_rounds=early_stopping_rounds if eval_set else None,
         )
+        self.feature_names = list(self.model_.feature_names_)
         return self
 
     def predict(self, X: np.ndarray) -> np.ndarray:
