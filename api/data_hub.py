@@ -252,6 +252,29 @@ class StockReasonDataHub:
             return None
         return {name: _clean_float(row[name], default=np.nan) for name in feature_names}
 
+    def model_identity(self):
+        manifest = self._load_json(MODELS_DIR / "artifact_manifest.json")
+        run = self.manifest
+        return {
+            "serving_artifacts": {
+                name: {
+                    "experiment_id": "sha256:" + item["sha256"],
+                    "target": manifest.get("probability_target" if name.startswith("excess") else "price_target"),
+                    "cohort": run.get("diagnostic_period"),
+                    "snapshot_date": manifest.get("snapshot_date"),
+                    "approval_state": "research_only",
+                }
+                for name, item in manifest.get("artifacts", {}).items()
+                if "trees" in item
+            },
+            "archival_rank_reference": {
+                "label": "archival, different artifact",
+                "model_id": "F8_LightGBM_direct_log", "daily_rank_ic": 0.0732,
+                "cohort": "archived 2024–2026 diagnostic prediction tape",
+            },
+            "research_ranker_published": False,
+        }
+
     def get_system_status(self) -> Dict[str, Any]:
         tickers = self.get_available_tickers()
         latest_str = self.get_latest_date_str()
@@ -278,8 +301,9 @@ class StockReasonDataHub:
             "ml_promotion_status": "EXPERIMENTAL_NOT_PROMOTED",
             "data_as_of": latest_str,
             "model_version": "0.14.0",
-            "rolling_oos_rank_ic": round(best_rank_ic, 4),
-            "edge_verdict": "Ranking alpha (+0.0732 IC) · Nominal price: No-Change baseline",
+            "rolling_oos_rank_ic": None,
+            **self.model_identity(),
+            "edge_verdict": "Archival ranking reference. No-Change is the nominal baseline.",
             "is_stale": is_stale,
             "freshness_message": (
                 f"Historical cohort through {latest_str}" if is_stale else f"Current through {latest_str}"
@@ -816,7 +840,8 @@ class StockReasonDataHub:
             "model_name": "LightGBM Direct Log Return (F0) vs No-Change RW",
             "timestamp": datetime.now().isoformat(),
             "as_of_date": self.get_latest_date_str(),
-            "verdict": "Ranking Edge (+0.0732 IC) · Sub-Hurdle on Nominal Price MAPE (+0.113%)",
+            **self.model_identity(),
+            "verdict": "Archival comparison for a different artifact. No ranking model is approved.",
             "has_edge": False,  # Honest gate: fails 2.0% nominal price MAPE hurdle
             "metrics": {
                 "ic": rank_ic,
