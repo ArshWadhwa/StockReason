@@ -114,6 +114,7 @@ class SplitConformalIntervalEngine:
         f = f_calib[valid]
         n = len(y)
 
+        self.calibrated_quantiles.clear()
         if n < 50:
             logger.warning("Calibration sample too small (n=%d)", n)
             return {}
@@ -129,8 +130,10 @@ class SplitConformalIntervalEngine:
         for cov in self.nominal_coverages:
             alpha = 1.0 - cov
             # Order statistic index
-            q_level = min(1.0, np.ceil((n + 1) * (1.0 - alpha)) / n)
-            q_val = float(np.quantile(scores, q_level, method="higher"))
+            k = int(np.ceil((n + 1) * (1.0 - alpha)))
+            if k > n:
+                continue
+            q_val = float(np.partition(scores, k - 1)[k - 1])
             self.calibrated_quantiles[cov] = q_val
 
         # Fit downside probability calibration on historical partition
@@ -168,8 +171,7 @@ class SplitConformalIntervalEngine:
         Returns: {coverage: (lower_bounds, upper_bounds)}.
         """
         intervals = {}
-        for cov in self.nominal_coverages:
-            q_cal = self.calibrated_quantiles.get(cov, 1.0)
+        for cov, q_cal in self.calibrated_quantiles.items():
             if sigma_eval is not None:
                 half_width = q_cal * sigma_eval
             else:
@@ -203,9 +205,8 @@ class SplitConformalIntervalEngine:
         results = {}
         intervals = self.predict_intervals(f, sig)
 
-        for cov in self.nominal_coverages:
+        for cov, (lower, upper) in intervals.items():
             alpha = 1.0 - cov
-            lower, upper = intervals[cov]
 
             in_interval = (y >= lower) & (y <= upper)
             emp_cov = float(np.mean(in_interval))

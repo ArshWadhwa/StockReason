@@ -67,12 +67,12 @@ def compute_forward_realized_variance(
     Uses daily decimal returns. Vectorized transform execution.
     """
     df_sorted = df[[symbol_col, date_col, return_col]].copy().sort_values([symbol_col, date_col])
-    df_sorted["r_sq"] = df_sorted[return_col].fillna(0.0) ** 2
+    df_sorted["r_sq"] = df_sorted[return_col] ** 2
 
     # Reverse to compute forward rolling sum via transform
     df_rev = df_sorted.iloc[::-1]
     rev_sum = df_rev.groupby(symbol_col)["r_sq"].transform(
-        lambda s: s.rolling(window=horizon, min_periods=max(1, horizon // 2)).sum()
+        lambda s: s.rolling(window=horizon, min_periods=horizon).sum()
     )
     future_sum = rev_sum.iloc[::-1]
     # Shift -1 within symbol group
@@ -192,8 +192,8 @@ class StandardizedVolatilityForecaster:
         train_df = train_df.sort_values(["symbol", "date"]).copy()
         r = train_df[return_col].fillna(0.0)
         rv_d = (r ** 2) * 252.0
-        rv_w = train_df.groupby("symbol")[rv_d.name].transform(lambda s: s.rolling(5, min_periods=2).mean()).fillna(rv_d)
-        rv_m = train_df.groupby("symbol")[rv_d.name].transform(lambda s: s.rolling(21, min_periods=5).mean()).fillna(rv_w)
+        rv_w = rv_d.groupby(train_df["symbol"]).transform(lambda s: s.rolling(5, min_periods=2).mean()).fillna(rv_d)
+        rv_m = rv_d.groupby(train_df["symbol"]).transform(lambda s: s.rolling(21, min_periods=5).mean()).fillna(rv_w)
 
         # Forward target variance
         f_var = compute_forward_realized_variance(train_df, horizon=self.horizon, return_col=return_col)
@@ -237,8 +237,8 @@ class StandardizedVolatilityForecaster:
 
         # 4. Fitted HAR-RV
         rv_d = r_sq * 252.0
-        rv_w = df.groupby("symbol")[rv_d.name].transform(lambda s: s.rolling(5, min_periods=2).mean()).fillna(rv_d)
-        rv_m = df.groupby("symbol")[rv_d.name].transform(lambda s: s.rolling(21, min_periods=5).mean()).fillna(rv_w)
+        rv_w = rv_d.groupby(df["symbol"]).transform(lambda s: s.rolling(5, min_periods=2).mean()).fillna(rv_d)
+        rv_m = rv_d.groupby(df["symbol"]).transform(lambda s: s.rolling(21, min_periods=5).mean()).fillna(rv_w)
         X = np.column_stack([rv_d.values, rv_w.values, rv_m.values])
 
         if self.har_model is not None:
