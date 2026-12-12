@@ -3,7 +3,9 @@
 import argparse
 from pathlib import Path
 
-import numpy as np
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.evaluation.metric_definitions import directional_accuracy
 import pyarrow.parquet as pq
 
 
@@ -21,8 +23,8 @@ def report(tape: Path) -> str:
         truth = frame.target_return_nominal_21d
         for tag in tags:
             error = (frame[f'pred_price_{tag}'] - frame.target_price_21d).abs()
-            correct = np.sign(frame[f'pred_ret_{tag}']).eq(np.sign(truth))
-            rows.append(f'| `{tag}` | {cohort} | {len(frame):,} | {100*(error/frame.target_price_21d).mean():.4f}% | ₹{error.mean():.2f} | {100*correct.mean():.2f}% |')
+            accuracy = directional_accuracy(truth, frame[f'pred_ret_{tag}'], event="nominal_sign")
+            rows.append(f'| `{tag}` | {cohort} | {len(frame):,} | {100*(error/frame.target_price_21d).mean():.4f}% | ₹{error.mean():.2f} | {100*accuracy:.2f}% |')
     high = table.loc[table.india_vix_level.ge(20)]
     rows += ['', f'India VIX ≥ 20 contains {len(high):,} rows across {high.date.nunique()} dates, with '
                  f'{100*high.target_return_nominal_21d.gt(0).mean():.2f}% positive returns. '

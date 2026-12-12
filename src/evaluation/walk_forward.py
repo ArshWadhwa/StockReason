@@ -5,6 +5,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from src.evaluation.metric_definitions import DEFINITIONS, daily_rank_ic, directional_accuracy
+
 HORIZON = 21
 TARGET = 'target_return_nominal_21d'
 REALIZED = 'target_realization_date_21d'
@@ -60,9 +62,7 @@ def daily_statistics(frame, score, rebalances):
     orders = []
     for date, group in data.groupby('date', sort=True):
         labeled = group.dropna(subset=[TARGET])
-        ic = np.nan
-        if len(labeled) >= 2 and labeled.score.nunique() > 1 and labeled[TARGET].nunique() > 1:
-            ic = labeled.score.rank().corr(labeled[TARGET].rank())
+        ic = daily_rank_ic(labeled[TARGET], labeled.score)
         spread = np.nan
         if len(group) >= 10 and group.score.nunique() > 1:
             ranked = group.sort_values(['score', 'symbol'], kind='stable')
@@ -108,7 +108,7 @@ def portfolio_metrics(returns, kind):
     if returns.empty:
         return {}
     gross, net = returns[kind+'_gross'].to_numpy(), returns[kind+'_net'].to_numpy()
-    periods = 252 / HORIZON
+    periods = DEFINITIONS["21_session_portfolio"]["periods_per_year"]
     wealth = np.cumprod(1 + net)
     high = np.maximum.accumulate(np.r_[1, wealth])[1:]
     def annualized(pnl):
@@ -128,11 +128,8 @@ def score_predictions(frame, score, signal, nominal_return, rebalances, benchmar
     selected &= np.isfinite(actual)
     truth = actual[selected]
     positive = (truth > 0).mean() if len(truth) else np.nan
-    direction = np.sign(signal[selected])
-    accuracy = (direction == np.sign(truth)).mean() if len(truth) else np.nan
-    # Probability and rank signals have a binary sign, with flat included as nonpositive.
-    if benchmark_target is not None and len(truth):
-        accuracy = ((direction > 0) == (truth > 0)).mean()
+    event = 'nominal_sign' if benchmark_target is None else 'positive_excess'
+    accuracy = directional_accuracy(truth, signal[selected], event=event)
     daily, orders = daily_statistics(frame, score, rebalances)
     available = daily.ic.dropna()
     nonoverlap = daily.loc[daily.date.isin(rebalances), 'ic'].dropna()
