@@ -78,7 +78,8 @@ def test_api_market_and_stock_endpoints(client):
 
     res_sig = client.get("/api/stocks/RELIANCE.NS/signal")
     assert res_sig.status_code == 200
-    assert res_sig.json()["signal"] in ("BUY", "HOLD", "AVOID")
+    assert res_sig.json()["status"] == "research_only"
+    assert "signal" not in res_sig.json()
 
     res_risk = client.get("/api/stocks/RELIANCE.NS/risk")
     assert res_risk.status_code == 200

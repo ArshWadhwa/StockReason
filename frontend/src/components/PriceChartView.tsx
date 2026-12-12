@@ -160,9 +160,9 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
       name: s.name,
       price: s.current_price,
       dayChangePct: dayChangeLookup.get(s.ticker) ?? 0,
-      signal: s.signal,
-      score: s.signal_score,
-      ret1m: s.expected_return_1M,
+      signal: "Research only",
+      score: null,
+      ret1m: null,
     }))
     : universeStocks.slice(0, 10).map((s, idx) => ({
       rank: idx + 1,
@@ -170,7 +170,7 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
       name: s.name,
       price: s.current_price,
       dayChangePct: s.day_change_pct,
-      signal: 'HOLD' as const,
+      signal: 'Research only',
       score: null as number | null,
       ret1m: null as number | null,
     }));

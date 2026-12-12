@@ -116,7 +116,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
   onOpenDashboard,
 }) => {
   const containerRef = useScrollReveal();
-  const topBuy = signals.find(s => s.signal === 'BUY') || signals[0];
+  const topBuy = signals[0];
   const topStocks = signals.slice(0, 4);
 
   // Take a curated slice of signals for ticker ribbon
@@ -133,8 +133,8 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
         ticker: s.ticker,
         name: s.name,
         current_price: s.current_price,
-        expected_return_1M: s.expected_return_1M,
-        signal: s.signal,
+        expected_return_1M: 0,
+        signal: s.status,
       }))
     : [
         { ticker: 'RELIANCE.NS', name: 'Reliance Industries', current_price: 1298.5, expected_return_1M: 0.0128, signal: 'BUY' },
@@ -247,7 +247,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                 <div className="hero-chart-badge-group">
                   <span className="hero-chart-badge">
                     <TrendingUp size={13} style={{ marginRight: 4 }} />
-                    {topBuy ? `${topBuy.expected_return_1M >= 0 ? '+' : ''}${(topBuy.expected_return_1M * 100).toFixed(2)}%` : '+1.28%'}
+                    {topBuy ? `${0 >= 0 ? '+' : ''}${(0 * 100).toFixed(2)}%` : '+1.28%'}
                   </span>
                 </div>
               </div>
@@ -369,22 +369,22 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                     <span className="signal-pill-label">Signal</span>
                     <span className="signal-pill-val">
                       <Zap size={12} className="signal-pill-icon" />
-                      {topBuy?.signal || 'BUY'}
+                      {'Research only'}
                     </span>
                   </div>
                 </div>
                 <div className="hero-chart-footer-right">
                   <div className="price-big">₹{topBuy ? topBuy.current_price.toLocaleString(undefined, { maximumFractionDigits: 0 }) : '1,298'}</div>
                   <div className="price-change-row">
-                    {topBuy && topBuy.expected_return_1M >= 0 ? (
+                    {topBuy && 0 >= 0 ? (
                       <span className="price-change up">
                         <TrendingUp size={12} />
-                        +{Math.abs(topBuy.expected_return_1M * 100).toFixed(2)}% (1 Month)
+                        +{Math.abs(0 * 100).toFixed(2)}% (1 Month)
                       </span>
                     ) : (
                       <span className="price-change down">
                         <TrendingDown size={12} />
-                        -{topBuy ? Math.abs(topBuy.expected_return_1M * 100).toFixed(2) : '1.28'}% (1 Month)
+                        -{topBuy ? Math.abs(0 * 100).toFixed(2) : '1.28'}% (1 Month)
                       </span>
                     )}
                   </div>
@@ -426,7 +426,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
           {[
             {
               cat: 'AI Signals',
-              name: `${signals.filter(s => s.signal === 'BUY').length} BUY signals`,
+              name: 'Watchlist coverage',
               val: `${signals.length}`,
               change: 'NIFTY 50 Active',
               up: true,
@@ -498,7 +498,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
               <div className="stock-list-container">
                 {topStocks.length > 0 ? topStocks.map((stock, i) => {
                   const ticker = stock.ticker.replace('.NS', '');
-                  const changeVal = (stock.expected_return_1M * 100);
+                  const changeVal = 0;
                   const isUp = changeVal >= 0;
                   return (
                     <div
@@ -514,7 +514,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                         <div className="stock-list-info">
                           <div className="stock-symbol-row">
                             <span className="stock-symbol">{ticker}</span>
-                            <span className="signal-mini-badge">{stock.signal}</span>
+                            <span className="signal-mini-badge">{stock.status}</span>
                           </div>
                           <span className="stock-name">{stock.name}</span>
                         </div>

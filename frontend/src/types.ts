@@ -137,21 +137,15 @@ export interface SignalData {
   sector: string;
   universe: string;
   current_price: number;
-  signal: 'BUY' | 'HOLD' | 'AVOID';
-  signal_score: number;
-  confidence: number;
-  expected_return_1M: number;
-  sentiment_score: number;
-  regime: string;
-  ensemble_agreement: boolean;
-  reasoning: string[];
-  prob_up?: number | null;
-  prob_up_calibrated?: number | null;
-  interval_80?: [number, number] | null;
-  interval_coverage_observed?: number | null;
-  feature_attribution?: Record<string, number>;
-  forecast_origin_date?: string;
-  invalidation_conditions?: string[];
+  status: 'research_only';
+  reason: string;
+  price_origin_date: string;
+  watchlist_context: {
+    rsi: number | null;
+    sma_50: number | null;
+    india_vix: number | null;
+    sentiment: number | null;
+  };
 }
 
 export interface ForecastRequest {

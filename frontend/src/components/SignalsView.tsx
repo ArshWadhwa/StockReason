@@ -215,158 +215,20 @@ export const SignalsView: React.FC<SignalsViewProps> = ({ signal, prediction, lo
   const maxScore = Math.max(...allFeatures.map(f => f.importance_score), 0.001);
   const visibleFeatures = showAllFeatures ? allFeatures : allFeatures.slice(0, DEFAULT_VISIBLE);
 
-  const signalColor = signal.signal === 'BUY' ? '#1A7F4B' : (signal.signal === 'HOLD' ? '#946C00' : '#C0392B');
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-
-      {/* ── Primary Signal Verdict — PRIMARY card treatment ── */}
-      <div className="ledger-panel" style={{
-        borderLeft: `4px solid ${signalColor}`,
-        borderRadius: '12px',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            {/* Signal badge + conviction inline */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <span className={`ledger-tag ${signal.signal === 'BUY' ? 'tag-buy' : (signal.signal === 'HOLD' ? 'tag-hold' : 'tag-avoid')}`}
-                style={{ fontSize: '13px', padding: '5px 13px' }}>
-                {signal.signal}
-              </span>
-              <span style={{ fontSize: '13px', color: 'var(--dash-muted)', fontFamily: 'var(--sans)' }}>
-                Conviction: <strong style={{ color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{signal.signal_score} / 100</strong>
-              </span>
-            </div>
-
-            {/* Company name — display font, not repeated ticker */}
-            <div style={{
-              fontFamily: 'var(--serif)',
-              fontSize: '26px',
-              fontWeight: '400',
-              color: 'var(--ink)',
-              marginTop: '10px',
-              lineHeight: '1.15',
-            }}>
-              {signal.name}
-            </div>
-          </div>
-
-          {/* Calibrated Probability & 80% Interval Badge */}
-          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-            <div>
-              <div className="ledger-label">Monte Carlo Dropout confidence</div>
-              <div style={{
-                fontFamily: 'var(--serif)',
-                fontSize: '32px',
-                fontWeight: '400',
-                color: signalColor,
-                fontVariantNumeric: 'tabular-nums',
-                lineHeight: '1',
-                marginTop: '4px',
-              }}>
-                {Math.round(signal.confidence * 100)}%
-              </div>
-            </div>
-
-            {signal.prob_up_calibrated !== undefined && signal.prob_up_calibrated !== null ? (
-              <div style={{
-                background: 'var(--paper)',
-                padding: '6px 10px',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                fontSize: '11px',
-                textAlign: 'right',
-              }}>
-                <div style={{ color: 'var(--dash-muted)', fontWeight: '600' }}>Calibrated Probability (Up)</div>
-                <div style={{ fontFamily: 'var(--mono)', fontWeight: '700', color: signal.prob_up_calibrated >= 0.5 ? '#1A7F4B' : '#DC2626' }}>
-                  {(signal.prob_up_calibrated * 100).toFixed(1)}%
-                </div>
-              </div>
-            ) : (
-              <div style={{
-                background: '#fffbeb',
-                padding: '6px 10px',
-                borderRadius: '8px',
-                border: '1px solid #fde68a',
-                fontSize: '11px',
-                textAlign: 'right',
-              }}>
-                <div style={{ color: '#92400e', fontWeight: '600' }}>Probability Gate</div>
-                <div style={{ fontFamily: 'var(--mono)', fontWeight: '700', color: '#b45309' }}>
-                  SUPPRESSED (Brier Skill Score ≤ 0)
-                </div>
-              </div>
-            )}
-
-            {signal.interval_80 && (
-              <div style={{
-                background: '#f8fafc',
-                padding: '6px 10px',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                fontSize: '11px',
-                textAlign: 'right',
-              }}>
-                <div style={{ color: 'var(--dash-muted)', fontWeight: '600' }}>
-                  80% Interval{' '}
-                  {signal.interval_coverage_observed !== undefined && signal.interval_coverage_observed !== null && (
-                    <span style={{
-                      background: '#ecfdf5',
-                      color: '#065f46',
-                      padding: '1px 5px',
-                      borderRadius: '4px',
-                      fontSize: '10px',
-                      fontWeight: '700',
-                    }}>
-                      Observed: {(signal.interval_coverage_observed * 100).toFixed(0)}%
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontFamily: 'var(--mono)', color: 'var(--ink)' }}>
-                  [{(signal.interval_80[0] * 100).toFixed(1)}%, {(signal.interval_80[1] * 100).toFixed(1)}%]
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Decision Reasoning Trail */}
-        <div style={{ marginTop: '22px' }}>
-          <div className="ledger-label" style={{ marginBottom: '10px' }}>Decision reasoning</div>
-          <ul style={{ display: 'flex', flexDirection: 'column', gap: '6px', listStyleType: 'none' }}>
-            {signal.reasoning.map((r, idx) => (
-              <li key={idx} className="ledger-row" style={{
-                fontSize: '13px',
-                color: '#334155',
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: '10px',
-                lineHeight: '1.5',
-              }}>
-                <span style={{ color: 'var(--gain)', fontWeight: '700', fontSize: '11px', flexShrink: 0 }}>✓</span>
-                {r}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* Invalidation Conditions */}
-        {signal.invalidation_conditions && signal.invalidation_conditions.length > 0 && (
-          <div style={{ marginTop: '16px', borderTop: '1px dashed #e2e8f0', paddingTop: '14px' }}>
-            <div className="ledger-label" style={{ marginBottom: '8px', color: '#B45309' }}>
-              ⚡ Invalidation Conditions
-            </div>
-            <ul style={{ display: 'flex', flexDirection: 'column', gap: '4px', listStyleType: 'none' }}>
-              {signal.invalidation_conditions.map((cond, cIdx) => (
-                <li key={cIdx} style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ color: '#F59E0B', fontSize: '10px' }}>•</span>
-                  {cond}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+      <section className="ledger-panel">
+        <h2>Research only</h2>
+        <p>Stock recommendations and probabilities are unavailable.</p>
+        <h3>Watchlist context · {signal.name}</h3>
+        <p>Price as of {signal.price_origin_date}</p>
+        <dl>
+          <dt>RSI</dt><dd>{signal.watchlist_context.rsi ?? 'Unavailable'}</dd>
+          <dt>50-session moving average</dt><dd>{signal.watchlist_context.sma_50 ?? 'Unavailable'}</dd>
+          <dt>India VIX</dt><dd>{signal.watchlist_context.india_vix ?? 'Unavailable'}</dd>
+          <dt>News sentiment</dt><dd>{signal.watchlist_context.sentiment ?? 'Unavailable'}</dd>
+        </dl>
+      </section>
 
       {/* ── Interactive v0.14.0 Forecast Simulator (POST /api/forecast) ── */}
       <div className="ledger-panel" style={{ borderLeft: '4px solid var(--accent)' }}>

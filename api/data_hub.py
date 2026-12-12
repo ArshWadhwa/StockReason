@@ -705,6 +705,7 @@ class StockReasonDataHub:
 
         return {
             "ticker": norm,
+            **self.release_policy(),
             "prediction_date": latest_date,
             "current_price": round(latest_close, 2),
             "horizons": horizons_out,
@@ -714,8 +715,6 @@ class StockReasonDataHub:
                 "disagreement_delta": 0.0,
             }),
             "shap_explainability": pred_entry.get("shap_explainability", []),
-            "prob_up": None,
-            "prob_up_calibrated": (1.0 - prob_cal["base_rate"]) if prob_cal.get("is_calibrated") and prob_cal.get("base_rate") is not None else None,
             "interval_80": [int80["return_lower"], int80["return_upper"]] if int80 else None,
             "interval_coverage_observed": int80["empirical_coverage"] if int80 else None,
             "forecast_origin_date": latest_date,
@@ -723,95 +722,34 @@ class StockReasonDataHub:
             "calibration_action": prob_cal.get("action", "SUPPRESS_PROBABILITY"),
         }
 
+    def release_policy(self) -> Dict[str, str]:
+        approval = self._load_json(MODELS_DIR / "excess_calibration_21d.json")
+        reason = "no_serving_rank_release" if approval.get("approved") else "calibration_not_approved"
+        return {"status": "research_only", "reason": reason}
+
     def get_stock_signal(self, ticker: str) -> Dict[str, Any]:
         norm = _normalize_ticker(ticker)
-        df = self.get_stock_history_df(norm)
-        if df.empty:
+        history = self.get_stock_history_df(norm)
+        if history.empty:
             raise KeyError(f"Ticker {ticker} not found")
-        latest = df.iloc[-1]
-        close = _clean_float(latest["close"])
-        rsi = _clean_float(latest.get("rsi_14"), 50.0)
-        sma20 = _clean_float(latest.get("sma_20"), close)
-        sma50 = _clean_float(latest.get("sma_50"), close)
-        vix = _clean_float(latest.get("vix_close"), 15.0)
-
+        latest = history.iloc[-1]
         meta = STOCK_METADATA.get(norm, {"name": norm, "sector": "Equities", "universe": "NSE"})
-        pred = self.get_stock_predictions(norm)
-        sent = self.get_stock_sentiment(norm)
-        risk = self.get_stock_risk_profile(norm)
-
-        exp_ret_1m = pred["horizons"]["1M"]["expected_return"]
-        conf_1m = pred["horizons"]["1M"]["confidence"]
-        sent_score = sent["avg_sentiment_score"]
-        ewma_vol = risk["volatility_latest"]["ewma_94_pct"]
-        int80 = pred.get("interval_80") or [-0.08, 0.08]
-        disagreement = bool(pred.get("ensemble", {}).get("disagreement_detected", False))
-
-        # Transparent composite score (0-100) combining trend, FinBERT sentiment, and model ranking signal
-        score = 50.0
-        score += max(-22.0, min(22.0, exp_ret_1m * 750.0))
-        score += max(-15.0, min(15.0, sent_score * 18.0))
-        if close > sma50:
-            score += 6.0
-        else:
-            score -= 6.0
-        if rsi < 35:
-            score += 5.0
-        elif rsi > 72:
-            score -= 7.0
-        if vix >= 20 or ewma_vol >= 35.0:
-            score -= 5.0
-        signal_score = int(round(max(5.0, min(95.0, score))))
-
-        if signal_score >= 62 and not disagreement:
-            call = "BUY"
-        elif signal_score <= 42:
-            call = "AVOID"
-        else:
-            call = "HOLD"
-
-        regime = "high_volatility" if vix >= 20 else ("bullish_trend" if close >= sma50 and sma20 >= sma50 else "consolidation")
-
-        reasoning = [
-            f"21-session expected return signal: {exp_ret_1m * 100:+.2f}% (No-Change Random Walk remains nominal INR baseline at ₹103.40 MAE).",
-            f"FinBERT news sentiment ({sent['article_count']} headlines): {sent_score:+.2f} ({sent['sentiment_label']}).",
-            f"Technical positioning: Price ₹{close:,.2f} vs 50-DMA ₹{sma50:,.2f}; RSI-14 at {rsi:.1f}.",
-            f"EWMA annualized volatility: {ewma_vol:.1f}% with 80% split-conformal return band [{int80[0]*100:+.1f}%, {int80[1]*100:+.1f}%].",
-        ]
-
-        invalidation = [
-            f"Close breaks below 80% conformal lower price bound (₹{close * (1 + int80[0]):,.2f}).",
-            "India VIX spikes >= 20.0, shifting into high-volatility regime.",
-        ]
-        if sent["divergence_alert"]["has_divergence"]:
-            invalidation.append("Active price-sentiment divergence resolves negatively.")
-
+        sentiment = self.get_stock_sentiment(norm)
         return {
-            "ticker": norm,
-            "name": meta["name"],
-            "sector": meta["sector"],
-            "universe": meta["universe"],
-            "current_price": round(close, 2),
-            "signal": call,
-            "signal_score": signal_score,
-            "confidence": conf_1m,
-            "expected_return_1M": exp_ret_1m,
-            "sentiment_score": sent_score,
-            "regime": regime,
-            "ensemble_agreement": not disagreement,
-            "reasoning": reasoning,
-            "prob_up": pred["prob_up"],
-            "prob_up_calibrated": pred["prob_up_calibrated"],
-            "interval_80": int80,
-            "interval_coverage_observed": pred["interval_coverage_observed"],
-            "forecast_origin_date": pred["forecast_origin_date"],
-            "invalidation_conditions": invalidation,
+            **self.release_policy(), "ticker": norm, **meta,
+            "current_price": _clean_float(latest["close"], None),
+            "price_origin_date": str(pd.Timestamp(latest["date"]).date()),
+            "watchlist_context": {
+                "rsi": _clean_float(latest.get("rsi_14"), None),
+                "sma_50": _clean_float(latest.get("sma_50"), None),
+                "india_vix": _clean_float(latest.get("vix_close"), None),
+                "sentiment": sentiment["avg_sentiment_score"] if sentiment["article_count"] else None,
+            },
         }
 
     def get_ranked_signals(self, include_all: bool = False) -> List[Dict[str, Any]]:
-        signals = [self.get_stock_signal(t) for t in self.get_available_tickers()]
-        signals.sort(key=lambda s: (s["signal_score"], s["expected_return_1M"]), reverse=True)
-        return signals if include_all else signals[:10]
+        tickers = self.get_available_tickers()
+        return [self.get_stock_signal(ticker) for ticker in (tickers if include_all else tickers[:10])]
 
     def get_backtest(self) -> Dict[str, Any]:
         """Builds cumulative out-of-sample curve from real 2024-2026 NIFTY 50 vs pilot universe."""
@@ -932,43 +870,12 @@ class StockReasonDataHub:
         }
 
     def get_daily_digest(self) -> Dict[str, Any]:
-        signals = self.get_ranked_signals(include_all=True)
-        latest_date = self.get_latest_date_str()
-        buy_list = [s for s in signals if s["signal"] == "BUY"]
-        avoid_list = [s for s in signals if s["signal"] == "AVOID"]
-
-        upgrades = []
-        downgrades = []
-        for s in signals:
-            sent = self.get_stock_sentiment(s["ticker"])
-            if s["signal"] == "BUY" and len(upgrades) < 4:
-                upgrades.append({
-                    "ticker": s["ticker"],
-                    "previous_signal": "HOLD",
-                    "new_signal": "BUY",
-                    "primary_catalyst": f"Score {s['signal_score']}/100 · FinBERT {sent['avg_sentiment_score']:+.2f} · 1M signal {s['expected_return_1M']*100:+.2f}%",
-                })
-            elif s["signal"] == "AVOID" and len(downgrades) < 4:
-                downgrades.append({
-                    "ticker": s["ticker"],
-                    "previous_signal": "HOLD",
-                    "new_signal": "AVOID",
-                    "primary_catalyst": f"Score {s['signal_score']}/100 · 80% downside bound {s['interval_80'][0]*100:.1f}%",
-                })
-
-        overview = self.get_market_overview()
         return {
-            "digest_date": latest_date,
-            "market_summary": (
-                f"Session {latest_date} across {len(signals)} covered NSE pilot equities in {overview['market_regime']}. "
-                f"{len(buy_list)} stocks clear BUY conviction thresholds while {len(avoid_list)} remain flagged AVOID. "
-                "Nominal 21D price forecasts retain No-Change Random Walk (₹103.40 MAE) as the promoted production baseline, "
-                "with LightGBM cross-sectional ranking (+0.0732 Rank IC) guiding relative strength."
-            ),
-            "signal_upgrades": upgrades,
-            "signal_downgrades": downgrades,
-            "top_opportunities": [s["ticker"] for s in buy_list[:6]],
-            "high_risk_alerts": [s["ticker"] for s in avoid_list[:6]],
+            **self.release_policy(),
+            "digest_date": self.get_latest_date_str(),
+            "market_summary": "Historical watchlist context. Recommendations are unavailable.",
+            "signal_upgrades": [], "signal_downgrades": [],
+            "top_opportunities": [], "high_risk_alerts": [],
         }
 
     def get_model_report(self) -> Dict[str, Any]:
