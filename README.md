@@ -323,3 +323,7 @@ The numbered scripts in `pipeline/` are diagnostics against existing artifacts. 
 3. López de Prado, M. (2018). *Advances in Financial Machine Learning.* John Wiley & Sons.
 4. National Stock Exchange of India (NSE). *Daily Bhavcopy & Settlement Deliveries Data (2010–2026).*
 5. Bombay Stock Exchange (BSE). *XBRL Corporate Shareholding Pattern Filings (2015–2026).*
+
+### Offline verification
+
+With the local dataset, native artifact bundle, Python environment and frontend dependencies already provisioned, run `sh scripts/check_offline.sh`. `requirements.lock` records the working Python 3.12 macOS package set. The offline workflow expects a self-hosted checkout provisioned at the requested revision with local evidence and installed packages. It does not download dependencies or data.

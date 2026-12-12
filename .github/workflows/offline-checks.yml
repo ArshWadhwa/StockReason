@@ -1,0 +1,11 @@
+name: Offline checks
+on: workflow_dispatch
+jobs:
+  verify:
+    runs-on: [self-hosted, stockreason-offline]
+    steps:
+      - name: Run checks against the runner's provisioned StockReason checkout
+        working-directory: ${{ vars.STOCKREASON_OFFLINE_CHECKOUT }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sh scripts/check_offline.sh
