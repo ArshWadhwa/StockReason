@@ -23,6 +23,10 @@ export const RiskVolatilityView: React.FC<RiskVolatilityViewProps> = ({ risk, lo
     );
   }
 
+  if (risk.status === "unavailable") {
+    return <section className="ledger-panel"><h2>Risk</h2><p>Insufficient price history for this date.</p></section>;
+  }
+
   const series = risk.volatility_series || [];
   const width = 880;
   const height = 240;
@@ -308,15 +312,12 @@ export const RiskVolatilityView: React.FC<RiskVolatilityViewProps> = ({ risk, lo
             </thead>
             <tbody>
               {risk.conformal_intervals.map((iv) => {
-                const covOk = Math.abs(iv.coverage_error) <= 0.08;
+                const covOk = iv.coverage_error != null && Math.abs(iv.coverage_error) <= 0.08;
                 return (
                   <tr key={iv.coverage_label} style={{ borderBottom: '1px solid var(--rule)' }}>
                     <td style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--ink)' }}>{iv.coverage_label}</td>
                     <td style={{ padding: '11px 12px', color: covOk ? 'var(--gain)' : 'var(--hold)', fontWeight: '600' }}>
-                      {(iv.empirical_coverage * 100).toFixed(1)}%{' '}
-                      <span style={{ fontSize: '10px', color: 'var(--dash-muted)', fontWeight: '400' }}>
-                        ({iv.coverage_error >= 0 ? '+' : ''}{(iv.coverage_error * 100).toFixed(1)} percentage points)
-                      </span>
+                      {iv.empirical_coverage == null ? 'Unavailable' : `${(iv.empirical_coverage * 100).toFixed(1)}%`}
                     </td>
                     <td style={{ padding: '11px 12px', color: '#334155' }}>
                       [{(iv.return_lower * 100).toFixed(1)}%, +{(iv.return_upper * 100).toFixed(1)}%]
@@ -324,9 +325,9 @@ export const RiskVolatilityView: React.FC<RiskVolatilityViewProps> = ({ risk, lo
                     <td style={{ padding: '11px 12px', color: 'var(--ink)', fontWeight: '600' }}>
                       ₹{iv.price_lower.toLocaleString('en-IN')} – ₹{iv.price_upper.toLocaleString('en-IN')}
                     </td>
-                    <td style={{ padding: '11px 12px', color: 'var(--dash-muted)' }}>{iv.winkler_score.toFixed(4)}</td>
+                    <td style={{ padding: '11px 12px', color: 'var(--dash-muted)' }}>{iv.winkler_score?.toFixed(4) ?? 'Unavailable'}</td>
                     <td style={{ padding: '11px 12px', color: 'var(--dash-muted)' }}>
-                      {(iv.miss_lower_tail * 100).toFixed(1)}% / {(iv.miss_upper_tail * 100).toFixed(1)}%
+                      {iv.miss_lower_tail == null || iv.miss_upper_tail == null ? 'Unavailable' : `${(iv.miss_lower_tail * 100).toFixed(1)}% / ${(iv.miss_upper_tail * 100).toFixed(1)}%`}
                     </td>
                   </tr>
                 );

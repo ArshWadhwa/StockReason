@@ -69,11 +69,11 @@ export const SentimentView: React.FC<SentimentViewProps> = ({ sentiment, loading
                 fontFamily: 'var(--serif)',
                 fontSize: '28px',
                 fontWeight: '400',
-                color: sentiment.avg_sentiment_score >= 0 ? 'var(--gain)' : 'var(--loss)',
+                color: (sentiment.avg_sentiment_score ?? 0) >= 0 ? 'var(--gain)' : 'var(--loss)',
                 marginTop: '4px',
                 fontVariantNumeric: 'tabular-nums',
               }}>
-                {sentiment.avg_sentiment_score >= 0 ? `+${sentiment.avg_sentiment_score.toFixed(2)}` : sentiment.avg_sentiment_score.toFixed(2)}
+                {sentiment.avg_sentiment_score?.toFixed(2) ?? 'Unavailable'}
               </div>
             </div>
 
@@ -94,7 +94,7 @@ export const SentimentView: React.FC<SentimentViewProps> = ({ sentiment, loading
                 gap: '5px'
               }}>
                 <span>{isToneBullish ? '▲' : (isToneBearish ? '▼' : '◆')}</span>
-                <span>{sentiment.sentiment_label.toUpperCase()}</span>
+                <span>{sentiment.sentiment_label?.toUpperCase() ?? 'Unavailable'}</span>
               </div>
             </div>
 
@@ -112,11 +112,11 @@ export const SentimentView: React.FC<SentimentViewProps> = ({ sentiment, loading
                 marginTop: '4px',
                 fontVariantNumeric: 'tabular-nums',
               }}>
-                {Math.round((sentiment.bullish_ratio || 0) * 100)}%
+                {sentiment.bullish_ratio == null ? 'Unavailable' : `${Math.round(sentiment.bullish_ratio * 100)}%`}
               </div>
             </div>
 
-            {sentiment.sentiment_momentum_3d !== undefined && (
+            {sentiment.sentiment_momentum_3d != null && (
               <div className="ledger-cell" style={{ minWidth: '150px', padding: '12px 18px' }}>
                 <div className="ledger-label">3-Day / 7-Day Momentum</div>
                 <div style={{

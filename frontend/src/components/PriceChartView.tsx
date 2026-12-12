@@ -32,20 +32,6 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
 
   const allHistory = useMemo(() => priceData?.history || [], [priceData?.history]);
 
-  // ── Sparkline helper: deterministic 9-pt decorative mini-chart ──────────
-  function buildSparkline(dayChangePct: number, signal: string, ret1m: number | null): string {
-    const trend = signal === 'BUY' ? 1 : signal === 'AVOID' ? -1 : 0;
-    const seed = Math.abs(dayChangePct * 1000 + (ret1m ?? 0) * 100) + 1;
-    const pts: number[] = [];
-    let val = 50;
-    for (let i = 0; i < 9; i++) {
-      const noise = ((seed * (i + 7) * 2654435761) % 97) / 97 - 0.5;
-      val = Math.min(90, Math.max(10, val + trend * 5 + noise * 14 + dayChangePct * 0.3));
-      pts.push(val);
-    }
-    return pts.map((v, i) => `${(i * 32).toFixed(0)},${(100 - v).toFixed(0)}`).join(' ');
-  }
-
   const displayedHistory = useMemo(() => {
     if (!allHistory || allHistory.length === 0) return [];
     switch (timeRange) {
@@ -131,24 +117,26 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
   const activeIndex = hoverIndex !== null ? hoverIndex : displayedHistory.length - 1;
   const activeX = paddingLeft + (activeIndex + 0.5) * candleSlotWidth;
   const activeY = priceAreaHeight - ((activePoint.close - minPrice) / priceRange) * priceAreaHeight;
-  const activeCandleChange = ((activePoint.close - activePoint.open) / (activePoint.open || 1)) * 100;
+  const activeCandleChange = activePoint.open ? ((activePoint.close - activePoint.open) / activePoint.open) * 100 : null;
 
-  const toPricePoints = (getter: (p: PricePoint) => number) =>
+  const toPricePoints = (getter: (p: PricePoint) => number | null) =>
     displayedHistory.map((h, i) => {
       const x = paddingLeft + (i + 0.5) * candleSlotWidth;
-      const y = priceAreaHeight - ((getter(h) - minPrice) / priceRange) * priceAreaHeight;
+      const value = getter(h);
+      if (value == null) return "";
+      const y = priceAreaHeight - ((value - minPrice) / priceRange) * priceAreaHeight;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     }).join(' ');
 
   const linePoints = toPricePoints((h) => h.close);
-  const sma20Points = toPricePoints((h) => h.sma_20 || h.close);
-  const sma50Points = toPricePoints((h) => h.sma_50 || h.close);
-  const bbUpperPoints = toPricePoints((h) => h.bb_upper || h.close);
-  const bbLowerPoints = toPricePoints((h) => h.bb_lower || h.close);
+  const sma20Points = toPricePoints((h) => h.sma_20);
+  const sma50Points = toPricePoints((h) => h.sma_50);
+  const bbUpperPoints = toPricePoints((h) => h.bb_upper);
+  const bbLowerPoints = toPricePoints((h) => h.bb_lower);
   const areaPolygon = `${paddingLeft},${priceAreaHeight} ${linePoints} ${paddingLeft + (displayedHistory.length - 0.5) * candleSlotWidth},${priceAreaHeight}`;
 
-  const rsiColor = latest.rsi_14 >= 70 ? '#dc2626' : (latest.rsi_14 <= 30 ? '#16a34a' : '#0f172a');
-  const macdBullish = latest.macd_line_12_26 >= latest.macd_signal;
+  const rsiColor = latest.rsi_14 == null ? '#0f172a' : latest.rsi_14 >= 70 ? '#dc2626' : (latest.rsi_14 <= 30 ? '#16a34a' : '#0f172a');
+  const macdBullish = latest.macd_line_12_26 != null && latest.macd_signal != null && latest.macd_line_12_26 >= latest.macd_signal;
 
   const dayChangeLookup = new Map<string, number>();
   universeStocks.forEach((s) => dayChangeLookup.set(s.ticker, s.day_change_pct));
@@ -161,8 +149,6 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
       price: s.current_price,
       dayChangePct: dayChangeLookup.get(s.ticker) ?? 0,
       signal: "Research only",
-      score: null,
-      ret1m: null,
     }))
     : universeStocks.slice(0, 10).map((s, idx) => ({
       rank: idx + 1,
@@ -171,8 +157,6 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
       price: s.current_price,
       dayChangePct: s.day_change_pct,
       signal: 'Research only',
-      score: null as number | null,
-      ret1m: null as number | null,
     }));
 
   return (
@@ -195,7 +179,7 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <div>
               <span style={{ fontFamily: 'var(--sans)', fontSize: '14px', fontWeight: '700', color: 'var(--ink)' }}>
-                Top 10 Ranked Equities
+                Equity watchlist
               </span>
             </div>
             <span style={{
@@ -203,7 +187,7 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
               background: 'var(--accent-subtle)', border: '1px solid var(--accent-border)',
               padding: '2px 8px', borderRadius: '20px', fontWeight: '700',
             }}>
-              SIGNAL RANKED
+              RESEARCH ONLY
             </span>
           </div>
 
@@ -228,15 +212,7 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
               ];
               const theme = pastelThemes[animIdx % pastelThemes.length];
 
-              const sigStyle =
-                row.signal === 'BUY'
-                  ? { bg: 'var(--gain-bg)', color: 'var(--gain)', border: 'var(--gain-border)', glow: 'rgba(26,127,75,0.2)' }
-                  : row.signal === 'AVOID'
-                    ? { bg: 'var(--loss-bg)', color: 'var(--loss)', border: 'var(--loss-border)', glow: 'rgba(192,57,43,0.2)' }
-                    : { bg: 'var(--hold-bg)', color: 'var(--hold)', border: 'var(--hold-border)', glow: 'rgba(148,108,0,0.2)' };
-
-              const sparkPts = buildSparkline(row.dayChangePct, row.signal, row.ret1m);
-              const sparkColor = isDayUp ? 'var(--gain)' : 'var(--loss)';
+              const sigStyle = { bg: 'var(--hold-bg)', color: 'var(--hold)', border: 'var(--hold-border)' };
 
               return (
                 <button
@@ -302,27 +278,6 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Sparkline SVG */}
-                  <div className="top10-sparkline">
-                    <svg viewBox="0 0 256 100" preserveAspectRatio="none" style={{ width: '100%', height: '100%', display: 'block' }}>
-                      <defs>
-                        <linearGradient id={`spk-grad-${row.rank}`} x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor={isDayUp ? '#1A7F4B' : '#C0392B'} stopOpacity="0.18" />
-                          <stop offset="100%" stopColor={isDayUp ? '#1A7F4B' : '#C0392B'} stopOpacity="0.0" />
-                        </linearGradient>
-                      </defs>
-                      <polyline
-                        fill="none"
-                        stroke={sparkColor}
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        points={sparkPts}
-                        opacity="0.9"
-                      />
-                    </svg>
-                  </div>
-
                   {/* Price row */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '4px' }}>
                     <span style={{ fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: '700', color: 'var(--ink)' }}>
@@ -335,22 +290,6 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
                       {isDayUp ? '▲' : '▼'}{Math.abs(row.dayChangePct).toFixed(2)}%
                     </span>
                   </div>
-
-                  {/* 1M expected return chip */}
-                  {row.ret1m != null && (
-                    <div style={{ marginTop: '5px' }}>
-                      <span style={{
-                        fontFamily: 'var(--mono)', fontSize: '9px', fontWeight: '700',
-                        padding: '1px 5px', borderRadius: '4px',
-                        background: row.ret1m >= 0 ? '#EBF5EE' : '#FDECEA',
-                        color: row.ret1m >= 0 ? 'var(--gain)' : 'var(--loss)',
-                        border: `1px solid ${row.ret1m >= 0 ? 'var(--gain-border)' : 'var(--loss-border)'}`,
-                        whiteSpace: 'nowrap',
-                      }}>
-                        {row.ret1m >= 0 ? '+' : ''}{(row.ret1m * 100).toFixed(1)}% (1 Month)
-                      </span>
-                    </div>
-                  )}
 
                   {/* Loading spinner overlay on the active card during switch */}
                   {isSwitching && (
@@ -447,7 +386,7 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
               fontWeight: '600',
               letterSpacing: '0.04em'
             }}>
-              MARKET REGIME: <strong style={{ color: '#0f172a' }}>{(latest.regime || 'trending').replace(/_/g, ' ').toUpperCase()}</strong>
+              MARKET REGIME: <strong style={{ color: '#0f172a' }}>{(latest.regime ?? 'Unavailable').replace(/_/g, ' ').toUpperCase()}</strong>
             </div>
             <div style={{ fontSize: '11px', fontFamily: 'var(--mono)', color: '#64748b' }}>
               Sector: <strong style={{ color: '#0f172a' }}>{priceData.sector}</strong> · Universe: <strong style={{ color: '#0f172a' }}>{priceData.universe}</strong>
@@ -507,12 +446,12 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
         <div className="ledger-cell">
           <div className="ledger-label">Relative Strength Index (14) & Moving Average Convergence Divergence</div>
           <div style={{ fontFamily: 'var(--serif)', fontSize: '26px', color: rsiColor, marginTop: '4px', lineHeight: '1.1' }}>
-            {latest.rsi_14.toFixed(1)}
+            {latest.rsi_14?.toFixed(1) ?? 'Unavailable'}
           </div>
           <div className="ledger-note" style={{ marginTop: '4px', fontFamily: 'var(--mono)' }}>
             MACD: <strong style={{ color: macdBullish ? 'var(--gain)' : 'var(--loss)' }}>
-              {latest.macd_line_12_26.toFixed(2)}
-            </strong> (signal {latest.macd_signal.toFixed(2)})
+              {latest.macd_line_12_26?.toFixed(2) ?? 'Unavailable'}
+            </strong> (signal {latest.macd_signal?.toFixed(2) ?? 'Unavailable'})
           </div>
         </div>
       </div>
@@ -672,13 +611,13 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
           <div>Close: <strong style={{ color: '#0f172a' }}>₹{activePoint.close?.toFixed(2)}</strong></div>
           <div>
             Change:{' '}
-            <strong style={{ color: activeCandleChange >= 0 ? '#16a34a' : '#dc2626' }}>
-              {activeCandleChange >= 0 ? `+${activeCandleChange.toFixed(2)}%` : `${activeCandleChange.toFixed(2)}%`}
+            <strong style={{ color: (activeCandleChange ?? 0) >= 0 ? '#16a34a' : '#dc2626' }}>
+              {(activeCandleChange ?? 0) >= 0 ? `+${activeCandleChange?.toFixed(2) ?? 'Unavailable'}%` : `${activeCandleChange?.toFixed(2) ?? 'Unavailable'}%`}
             </strong>
           </div>
           {showSma20 && <div>Simple Moving Average 20: <strong style={{ color: '#3B6FD4' }}>₹{activePoint.sma_20?.toFixed(1)}</strong></div>}
           {showSma50 && <div>Simple Moving Average 50: <strong style={{ color: '#B45309' }}>₹{activePoint.sma_50?.toFixed(1)}</strong></div>}
-          {activePoint.volume > 0 && <div>Volume: <strong style={{ color: '#475569' }}>{(activePoint.volume / 1000000).toFixed(2)} Million</strong></div>}
+          {activePoint.volume != null && activePoint.volume > 0 && <div>Volume: <strong style={{ color: '#475569' }}>{(activePoint.volume / 1000000).toFixed(2)} Million</strong></div>}
         </div>
 
         {/* SVG Canvas */}
@@ -728,6 +667,7 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
               <g>
                 {displayedHistory.map((point, i) => {
                   const x = paddingLeft + (i + 0.5) * candleSlotWidth;
+                  if (point.open == null || point.high == null || point.low == null) return null;
                   const isBullish = point.close >= point.open;
                   const strokeColor = isBullish ? '#16a34a' : '#dc2626';
                   const fillColor = isBullish ? '#22c55e' : '#ef4444';
@@ -737,7 +677,7 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
                   const yClose = priceAreaHeight - ((point.close - minPrice) / priceRange) * priceAreaHeight;
                   const bodyY = Math.min(yOpen, yClose);
                   const bodyHeight = Math.max(2, Math.abs(yClose - yOpen));
-                  const volHeight = (point.volume / maxVol) * volumeAreaHeight;
+                  const volHeight = ((point.volume ?? 0) / maxVol) * volumeAreaHeight;
                   const volY = totalHeight - volHeight - 4;
                   const isHovered = hoverIndex === i;
 
@@ -774,7 +714,7 @@ export const PriceChartView: React.FC<PriceChartViewProps> = ({
                 <polyline fill="none" stroke="#2d6a2e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={linePoints} />
                 {displayedHistory.map((point, i) => {
                   const x = paddingLeft + (i + 0.5) * candleSlotWidth;
-                  const volHeight = (point.volume / maxVol) * volumeAreaHeight;
+                  const volHeight = ((point.volume ?? 0) / maxVol) * volumeAreaHeight;
                   const volY = totalHeight - volHeight - 4;
                   return <rect key={i} x={x - candleBodyWidth / 2} y={volY} width={candleBodyWidth} height={volHeight} fill="rgba(45, 106, 46, 0.2)" rx="1" />;
                 })}

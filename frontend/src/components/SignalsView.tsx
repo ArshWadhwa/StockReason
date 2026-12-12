@@ -213,7 +213,7 @@ export const SignalsView: React.FC<SignalsViewProps> = ({ signal, prediction, lo
               <div>
                 <div className="ledger-label">Target National Stock Exchange Date</div>
                 <div style={{ fontFamily: 'var(--mono)', fontSize: '16px', fontWeight: '700', color: 'var(--ink)', marginTop: '6px' }}>
-                  {simResult.target_trading_date}
+                  {simResult.target_trading_date ?? 'Unavailable'}
                 </div>
               </div>
               <div>
@@ -229,7 +229,7 @@ export const SignalsView: React.FC<SignalsViewProps> = ({ signal, prediction, lo
 
             {simResult.price_prediction_interval_80 && (
               <div style={{ fontSize: '13px', fontFamily: 'var(--mono)', color: '#334155', marginBottom: '8px' }}>
-                80% Split-Conformal Price Band: <strong>₹{simResult.price_prediction_interval_80[0].toLocaleString('en-IN')} – ₹{simResult.price_prediction_interval_80[1].toLocaleString('en-IN')}</strong>
+                80% Split-Conformal Price Band {simResult.risk_origin_date && `as of ${simResult.risk_origin_date}`}: <strong>₹{simResult.price_prediction_interval_80[0].toLocaleString('en-IN')} – ₹{simResult.price_prediction_interval_80[1].toLocaleString('en-IN')}</strong>
                 {simResult.price_prediction_interval_90 && (
                   <span> · 90% Band: <strong>₹{simResult.price_prediction_interval_90[0].toLocaleString('en-IN')} – ₹{simResult.price_prediction_interval_90[1].toLocaleString('en-IN')}</strong></span>
                 )}

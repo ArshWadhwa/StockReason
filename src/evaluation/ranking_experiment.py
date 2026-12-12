@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
-from src.inference.releases import activate
+from src.inference.releases import activate, read_completed_evaluation
 
 from catboost import CatBoostRegressor
 import lightgbm as lgb
@@ -328,6 +328,8 @@ def update_model_manifest(directory, run, source=None):
 
 
 def main(repo, output, years, model_output, annual_filings=None):
+    if (output / 'ranking_walk_forward.json').exists():
+        raise FileExistsError("Use a new output directory for the next research run")
     model_output.mkdir(parents=True, exist_ok=True)
     releases = model_output / 'releases'
     releases.mkdir(exist_ok=True)
@@ -335,7 +337,12 @@ def main(repo, output, years, model_output, annual_filings=None):
     with TemporaryDirectory(prefix='ranking-fit-',dir=releases) as path:
         staged = Path(path)
         result = run_experiment(repo, output, years, staged, annual_filings)
+        read_completed_evaluation(output / 'ranking_walk_forward.json')
         update_model_manifest(staged,result,model_output/'legacy/manifest.json')
+        path = staged / 'artifact_manifest.json'
+        manifest = json.loads(path.read_text())
+        manifest['artifacts']['manifest.json'] = {'sha256': sha256((staged / 'manifest.json').read_bytes()).hexdigest()}
+        path.write_text(json.dumps(manifest, indent=2))
         staged.rename(releases / version)
         activate(model_output, version)
 
@@ -470,9 +477,9 @@ def run_experiment(repo, output, years, model_output, annual_filings=None):
             res.update(bss=1-sum(v['model_squared_errors'] for v in stats)/sum(v['ref_squared_errors'] for v in stats),
                        reliability=combined.reset_index()[['bin','n','mean','hit']].to_dict('records'))
         run['overall'][name]=res
+    verify_artifacts(model_output, clean, extra, latest)
     run['status'] = 'complete'
     (output/'ranking_walk_forward.json').write_text(json.dumps(json_safe(run), indent=2, allow_nan=False))
-    verify_artifacts(model_output, clean, extra, latest)
     return run
 
 

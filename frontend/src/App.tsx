@@ -56,7 +56,7 @@ function getInitialTicker(): string {
     const ticker = params.get('ticker');
     if (ticker) return ticker;
   }
-  return 'RELIANCE.NS';
+  return '';
 }
 
 function getInitialTab(): DashboardTab {
@@ -612,7 +612,6 @@ export function App() {
             {activeTab === 'digest' && (
               <DigestView
                 digest={digestData}
-                onSelectStock={(t) => handleTickerChange(t)}
                 loading={loading}
               />
             )}

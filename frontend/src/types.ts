@@ -24,28 +24,28 @@ export interface MarketOverviewData {
   }>;
   macro: Array<{
     name: string;
-    value: number;
-    change_pct: number;
+    value: number | null;
+    change_pct: number | null;
   }>;
-  market_regime: string;
+  market_regime: string | null;
   active_coverage_count: number;
 }
 
 export interface PricePoint {
   date: string;
-  open: number;
-  high: number;
-  low: number;
+  open: number | null;
+  high: number | null;
+  low: number | null;
   close: number;
-  volume: number;
-  sma_20: number;
-  sma_50: number;
-  rsi_14: number;
-  macd_line_12_26: number;
-  macd_signal: number;
-  bb_upper: number;
-  bb_lower: number;
-  regime: string;
+  volume: number | null;
+  sma_20: number | null;
+  sma_50: number | null;
+  rsi_14: number | null;
+  macd_line_12_26: number | null;
+  macd_signal: number | null;
+  bb_upper: number | null;
+  bb_lower: number | null;
+  regime: string | null;
 }
 
 export interface StockPriceData {
@@ -73,16 +73,16 @@ export interface HeadlineItem {
 
 export interface SentimentData {
   ticker: string;
-  avg_sentiment_score: number;
-  sentiment_label: 'bullish' | 'neutral' | 'bearish';
+  avg_sentiment_score: number | null;
+  sentiment_label: 'bullish' | 'neutral' | 'bearish' | null;
   article_count: number;
-  bullish_ratio: number;
-  bearish_ratio: number;
-  sentiment_momentum_3d?: number;
-  sentiment_momentum_7d?: number;
+  bullish_ratio: number | null;
+  bearish_ratio: number | null;
+  sentiment_momentum_3d?: number | null;
+  sentiment_momentum_7d?: number | null;
   divergence_alert: {
-    has_divergence: boolean;
-    message: string;
+    has_divergence: boolean | null;
+    message: string | null;
   };
   headlines: HeadlineItem[];
 }
@@ -173,24 +173,27 @@ export interface ForecastResult {
   price_prediction_interval_90?: [number, number] | null;
   probability_positive_return?: number | null;
   warnings: Array<string | { code: string }>;
+  risk_origin_date?: string | null;
 }
 
 export interface ConformalIntervalItem {
   coverage_label: string;
   nominal_coverage: number;
-  empirical_coverage: number;
-  coverage_error: number;
+  empirical_coverage: number | null;
+  coverage_error: number | null;
   return_lower: number;
   return_upper: number;
   price_lower: number;
   price_upper: number;
-  winkler_score: number;
-  miss_lower_tail: number;
-  miss_upper_tail: number;
-  calibrated_multiplier: number;
+  winkler_score: number | null;
+  miss_lower_tail: number | null;
+  miss_upper_tail: number | null;
+  calibrated_multiplier: number | null;
 }
 
 export interface StockRiskProfile {
+  status?: "unavailable";
+  unavailable_reason?: string | null;
   ticker: string;
   as_of_date: string;
   current_price: number;
@@ -292,44 +295,20 @@ export interface SystemStatus {
 
 export interface ModelReport {
   model_name: string;
-  timestamp: string;
-  as_of_date: string;
   verdict: string;
   has_edge: boolean;
   metrics: {
-    ic: number;
-    rank_ic: number;
-    icir: number;
-    rank_icir: number;
-    mae: number;
-    rmse: number;
-    dir_acc: number;
-    dir_acc_vs_base: number;
-    brier?: number;
-    n: number;
-    n_dates: number;
-    rank_ic_ci_95?: [number, number];
-    by_regime?: Record<string, any>;
-    by_sector?: Record<string, any>;
+    rank_ic: number | null;
+    rank_icir: number | null;
+    mae: number | null;
+    dir_acc: number | null;
+    dir_acc_vs_base: number | null;
+    n: number | null;
+    brier: null;
+    rank_ic_ci_95: null;
   };
-  calibration: {
-    ece: number;
-    brier: number;
-    bins: any[];
-  };
-  backtest: {
-    sharpe: number;
-    max_drawdown: number;
-    annualized_return: number;
-    annualized_turnover: number;
-    transaction_cost_bps?: number;
-  };
-  git_commit?: string;
-  config_hash?: string;
-  delta_rank_ic?: number;
-  baseline_name?: string;
-  universe?: string;
-  feature_count?: number;
+  calibration: null;
+  backtest: null;
 }
 
 export interface BenchmarkModelEntry {

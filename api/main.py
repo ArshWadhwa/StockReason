@@ -1,5 +1,6 @@
 """StockReason — FastAPI Production Intelligence Backend."""
 
+from contextlib import asynccontextmanager
 import logging
 import os
 import time
@@ -22,10 +23,19 @@ from src.utils.config import RESULTS_FIGURES_DIR
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("stockreason_api")
 
+@asynccontextmanager
+async def lifespan(app):
+    try:
+        data_hub.dataset_manifest()
+    except Exception:
+        logger.exception("Initial dataset manifest unavailable")
+    yield
+
+
 app = FastAPI(
     title="StockReason Intelligence API",
     description="Multi-Horizon Quantitative Forecasting & Decision Support API for Indian Equity Markets",
-    version="0.14.0",
+    version="0.14.0", lifespan=lifespan,
 )
 
 # Enable CORS for Frontend
@@ -93,7 +103,10 @@ class ForecastRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    status = data_hub.get_system_status()
+    try:
+        status = data_hub.get_system_status()
+    except (OSError, ValueError):
+        return {"status": "DEGRADED", "ready": False, "unavailable_reason": "dataset_unavailable"}
     ready = not status["is_stale"] and status["artifact_integrity"] == "verified"
     return {
         "status": "HEALTHY" if ready else "DEGRADED",

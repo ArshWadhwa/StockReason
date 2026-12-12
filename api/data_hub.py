@@ -230,11 +230,11 @@ class StockReasonDataHub:
 
     def get_latest_features_for_model(
         self, ticker: str, feature_names: List[str], reference_date: Optional[str] = None,
-        close: Optional[float] = None,
+        close: Optional[float] = None, *, bundle_dir=None,
     ) -> Optional[Dict[str, float]]:
         """Load the same named feature representation used to fit the research models."""
         try:
-            _, directory, _ = active_release(MODELS_DIR)
+            _, directory, _ = active_release(bundle_dir or MODELS_DIR)
         except ReleaseError:
             return None
         path = directory / "features_latest.parquet"
@@ -259,11 +259,11 @@ class StockReasonDataHub:
 
     def model_identity(self):
         try:
-            release, _, manifest = active_release(MODELS_DIR)
+            release, directory, manifest = active_release(MODELS_DIR)
             integrity = "verified"
+            run = self._load_json(directory / "manifest.json")
         except ReleaseError:
-            release, manifest, integrity = None, {}, "unavailable"
-        run = self.manifest
+            release, manifest, integrity, run = None, {}, "unavailable", {}
         return {
             "release_version": release, "artifact_integrity": integrity,
             "serving_artifacts": {
@@ -366,7 +366,8 @@ class StockReasonDataHub:
 
     def get_market_overview(self) -> Dict[str, Any]:
         indices_out = []
-        vix_level = 15.0
+        vix_level = None
+        vix_change = None
         for idx_meta in INDEX_METADATA:
             idx_df = self.get_index_df(idx_meta["symbol"])
             if idx_df.empty:
@@ -377,7 +378,7 @@ class StockReasonDataHub:
             prev_lvl = _clean_float(prev["close"], lvl)
             chg = ((lvl - prev_lvl) / prev_lvl * 100.0) if prev_lvl > 0 else 0.0
             if idx_meta["symbol"] == "^INDIAVIX":
-                vix_level = lvl
+                vix_level, vix_change = lvl, chg
             indices_out.append({
                 "symbol": idx_meta["symbol"],
                 "name": idx_meta["name"],
@@ -388,17 +389,19 @@ class StockReasonDataHub:
 
         # Compute breadth from latest session in price_features
         pf = self.price_features
-        advancing_pct = 50.0
-        avg_rsi = 50.0
+        advancing_pct = None
+        avg_rsi = None
         if not pf.empty:
             latest_dt = pf["date"].max()
             latest_slice = pf[pf["date"] == latest_dt]
             if "return_1d" in latest_slice.columns and len(latest_slice) > 0:
-                advancing_pct = _clean_float((latest_slice["return_1d"] > 0).mean() * 100.0, 50.0)
+                advancing_pct = _clean_float(latest_slice["return_1d"].dropna().gt(0).mean() * 100.0, None)
             if "rsi_14" in latest_slice.columns and len(latest_slice) > 0:
-                avg_rsi = _clean_float(latest_slice["rsi_14"].mean(), 50.0)
+                avg_rsi = _clean_float(latest_slice["rsi_14"].mean(), None)
 
-        if vix_level >= 20.0:
+        if vix_level is None:
+            regime = None
+        elif vix_level >= 20.0:
             regime = "High Volatility (VIX >= 20)"
         elif vix_level >= 15.0:
             regime = "Moderate Volatility (VIX 15-20)"
@@ -408,15 +411,20 @@ class StockReasonDataHub:
         return {
             "indices": indices_out,
             "macro": [
-                {"name": "India VIX", "value": round(vix_level, 2), "change_pct": indices_out[2]["change_pct"] if len(indices_out) > 2 else 0.0},
-                {"name": "Pilot Breadth (% Adv)", "value": round(advancing_pct, 1), "change_pct": round(advancing_pct - 50.0, 1)},
-                {"name": "Mean RSI (14)", "value": round(avg_rsi, 1), "change_pct": round(avg_rsi - 50.0, 1)},
+                {"name": "India VIX", "value": vix_level, "change_pct": vix_change},
+                {"name": "Pilot Breadth (% Adv)", "value": advancing_pct, "change_pct": None},
+                {"name": "Mean RSI (14)", "value": avg_rsi, "change_pct": None},
             ],
             "market_regime": regime,
+            "unavailable_reason": "market_observations_missing" if regime is None else None,
             "active_coverage_count": len(self.get_available_tickers()),
         }
 
     def get_stock_prices(self, ticker: str, days: int = 180) -> Dict[str, Any]:
+        def observed(value, precision=2):
+            number = _clean_float(value, None)
+            return round(number, precision) if number is not None else None
+
         norm = _normalize_ticker(ticker)
         df = self.get_stock_history_df(norm)
         if df.empty:
@@ -433,35 +441,35 @@ class StockReasonDataHub:
         history = []
         for _, row in tail_df.iterrows():
             close = _clean_float(row.get("close"))
-            sma20 = _clean_float(row.get("sma_20"), close)
-            sma50 = _clean_float(row.get("sma_50"), close)
-            vix = _clean_float(row.get("vix_close"), 15.0)
+            sma20 = observed(row.get("sma_20"))
+            sma50 = observed(row.get("sma_50"))
+            vix = _clean_float(row.get("vix_close"), None)
             raw_regime = row.get("market_regime")
             if isinstance(raw_regime, str) and raw_regime.strip():
                 regime = raw_regime.strip()
-            elif vix >= 20:
+            elif vix is not None and vix >= 20:
                 regime = "high_volatility"
-            elif close >= sma50 and sma20 >= sma50:
+            elif sma20 is not None and sma50 is not None and close >= sma50 and sma20 >= sma50:
                 regime = "bullish_trend"
-            elif close < sma50 and sma20 < sma50:
+            elif sma20 is not None and sma50 is not None and close < sma50 and sma20 < sma50:
                 regime = "bearish_trend"
             else:
-                regime = "consolidation"
+                regime = None
 
             history.append({
                 "date": pd.Timestamp(row["date"]).strftime("%Y-%m-%d"),
-                "open": round(_clean_float(row.get("open"), close), 2),
-                "high": round(_clean_float(row.get("high"), close), 2),
-                "low": round(_clean_float(row.get("low"), close), 2),
+                "open": observed(row.get("open"), 2),
+                "high": observed(row.get("high"), 2),
+                "low": observed(row.get("low"), 2),
                 "close": round(close, 2),
-                "volume": int(_clean_float(row.get("volume"), 0)),
-                "sma_20": round(sma20, 2),
-                "sma_50": round(sma50, 2),
-                "rsi_14": round(_clean_float(row.get("rsi_14"), 50.0), 2),
-                "macd_line_12_26": round(_clean_float(row.get("macd_line_12_26"), 0.0), 3),
-                "macd_signal": round(_clean_float(row.get("macd_signal_12_26"), 0.0), 3),
-                "bb_upper": round(_clean_float(row.get("bb_upper_20"), close * 1.04), 2),
-                "bb_lower": round(_clean_float(row.get("bb_lower_20"), close * 0.96), 2),
+                "volume": observed(row.get("volume"), 0),
+                "sma_20": sma20,
+                "sma_50": sma50,
+                "rsi_14": observed(row.get("rsi_14"), 2),
+                "macd_line_12_26": observed(row.get("macd_line_12_26"), 3),
+                "macd_signal": observed(row.get("macd_signal_12_26"), 3),
+                "bb_upper": observed(row.get("bb_upper_20"), 2),
+                "bb_lower": observed(row.get("bb_lower_20"), 2),
                 "regime": regime,
             })
 
@@ -515,21 +523,22 @@ class StockReasonDataHub:
         sf_stock = sf[sf["ticker"] == norm] if not sf.empty else pd.DataFrame()
         if not sf_stock.empty:
             latest_sf = sf_stock.iloc[-1]
-            avg_score = _clean_float(latest_sf.get("sentiment_mean"), 0.0)
-            bull_ratio = _clean_float(latest_sf.get("sentiment_pos_ratio"), 0.0)
-            bear_ratio = _clean_float(latest_sf.get("sentiment_neg_ratio"), 0.0)
-            mom_3d = _clean_float(latest_sf.get("sentiment_momentum_3d"), 0.0)
-            mom_7d = _clean_float(latest_sf.get("sentiment_momentum_7d"), 0.0)
+            avg_score = _clean_float(latest_sf.get("sentiment_mean"), None)
+            bull_ratio = _clean_float(latest_sf.get("sentiment_pos_ratio"), None)
+            bear_ratio = _clean_float(latest_sf.get("sentiment_neg_ratio"), None)
+            mom_3d = _clean_float(latest_sf.get("sentiment_momentum_3d"), None)
+            mom_7d = _clean_float(latest_sf.get("sentiment_momentum_7d"), None)
             has_div = bool(_clean_float(latest_sf.get("sentiment_divergence_flag"), 0) > 0)
-            div_msg = str(latest_sf.get("divergence_desc") or "Price and sentiment are in alignment.")
+            desc = latest_sf.get("divergence_desc")
+            div_msg = desc if isinstance(desc, str) and desc else None
         else:
             scores = [h["sentiment_score"] for h in headlines_out]
             avg_score = float(np.mean(scores)) if scores else None
-            bull_ratio = float(np.mean([1.0 if h["sentiment_label"] == "positive" else 0.0 for h in headlines_out])) if headlines_out else 0.0
-            bear_ratio = float(np.mean([1.0 if h["sentiment_label"] == "negative" else 0.0 for h in headlines_out])) if headlines_out else 0.0
-            mom_3d = 0.0
-            mom_7d = 0.0
-            has_div = False
+            bull_ratio = float(np.mean([1.0 if h["sentiment_label"] == "positive" else 0.0 for h in headlines_out])) if headlines_out else None
+            bear_ratio = float(np.mean([1.0 if h["sentiment_label"] == "negative" else 0.0 for h in headlines_out])) if headlines_out else None
+            mom_3d = None
+            mom_7d = None
+            has_div = None
             div_msg = None
 
         if avg_score is None:
@@ -547,10 +556,10 @@ class StockReasonDataHub:
             "unavailable_reason": "sentiment_observations_missing" if avg_score is None else None,
             "sentiment_label": tone,
             "article_count": len(headlines_out),
-            "bullish_ratio": round(bull_ratio, 4),
-            "bearish_ratio": round(bear_ratio, 4),
-            "sentiment_momentum_3d": round(mom_3d, 4),
-            "sentiment_momentum_7d": round(mom_7d, 4),
+            "bullish_ratio": round(bull_ratio, 4) if bull_ratio is not None else None,
+            "bearish_ratio": round(bear_ratio, 4) if bear_ratio is not None else None,
+            "sentiment_momentum_3d": round(mom_3d, 4) if mom_3d is not None else None,
+            "sentiment_momentum_7d": round(mom_7d, 4) if mom_7d is not None else None,
             "divergence_alert": {
                 "has_divergence": has_div,
                 "message": div_msg,
@@ -594,6 +603,7 @@ class StockReasonDataHub:
         vol_engine.fit_models(train_df, return_col="ret_1d")
         vol_preds = vol_engine.predict(work, return_col="ret_1d")
         fwd_var = compute_forward_realized_variance(work, horizon=21, return_col="ret_1d")
+        fwd_var = fwd_var.where(work.date.shift(-21).eq(work.realized))
 
         # Evaluate QLIKE on eval slice
         eval_mask = np.zeros(n, dtype=bool)
@@ -667,15 +677,15 @@ class StockReasonDataHub:
                 "coverage_label": f"{int(cov * 100)}%",
                 "nominal_coverage": cov,
                 "empirical_coverage": _clean_float(ev_stats.get("empirical_coverage"), None),
-                "coverage_error": _clean_float(ev_stats.get("coverage_error"), 0.0),
+                "coverage_error": _clean_float(ev_stats.get("coverage_error"), None),
                 "return_lower": round(l_ret, 4),
                 "return_upper": round(h_ret, 4),
                 "price_lower": round(latest_close * (1.0 + l_ret), 2),
                 "price_upper": round(latest_close * (1.0 + h_ret), 2),
-                "winkler_score": _clean_float(ev_stats.get("winkler_score"), 0.0),
-                "miss_lower_tail": _clean_float(ev_stats.get("miss_lower_tail"), 0.0),
-                "miss_upper_tail": _clean_float(ev_stats.get("miss_upper_tail"), 0.0),
-                "calibrated_multiplier": _clean_float(ev_stats.get("calibrated_multiplier"), 1.0),
+                "winkler_score": _clean_float(ev_stats.get("winkler_score"), None),
+                "miss_lower_tail": _clean_float(ev_stats.get("miss_lower_tail"), None),
+                "miss_upper_tail": _clean_float(ev_stats.get("miss_upper_tail"), None),
+                "calibrated_multiplier": _clean_float(ev_stats.get("calibrated_multiplier"), None),
             })
 
         # Downside probability gate using Brier Skill Score
@@ -776,12 +786,16 @@ class StockReasonDataHub:
             "interval_80": [int80["return_lower"], int80["return_upper"]] if int80 else None,
             "interval_coverage_observed": int80["empirical_coverage"] if int80 else None,
             "forecast_origin_date": forecast_origin,
-            "target_trading_date": get_target_trading_date(latest_date, horizon_days=21),
+            "target_trading_date": get_target_trading_date(forecast_origin, horizon_days=21) if forecast_origin else None,
             "calibration_action": prob_cal.get("action", "SUPPRESS_PROBABILITY"),
         }
 
     def release_policy(self) -> Dict[str, str]:
-        approval = self._load_json(MODELS_DIR / "excess_calibration_21d.json")
+        try:
+            _, directory, _ = active_release(MODELS_DIR)
+            approval = self._load_json(directory / "excess_calibration_21d.json")
+        except ReleaseError:
+            return {"status": "research_only", "reason": "serving_bundle_unavailable"}
         reason = "no_serving_rank_release" if approval.get("approved") else "calibration_not_approved"
         return {"status": "research_only", "reason": reason}
 
@@ -831,59 +845,23 @@ class StockReasonDataHub:
         }
 
     def get_model_report(self) -> Dict[str, Any]:
-        comp = self.model_comparison
-        lgb = next((m for m in comp.get("model_results", []) if m.get("model_name") == "F8_LightGBM_direct_log"), {})
-        diag = lgb.get("diag_metrics", {})
-        regime_res = comp.get("regime_results", {})
-
-        by_regime = {}
-        for r_name, r_data in regime_res.items():
-            if r_name == "All_Observations":
-                continue
-            by_regime[r_name] = {
-                "rank_ic": _clean_float(r_data.get("best_model_rank_ic"), 0.0),
-                "dir_acc": _clean_float(r_data.get("best_model_dir_acc"), 50.0),
-                "n": int(r_data.get("n_obs", 0)),
-            }
-
-        rank_ic = _clean_float(diag.get("mean_rank_ic"), 0.0732)
+        archive = self._versioned(
+            "legacy_replay", PROJECT_ROOT / "results/ranking_upgrade/legacy_replay.json", self._load_json
+        )
+        model = archive.get("F8_direct_log", {}).get("2024–2026", {})
         return {
-            "model_name": "LightGBM Direct Log Return (F0) vs No-Change RW",
-            "timestamp": datetime.now().isoformat(),
-            "as_of_date": self.get_latest_date_str(),
             **self.model_identity(),
+            "model_name": "Archived F8 direct log return",
             "verdict": "Archival comparison for a different artifact. No ranking model is approved.",
-            "has_edge": False,  # Honest gate: fails 2.0% nominal price MAPE hurdle
+            "has_edge": False,
             "metrics": {
-                "ic": rank_ic,
-                "rank_ic": rank_ic,
-                "icir": _clean_float(diag.get("rank_ic_ir"), 0.9836),
-                "rank_icir": _clean_float(diag.get("rank_ic_ir"), 0.9836),
-                "mae": _clean_float(diag.get("inr_price_mae"), 103.71),
-                "rmse": _clean_float(diag.get("price_rmse"), 401.12),
-                "dir_acc": _clean_float(diag.get("directional_accuracy_pct"), 51.51) / 100.0,
-                "dir_acc_vs_base": (_clean_float(diag.get("directional_accuracy_pct"), 51.51) - 50.0) / 100.0,
-                "brier": 0.249,
-                "n": int(diag.get("n_obs", 836297)),
-                "n_dates": 715,
-                "rank_ic_ci_95": [round(rank_ic - 0.015, 3), round(rank_ic + 0.015, 3)],
-                "by_regime": by_regime,
+                "rank_ic": model.get("ic"), "rank_icir": model.get("daily_ir"),
+                "mae": model.get("mae"), "dir_acc": model.get("accuracy"),
+                "dir_acc_vs_base": model.get("acc_vs_base"), "n": model.get("n"),
+                "brier": None, "rank_ic_ci_95": None,
             },
-            "calibration": {
-                "ece": 0.0412,
-                "brier": 0.249,
-                "bins": [],
-            },
-            "backtest": {
-                "sharpe": 0.98,
-                "max_drawdown": -14.2,
-                "annualized_return": 12.4,
-                "annualized_turnover": 2.4,
-                "transaction_cost_bps": 15,
-            },
-            "baseline_name": "No-Change Random Walk (8.7648% MAPE · ₹103.40 MAE)",
-            "universe": "1,840 NSE Equities (Research Cohort) / 16 Pilot Live",
-            "feature_count": int(lgb.get("num_features", 17)),
+            "calibration": None, "backtest": None,
+            "unavailable_reason": "no_verified_serving_calibration_or_execution_ledger",
         }
 
     def get_research_benchmarks(self) -> Dict[str, Any]:
@@ -908,9 +886,23 @@ class StockReasonDataHub:
         hurdle_df = build_model_comparison_table(exp_results)
         hurdle_map = {r["name"]: r["hurdle_assessment"] for r in hurdle_df.to_dict(orient="records")}
 
+        archive = self._versioned(
+            "legacy_replay", PROJECT_ROOT / "results/ranking_upgrade/legacy_replay.json", self._load_json
+        )
+        legacy_tags = {
+            "Historical Mean Return": "hist_mean", "Historical Median Return": "hist_median",
+            "No-Change Baseline (Random Walk)": "no_change", "F8_LightGBM_direct_log": "F8_direct_log",
+        }
         enriched_models = []
         for row in comp.get("model_results", []):
             item = dict(row)
+            replay = archive.get(legacy_tags.get(row.get("model_name"), ""), {}).get("2024–2026", {})
+            if replay:
+                item["diag_metrics"] = {
+                    **item.get("diag_metrics", {}),
+                    "inr_price_mae": replay.get("mae"),
+                    "directional_accuracy_pct": 100 * replay["accuracy"] if replay.get("accuracy") is not None else None,
+                }
             item["hurdle_assessment"] = hurdle_map.get(row.get("model_name", ""), "SUB_HURDLE (<2%)")
             enriched_models.append(item)
 
@@ -923,7 +915,8 @@ class StockReasonDataHub:
             "f8_development_selection": comp.get("f8_development_selection", {}),
             "best_development_model": comp.get("best_development_model", ""),
             "model_results": enriched_models,
-            "regime_results": comp.get("regime_results", {}),
+            "regime_results": {},
+            "regime_unavailable_reason": "legacy_regime_table_has_misattributed_models",
         }
 
     def get_research_features(self) -> Dict[str, Any]:

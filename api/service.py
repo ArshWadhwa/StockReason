@@ -78,7 +78,7 @@ class StockReasonAPIService:
             model_obj = predictor.lgb_model if mt in ("lightgbm", "best") else predictor.cb_model
             if model_obj is not None and getattr(model_obj, "feature_names", None):
                 effective_features = self.data_hub.get_latest_features_for_model(
-                    symbol, model_obj.feature_names, reference_date, current_price
+                    symbol, model_obj.feature_names, reference_date, current_price, bundle_dir=predictor.loader.models_dir
                 )
                 hydrated_used = effective_features is not None
 
@@ -104,6 +104,7 @@ class StockReasonAPIService:
                     if horizon_days == 21 and resp.model_name == "NoChangeRandomWalk" else {})
             if not risk.get("conformal_intervals"):
                 data["warnings"].append({"code": risk.get("unavailable_reason") or "interval_not_validated_for_forecast"})
+            data["risk_origin_date"] = risk.get("as_of_date")
             for item in risk.get("conformal_intervals", []):
                 low_p = round(current_price * (1.0 + item["return_lower"]), 2)
                 high_p = round(current_price * (1.0 + item["return_upper"]), 2)

@@ -51,3 +51,13 @@ def activate(root: Path, version: str):
         path = Path(stream.name)
         stream.write(version + "\n")
     path.replace(root / "ACTIVE_RELEASE")
+
+
+def read_completed_evaluation(path: Path):
+    try:
+        result = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReleaseError("Unreadable research evaluation") from exc
+    if result.get("status") != "complete" or not result.get("overall"):
+        raise ReleaseError("Incomplete research evaluation")
+    return result
