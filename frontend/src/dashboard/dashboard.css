@@ -263,6 +263,8 @@ body { margin: 0; }
 .sr-explain summary::after { content: '+'; margin-left: auto; }
 .sr-explain[open] summary::after { content: '−'; }
 .sr-explain p { margin: 8px 0; }
+.sr-info-prose { color: var(--body); line-height: 1.6; margin: 8px 0; }
+@media(min-width:621px) { .sr-virtual-table th:nth-child(-n+3) .sr-popover { left: 0; right: auto; } }
 .sr-scroll-table { overflow-x: auto; }
 .sr-scroll-table table { border-collapse: collapse; width: 100%; font-size: 12px; text-align: left; color: var(--body); }
 .sr-scroll-table th, .sr-scroll-table td { border-bottom: 1px solid var(--line); padding: 8px 9px; }
@@ -313,8 +315,14 @@ body { margin: 0; }
 }
 @media(max-width:620px) {
   .sr-header,.sr-context,.sr-footer { padding-inline: 12px; }
-  .sr-header { gap: 4px; }
-  .sr-header-controls { gap: 4px; }
+  .sr-header { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 6px; padding-block: 7px; }
+  .sr-header-controls { display: contents; }
+  .sr-breadcrumb { grid-column: 1; grid-row: 1; }
+  .sr-header-controls > .sr-search-toggle { grid-column: 2; grid-row: 1; }
+  .sr-header-controls > .sr-icon { grid-column: 3; grid-row: 1; justify-self: end; }
+  .sr-header-controls > .sr-segment { grid-column: 1 / 3; grid-row: 2; justify-self: start; }
+  .sr-header-controls > .sr-status { grid-column: 3; grid-row: 2; justify-self: end; }
+  .sr-sidebar { top: 85px; }
   .sr-breadcrumb { gap: 4px; font-size: 12px; }
   .sr-breadcrumb b { display: none; }
   .sr-search-toggle { width: 32px; padding: 0; justify-content: center; }
@@ -346,7 +354,7 @@ body { margin: 0; }
   .sr-chart svg text,.sr-trace text { font-size: 15px; }
   .sr-popover { min-width: min(228px,78vw); }
   .sr-info .sr-popover { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; }
-  .sr-status-panel { position: fixed; right: 12px; top: 58px; }
+  .sr-status-panel { position: fixed; right: 12px; top: 89px; }
 }
 @media(prefers-reduced-motion:no-preference) {
   .sr-shell :where(button,a,.sr-nav-link) { transition: background-color 120ms ease, color 120ms ease; }

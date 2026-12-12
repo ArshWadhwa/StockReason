@@ -74,7 +74,7 @@ export default function Evidence() {
                 <td>{wins(d.strategy.long_short_positive)} / random {wins(d.random_equal_weight.long_short_positive)}</td>
                 <td>{wins(d.strategy.beat_nifty_50)} / random {wins(d.random_equal_weight.beat_nifty_50)}</td></tr>
             })}</tbody></table></div>
-          <p>The complete-leg full-universe count is too small for a useful hit-rate comparison. <InfoTip field="complete" label="Complete-leg policy"/></p>
+          <div className="sr-info-prose">The complete-leg full-universe count is too small for a useful hit-rate comparison. <InfoTip field="complete" label="Complete-leg policy"/></div>
         </Explain>
       </Panel>
       <Panel title="Model comparison" sub="Saved walk-forward runs and a separately dated legacy replay." tools={<InfoTip field="ic" label="Model comparison measures" asOf={data.end}/>}>

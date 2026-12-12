@@ -61,7 +61,7 @@ export default function Limits() {
         <Panel title="Audit and repairs" tools={<InfoTip source="FIX_REPORT.md" label="Repair verdicts" definition="Fixed and partial counts from the completed repair report."/>}>
           <div className="sr-audit-totals"><Pill>{d.audit.findings} findings</Pill><Pill>{d.audit.fixed} fixed</Pill><Pill>{d.audit.partial} partial</Pill></div>
           <ul className="sr-findings">{d.audit.open_items.map(item=><li key={item}>{item}</li>)}</ul>
-          <p>{count(d.actions.total)} extreme nominal outcomes were catalogued. The vendor and panel liquid lists were compared on {count(d.liquidity.vendor_comparison_days)} sessions. <InfoTip source="results/dataset_experiments/diagnostic_actions.json" definition="Nominal outcome outliers in the canonical label audit."/></p>
+          <div className="sr-info-prose">{count(d.actions.total)} extreme nominal outcomes were catalogued. The vendor and panel liquid lists were compared on {count(d.liquidity.vendor_comparison_days)} sessions. <InfoTip source="results/dataset_experiments/diagnostic_actions.json" definition="Nominal outcome outliers in the canonical label audit."/></div>
         </Panel>
       </div>
       <Panel title="Known limits">

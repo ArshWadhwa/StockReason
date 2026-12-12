@@ -15,3 +15,5 @@ Discovery commands were DuckDB parquet `min`, `max`, counts and distinct ticker 
 | `DATASET_VALUE_REPORT.md`, `FIX_REPORT.md`, `STOCKREASON_SYSTEM_AUDIT.md` | Structured verdicts, repair and open-item counts. The dashboard extracts only research-safe fields from these reports. |
 
 The score tape has no company name, raw quote or volatility field. It does not contain predictions for 21 sessions into the future, verified fills or model attributions. The price source does not establish current investability, and headline history covers a limited archive. The build does not synthesize quotes, returns, interval values or unsupported tickers.
+
+The built manifest recovered **01 Dec 2025** as the latest fit-grid observation eligible for the 2026 fold. The embargo starts 02 Dec 2025 and the calendar training cutoff is 31 Dec 2025. The fit date is derived from the existing session stride and valid-label purge. It is separate from the latest score date. The joined pilot price files each cover the same 16 normalized symbols and stop on 07 Sep 2026.
