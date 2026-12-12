@@ -197,12 +197,12 @@ class StockReasonDataHub:
             return sorted(self.price_features["ticker"].unique().tolist())
         if not self.raw_prices.empty:
             return sorted(self.raw_prices["ticker"].unique().tolist())
-        return sorted(STOCK_METADATA.keys())
+        return []
 
-    def get_latest_date_str(self) -> str:
+    def get_latest_date_str(self) -> Optional[str]:
         if not self.price_features.empty:
             return self.price_features["date"].max().strftime("%Y-%m-%d")
-        return datetime.now().strftime("%Y-%m-%d")
+        return None
 
     def get_stock_history_df(self, ticker: str) -> pd.DataFrame:
         norm = _normalize_ticker(ticker)
@@ -256,8 +256,8 @@ class StockReasonDataHub:
             lgb_entry.get("diag_metrics", {}).get("mean_rank_ic"),
             0.0732,
         )
-        latest_dt = pd.to_datetime(latest_str).date()
-        is_stale = (datetime.now().date() - latest_dt).days > 5
+        latest_dt = pd.Timestamp(latest_str).date() if latest_str else None
+        is_stale = latest_dt is None or (datetime.now().date() - latest_dt).days > 5
 
         return {
             "status": "ACTIVE",
@@ -434,6 +434,8 @@ class StockReasonDataHub:
 
     def get_stock_sentiment(self, ticker: str) -> Dict[str, Any]:
         norm = _normalize_ticker(ticker)
+        if self.get_stock_history_df(norm).empty:
+            raise KeyError(f"Ticker {ticker} not found")
         hl_df = self.headlines
         stock_hl = hl_df[hl_df["ticker"] == norm].copy() if not hl_df.empty else pd.DataFrame()
 
@@ -477,15 +479,17 @@ class StockReasonDataHub:
             div_msg = str(latest_sf.get("divergence_desc") or "Price and sentiment are in alignment.")
         else:
             scores = [h["sentiment_score"] for h in headlines_out]
-            avg_score = float(np.mean(scores)) if scores else 0.0
+            avg_score = float(np.mean(scores)) if scores else None
             bull_ratio = float(np.mean([1.0 if h["sentiment_label"] == "positive" else 0.0 for h in headlines_out])) if headlines_out else 0.0
             bear_ratio = float(np.mean([1.0 if h["sentiment_label"] == "negative" else 0.0 for h in headlines_out])) if headlines_out else 0.0
             mom_3d = 0.0
             mom_7d = 0.0
             has_div = False
-            div_msg = "Price and sentiment are in alignment."
+            div_msg = None
 
-        if avg_score >= 0.15:
+        if avg_score is None:
+            tone = None
+        elif avg_score >= 0.15:
             tone = "bullish"
         elif avg_score <= -0.15:
             tone = "bearish"
@@ -494,7 +498,8 @@ class StockReasonDataHub:
 
         return {
             "ticker": norm,
-            "avg_sentiment_score": round(avg_score, 4),
+            "avg_sentiment_score": round(avg_score, 4) if avg_score is not None else None,
+            "unavailable_reason": "sentiment_observations_missing" if avg_score is None else None,
             "sentiment_label": tone,
             "article_count": len(headlines_out),
             "bullish_ratio": round(bull_ratio, 4),
@@ -606,7 +611,7 @@ class StockReasonDataHub:
             intervals_list.append({
                 "coverage_label": f"{int(cov * 100)}%",
                 "nominal_coverage": cov,
-                "empirical_coverage": _clean_float(ev_stats.get("empirical_coverage"), cov),
+                "empirical_coverage": _clean_float(ev_stats.get("empirical_coverage"), None),
                 "coverage_error": _clean_float(ev_stats.get("coverage_error"), 0.0),
                 "return_lower": round(l_ret, 4),
                 "return_upper": round(h_ret, 4),
@@ -689,18 +694,16 @@ class StockReasonDataHub:
         horizons_out: Dict[str, Any] = {}
         for h_key in ("1D", "1W", "1M", "6M"):
             h_raw = raw_horizons.get(h_key, {})
-            exp_ret = _clean_float(h_raw.get("expected_return"), 0.0)
-            unc_std = _clean_float(h_raw.get("uncertainty_std"), 0.015)
-            pred_price = latest_close * (1.0 + exp_ret)
-            low_p = latest_close * (1.0 + exp_ret - 1.96 * unc_std)
-            high_p = latest_close * (1.0 + exp_ret + 1.96 * unc_std)
+            exp_ret = _clean_float(h_raw.get("expected_return"), None)
+            unc_std = _clean_float(h_raw.get("uncertainty_std"), None)
             horizons_out[h_key] = {
-                "expected_return": round(exp_ret, 6),
-                "predicted_price": round(pred_price, 2),
-                "confidence": round(_clean_float(h_raw.get("confidence"), 0.55), 4),
-                "uncertainty_std": round(unc_std, 6),
-                "lower_bound": round(low_p, 2),
-                "upper_bound": round(high_p, 2),
+                "expected_return": exp_ret,
+                "predicted_price": _clean_float(h_raw.get("predicted_price"), None),
+                "confidence": None,
+                "uncertainty_std": unc_std,
+                "lower_bound": _clean_float(h_raw.get("lower_bound"), None),
+                "upper_bound": _clean_float(h_raw.get("upper_bound"), None),
+                "unavailable_reason": "unverified_archived_prediction" if not h_raw else None,
             }
 
         return {
@@ -709,11 +712,6 @@ class StockReasonDataHub:
             "prediction_date": latest_date,
             "current_price": round(latest_close, 2),
             "horizons": horizons_out,
-            "ensemble": pred_entry.get("ensemble", {
-                "lstm_return_1M": horizons_out["1M"]["expected_return"],
-                "disagreement_detected": False,
-                "disagreement_delta": 0.0,
-            }),
             "shap_explainability": pred_entry.get("shap_explainability", []),
             "interval_80": [int80["return_lower"], int80["return_upper"]] if int80 else None,
             "interval_coverage_observed": int80["empirical_coverage"] if int80 else None,

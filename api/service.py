@@ -61,6 +61,8 @@ class StockReasonAPIService:
         Generates production forecast following transparency schema.
         Supports baseline, lightgbm, and catboost with safe fallback.
         """
+        if self.data_hub.get_stock_history_df(symbol).empty:
+            raise KeyError(f"Ticker {symbol} not found")
         mt = (model_type or "baseline").lower()
         predictor, init_warning = self._get_predictor(mt)
 
@@ -105,7 +107,8 @@ class StockReasonAPIService:
                 elif item["coverage_label"] == "90%":
                     data["price_prediction_interval_90"] = [low_p, high_p]
         except Exception:
-            pass
+            logger.warning("Risk interval unavailable", exc_info=True)
+            data["warnings"].append({"code": "risk_interval_unavailable"})
 
         data["model_version"] = self.model_version
         data["baseline_reference_mae_inr"] = self.baseline_price_mae

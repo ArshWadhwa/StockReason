@@ -70,6 +70,8 @@ def create_forecast(req: ForecastRequest):
             horizon_days=req.horizon_days,
             model_type=req.model_type,
         )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown symbol") from None
     except Exception as e:
         logger.exception("Forecast generation error: %s", str(e))
         raise HTTPException(status_code=400, detail=str(e))
@@ -89,6 +91,8 @@ def get_stock_forecast(
             horizon_days=horizon,
             model_type=model_type,
         )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown symbol") from None
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -116,7 +120,10 @@ def get_stock_prices(ticker: str, days: int = Query(default=180, ge=5, le=1500))
 
 @app.get("/api/stocks/{ticker}/sentiment")
 def get_stock_sentiment(ticker: str):
-    return data_hub.get_stock_sentiment(ticker)
+    try:
+        return data_hub.get_stock_sentiment(ticker)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown symbol") from None
 
 
 @app.get("/api/stocks/{ticker}/predictions")
