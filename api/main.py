@@ -143,9 +143,9 @@ def get_stock_signal(ticker: str):
 
 
 @app.get("/api/stocks/{ticker}/risk")
-def get_stock_risk(ticker: str):
+def get_stock_risk(ticker: str, as_of: Optional[str] = None):
     try:
-        return data_hub.get_stock_risk_profile(ticker)
+        return data_hub.get_stock_risk_profile(ticker, as_of=as_of)
     except KeyError as e:
         raise HTTPException(status_code=404, detail=str(e))
 

@@ -25,7 +25,7 @@ from src.risk.volatility import (
     compute_forward_realized_variance,
     compute_normalized_qlike_loss,
 )
-from src.utils.calendar import get_target_trading_date
+from src.utils.calendar import get_target_trading_date, observed_sessions, parse_observation_date
 from src.utils.config import (
     DATA_PROCESSED_DIR,
     DATA_RAW_DIR,
@@ -523,22 +523,31 @@ class StockReasonDataHub:
             "headlines": headlines_out,
         }
 
-    def get_stock_risk_profile(self, ticker: str) -> Dict[str, Any]:
+    def get_stock_risk_profile(self, ticker: str, as_of=None) -> Dict[str, Any]:
         """Runs v0.14.0 econometric volatility + split-conformal intervals + BSS calibration gate."""
         norm = _normalize_ticker(ticker)
-        if norm in self._risk_cache:
-            return self._risk_cache[norm]
-
         df = self.get_stock_history_df(norm)
-        if df.empty or len(df) < 120:
-            raise KeyError(f"Insufficient price history for risk profile on {ticker}")
+        if df.empty:
+            raise KeyError(f"Ticker {ticker} not found")
+        cutoff = pd.Timestamp(parse_observation_date(as_of)) if as_of is not None else df["date"].max()
+        df = df.loc[df.date.le(cutoff)]
+        cache_key = (norm, cutoff)
+        if cache_key in self._risk_cache:
+            return self._risk_cache[cache_key]
+        if len(df) < 120:
+            return {"status": "unavailable", "unavailable_reason": "insufficient_as_of_history",
+                    "conformal_intervals": [], "as_of_date": str(cutoff.date())}
 
         work = df[["date", "close"]].copy()
         work["symbol"] = norm
         work["date"] = pd.to_datetime(work["date"])
         work = work.sort_values("date").reset_index(drop=True)
         work["ret_1d"] = work["close"].pct_change().fillna(0.0)
-        work["target_ret_21d"] = (work["close"].shift(-21) / work["close"]) - 1.0
+        sessions = observed_sessions()
+        realization = pd.Series(sessions[21:], index=sessions[:-21])
+        work["realized"] = work.date.map(realization)
+        future_price = work["realized"].map(work.drop_duplicates("date").set_index("date").close)
+        work["target_ret_21d"] = future_price / work.close - 1.0
 
         # Chronological split: 60% train, 20% calib, 20% eval
         n = len(work)
@@ -594,13 +603,14 @@ class StockReasonDataHub:
 
         # Split-conformal intervals scaled by 21D EWMA horizon volatility
         sigma_21d = np.sqrt(vol_preds["var_ewma"].values * (21.0 / 252.0))
-        cal_df = work.iloc[i_cal:i_eval]
+        calibration = work.date.ge(work.date.iloc[i_cal]) & work.realized.lt(work.date.iloc[i_eval])
+        cal_df = work.loc[calibration]
         ev_df = work.iloc[i_eval:]
 
         conformal = SplitConformalIntervalEngine(nominal_coverages=[0.50, 0.80, 0.90, 0.95])
         y_cal = cal_df["target_ret_21d"].values
         f_cal = np.zeros_like(y_cal)
-        sig_cal = sigma_21d[i_cal:i_eval]
+        sig_cal = sigma_21d[calibration.to_numpy()]
         conformal.fit_calibration(y_cal, f_cal, sigma_calib=sig_cal, downside_threshold=-0.05)
 
         y_ev = ev_df["target_ret_21d"].values
@@ -612,7 +622,7 @@ class StockReasonDataHub:
         current_bands = conformal.predict_intervals(np.array([0.0]), np.array([curr_sig_21d]))
 
         intervals_list = []
-        for cov in [0.50, 0.80, 0.90, 0.95]:
+        for cov in conformal.calibrated_quantiles:
             key = f"{int(cov * 100)}pct"
             ev_stats = eval_intervals.get(key, {})
             low_ret, high_ret = current_bands[cov]
@@ -664,6 +674,9 @@ class StockReasonDataHub:
             "current_price": round(latest_close, 2),
             "horizon_days": 21,
             "target_trading_date": get_target_trading_date(work["date"].iloc[-1], horizon_days=21),
+            "calibration_last_realization": str(cal_df.realized.max().date()) if not cal_df.empty else None,
+            "evaluation_start": str(work.date.iloc[i_eval].date()),
+            "unavailable_reason": None if intervals_list else "insufficient_calibration_observations",
             "volatility_latest": latest_vols,
             "qlike_loss": qlike_summary,
             "garch_params": {
@@ -682,7 +695,7 @@ class StockReasonDataHub:
             "conformal_intervals": intervals_list,
             "probability_calibration": prob_gate,
         }
-        self._risk_cache[norm] = profile
+        self._risk_cache[cache_key] = profile
         return profile
 
     def get_stock_predictions(self, ticker: str) -> Dict[str, Any]:

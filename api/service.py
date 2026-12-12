@@ -2,7 +2,6 @@
 
 from typing import Dict, Any, Optional
 import logging
-import numpy as np
 
 from src.inference.predictor import StockReasonPredictor
 from api.data_hub import StockReasonDataHub, _normalize_ticker
@@ -95,11 +94,13 @@ class StockReasonAPIService:
 
         # Attach conformal intervals if ticker is available in local history
         try:
-            risk = self.data_hub.get_stock_risk_profile(symbol)
-            scale = float(np.sqrt(max(1, horizon_days) / 21.0))
+            risk = (self.data_hub.get_stock_risk_profile(symbol, as_of=reference_date)
+                    if horizon_days == 21 and resp.model_name == "NoChangeRandomWalk" else {})
+            if not risk.get("conformal_intervals"):
+                data["warnings"].append({"code": risk.get("unavailable_reason") or "interval_not_validated_for_forecast"})
             for item in risk.get("conformal_intervals", []):
-                low_p = round(current_price * (1.0 + item["return_lower"] * scale), 2)
-                high_p = round(current_price * (1.0 + item["return_upper"] * scale), 2)
+                low_p = round(current_price * (1.0 + item["return_lower"]), 2)
+                high_p = round(current_price * (1.0 + item["return_upper"]), 2)
                 if item["coverage_label"] == "50%":
                     data["price_prediction_interval_50"] = [low_p, high_p]
                 elif item["coverage_label"] == "80%":
