@@ -1,0 +1,38 @@
+import {useEffect, useState} from 'react'
+import type {Envelope} from './types'
+
+const cache = new Map<string,Promise<Envelope<unknown>>>()
+function get<T>(path: string) {
+  let request=cache.get(path)
+  if (!request) {
+    request=fetch('/api/v2'+path).then(async response => {
+      const body=await response.json()
+      if (!response.ok) throw new Error(body.reason ?? 'The saved research data is unavailable.')
+      return body
+    }).catch((error:unknown) => {
+      cache.delete(path)
+      throw error
+    })
+    cache.set(path,request)
+  }
+  return request as Promise<Envelope<T>>
+}
+type State<T> = {path: string; value?: Envelope<T>; error?: string}
+export function useData<T>(path: string) {
+  const [state,setState]=useState<State<T>>({path})
+  const [revision,setRevision]=useState(0)
+  useEffect(() => {
+    let active=true
+    get<T>(path).then(value => {
+      if (active) setState({path,value})
+    }).catch((error:unknown) => {
+      if (active) setState({path,error:error instanceof Error ? error.message : 'The saved data is unavailable.'})
+    })
+    return () => {active=false}
+  },[path,revision])
+  return {...(state.path===path ? state : {path}),retry:()=>{
+    cache.delete(path)
+    setState({path})
+    setRevision(x=>x+1)
+  }}
+}
