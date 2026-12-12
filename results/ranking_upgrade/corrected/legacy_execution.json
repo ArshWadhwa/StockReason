@@ -1,0 +1,228 @@
+{
+  "F8_direct_log": {
+    "2024\u20132026": {
+      "n": 836297,
+      "coverage": 1.0,
+      "accuracy": 0.515068211412931,
+      "base": 0.46753127178502374,
+      "acc_vs_base": -0.01740051680204524,
+      "ic": 0.07315406592992327,
+      "nonoverlap_ic": 0.07265291780071671,
+      "daily_ir": 0.9828456933012214,
+      "nonoverlap_ir": 0.9949698274920817,
+      "spread": 0.02406528104115317,
+      "ic_days": 698,
+      "nonoverlap_days": 33,
+      "mape": 0.08754928222198981,
+      "mae": 103.70804627842807,
+      "long": {
+        "periods": 33,
+        "net": 0.19139773069505472,
+        "gross": 0.2161381471095194,
+        "sharpe": 0.9263038260828066,
+        "drawdown": -0.17129084230960934,
+        "turnover": 0.693016379627605,
+        "missing": 31,
+        "filled": 3908
+      },
+      "long_short": {
+        "periods": 33,
+        "net": 0.14983987682570454,
+        "gross": 0.17233696069039972,
+        "sharpe": 4.025113009739543,
+        "drawdown": -0.016038564280499767,
+        "turnover": 0.6539476101484933,
+        "missing": 126,
+        "filled": 7752
+      },
+      "exit_provenance": {
+        "return_type": "nominal_close_to_close_21_exchange_sessions",
+        "execution_return_type": "adjusted_open_ratio_21_exchange_sessions",
+        "exit_provenance": "paired adjusted opens; economic proceeds and fills not established",
+        "rows": 836297,
+        "paired_adjusted_open_rows": 828954,
+        "unknown_execution_proceeds": 7343,
+        "nominal_gain_at_least_100_pct": 139,
+        "nominal_loss_at_least_50_pct": 137
+      },
+      "ex_post_extreme_cash_sensitivity": {
+        "periods": 33,
+        "net": 0.15237003509238223,
+        "gross": 0.17490099103330414,
+        "sharpe": 4.137592758163456,
+        "drawdown": -0.016038564280499767,
+        "turnover": 0.6536078717956948,
+        "missing": 131,
+        "filled": 7747
+      }
+    },
+    "2024": {
+      "n": 282148,
+      "coverage": 1.0,
+      "accuracy": 0.5217084650608901,
+      "base": 0.4948112338205481,
+      "acc_vs_base": 0.016519698881438227,
+      "ic": 0.06654356065682573,
+      "nonoverlap_ic": 0.07176161036227416,
+      "daily_ir": 0.8149896873065821,
+      "nonoverlap_ir": 0.8653638682739033,
+      "spread": 0.016567180422560553,
+      "ic_days": 249,
+      "nonoverlap_days": 12,
+      "mape": 0.08803181373751967,
+      "mae": 113.14576072534965,
+      "long": {
+        "periods": 12,
+        "net": 0.18081621169810091,
+        "gross": 0.20641256023257393,
+        "sharpe": 0.8460100025782652,
+        "drawdown": -0.11410630207281713,
+        "turnover": 0.7199963650014943,
+        "missing": 15,
+        "filled": 1341
+      },
+      "long_short": {
+        "periods": 12,
+        "net": 0.10701767747357427,
+        "gross": 0.12979587729930953,
+        "sharpe": 2.591580198784981,
+        "drawdown": -0.016038564280499767,
+        "turnover": 0.6854645401053121,
+        "missing": 45,
+        "filled": 2667
+      },
+      "exit_provenance": {
+        "return_type": "nominal_close_to_close_21_exchange_sessions",
+        "execution_return_type": "adjusted_open_ratio_21_exchange_sessions",
+        "exit_provenance": "paired adjusted opens; economic proceeds and fills not established",
+        "rows": 282148,
+        "paired_adjusted_open_rows": 279623,
+        "unknown_execution_proceeds": 2525,
+        "nominal_gain_at_least_100_pct": 92,
+        "nominal_loss_at_least_50_pct": 23
+      },
+      "ex_post_extreme_cash_sensitivity": {
+        "periods": 12,
+        "net": 0.11230016724131531,
+        "gross": 0.13516670104320005,
+        "sharpe": 2.7397004377064924,
+        "drawdown": -0.016038564280499767,
+        "turnover": 0.6851376188380393,
+        "missing": 46,
+        "filled": 2666
+      }
+    },
+    "2025": {
+      "n": 302952,
+      "coverage": 1.0,
+      "accuracy": 0.5002508648234704,
+      "base": 0.44496817977765457,
+      "acc_vs_base": -0.054780955398875064,
+      "ic": 0.06745131342319978,
+      "nonoverlap_ic": 0.06054668466354785,
+      "daily_ir": 0.8589201620685841,
+      "nonoverlap_ir": 0.826970787911251,
+      "spread": 0.023582184524279307,
+      "ic_days": 249,
+      "nonoverlap_days": 12,
+      "mape": 0.08487386608051331,
+      "mae": 97.77595223032525,
+      "long": {
+        "periods": 12,
+        "net": 0.07124143290152318,
+        "gross": 0.09371260181257268,
+        "sharpe": 0.46722227323656895,
+        "drawdown": -0.10642772268250178,
+        "turnover": 0.6941600561637434,
+        "missing": 13,
+        "filled": 1446
+      },
+      "long_short": {
+        "periods": 12,
+        "net": 0.137958749904334,
+        "gross": 0.1606340526121246,
+        "sharpe": 3.9150728980637566,
+        "drawdown": -0.011054234454644596,
+        "turnover": 0.6648698716122947,
+        "missing": 38,
+        "filled": 2880
+      },
+      "exit_provenance": {
+        "return_type": "nominal_close_to_close_21_exchange_sessions",
+        "execution_return_type": "adjusted_open_ratio_21_exchange_sessions",
+        "exit_provenance": "paired adjusted opens; economic proceeds and fills not established",
+        "rows": 302952,
+        "paired_adjusted_open_rows": 301096,
+        "unknown_execution_proceeds": 1856,
+        "nominal_gain_at_least_100_pct": 19,
+        "nominal_loss_at_least_50_pct": 55
+      },
+      "ex_post_extreme_cash_sensitivity": {
+        "periods": 12,
+        "net": 0.13793882133957935,
+        "gross": 0.16060003181363336,
+        "sharpe": 3.942381836467063,
+        "drawdown": -0.011054234454644707,
+        "turnover": 0.6644805951056286,
+        "missing": 40,
+        "filled": 2878
+      }
+    },
+    "2026": {
+      "n": 251197,
+      "coverage": 1.0,
+      "accuracy": 0.5254800017516132,
+      "base": 0.46410188019761384,
+      "acc_vs_base": -0.010418118050772973,
+      "ic": 0.08848407186580047,
+      "nonoverlap_ic": 0.089982971901532,
+      "daily_ir": 1.5947655210243408,
+      "nonoverlap_ir": 1.4330583953869336,
+      "spread": 0.034001871474808924,
+      "ic_days": 200,
+      "nonoverlap_days": 9,
+      "mape": 0.0902339375675905,
+      "mae": 100.26177701681596,
+      "long": {
+        "periods": 9,
+        "net": 0.38724757339605476,
+        "gross": 0.41602825802599885,
+        "sharpe": 1.4071845792987663,
+        "drawdown": -0.04159226256231985,
+        "turnover": 0.6985480576019517,
+        "missing": 3,
+        "filled": 1121
+      },
+      "long_short": {
+        "periods": 9,
+        "net": 0.22395384051900735,
+        "gross": 0.24814569993271096,
+        "sharpe": 7.681245768795433,
+        "drawdown": 0.0,
+        "turnover": 0.6636300418883185,
+        "missing": 43,
+        "filled": 2205
+      },
+      "exit_provenance": {
+        "return_type": "nominal_close_to_close_21_exchange_sessions",
+        "execution_return_type": "adjusted_open_ratio_21_exchange_sessions",
+        "exit_provenance": "paired adjusted opens; economic proceeds and fills not established",
+        "rows": 251197,
+        "paired_adjusted_open_rows": 248235,
+        "unknown_execution_proceeds": 2962,
+        "nominal_gain_at_least_100_pct": 28,
+        "nominal_loss_at_least_50_pct": 59
+      },
+      "ex_post_extreme_cash_sensitivity": {
+        "periods": 9,
+        "net": 0.22609771639997245,
+        "gross": 0.2503022965917978,
+        "sharpe": 7.924434689668053,
+        "drawdown": 0.0,
+        "turnover": 0.6628854573334124,
+        "missing": 45,
+        "filled": 2203
+      }
+    }
+  }
+}
