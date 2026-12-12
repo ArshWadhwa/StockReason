@@ -125,26 +125,51 @@ def latest_rows(df, features, old, cohort):
     return current.drop(columns='cross_sec_turnover_pctile')
 
 
-def ranking_material(root, db, tape, market_paths, output):
+def ranking_material(root, db, tape, market_paths, output, snapshot_path=SNAP, refresh=None):
     dates=pd.DatetimeIndex(tape.date.unique()).sort_values()
     latest=dates[-1]
     old=dates[-HORIZON-1] if len(dates)>HORIZON else pd.NaT
     grid=dates[:-HORIZON-1:HORIZON].union(pd.DatetimeIndex([x for x in (old,latest) if pd.notna(x)]))
-    snapshot=pd.read_parquet(root/SNAP, columns=['date','symbol','liquid',*PROFILE,'cross_sec_turnover_pctile'])
+    snapshot=pd.read_parquet(root/snapshot_path, columns=['date','symbol','liquid',*PROFILE,'cross_sec_turnover_pctile'])
     active=tape.loc[tape.date.eq(latest),['symbol','liquid']]
-    same=snapshot.loc[snapshot.date.eq(latest)].merge(active,on='symbol',suffixes=('_snapshot','_tape'),validate='one_to_one')
+    snapshot=snapshot.loc[snapshot.date.eq(latest)].copy()
+    same=snapshot.merge(active,on='symbol',suffixes=('_snapshot','_tape'),validate='one_to_one')
     if not same.liquid_snapshot.eq(same.liquid_tape).all():
         raise ValueError('Latest liquid flags disagree with feature snapshot')
+    if refresh is not None and (len(same)!=len(active) or len(same)!=len(snapshot)):
+        raise ValueError('Refreshed feature keys disagree with the scored universe.')
     snapshot=snapshot.drop(columns='liquid')
     db.register('active',active)
-    db.execute('CREATE TEMP TABLE latest_quotes AS SELECT v.symbol, v.series, v.isin, v.name, v.close, v.turnover turnover_value, v.date close_date FROM read_parquet(?) v JOIN active USING (symbol) JOIN read_parquet(?) p ON v.symbol=p.symbol AND v.series=p.series AND v.date=p.date WHERE v.date=? QUALIFY count(*) OVER (PARTITION BY v.symbol)=1',
-               [str(market_paths[-1]),str(root/PANEL),latest.date()])
+    common='CREATE TEMP TABLE latest_quotes AS SELECT v.symbol, v.series, v.isin, v.name, v.close, v.turnover turnover_value, v.date close_date FROM read_parquet(?) v JOIN active USING (symbol)'
+    unique=' QUALIFY count(*) OVER (PARTITION BY v.symbol)=1'
+    if refresh is None:
+        db.execute(common+' JOIN read_parquet(?) p ON v.symbol=p.symbol AND v.series=p.series AND v.date=p.date WHERE v.date=?'+unique,
+                   [str(market_paths[-1]),str(root/PANEL),latest.date()])
+    else:
+        db.execute(common+" WHERE v.date=? AND v.series='EQ'"+unique,[str(market_paths[-1]),latest.date()])
     quotes=db.sql('SELECT symbol, name, close, turnover_value, close_date FROM latest_quotes').df()
+    if refresh is not None and len(quotes)!=len(active):
+        raise ValueError('A refreshed ranked stock lacks an exact-date vendor quote.')
     snapshot=snapshot.merge(quotes,on='symbol',how='left',validate='one_to_one')
     ranks={}; bins={}; counts={}
     with sqlite3.connect(output/'stock_history.sqlite') as history:
-        prices=db.execute('SELECT v.symbol, strftime(v.date, \'%Y-%m-%d\') date, v.adj_close AS close FROM read_parquet(?) v JOIN latest_quotes q ON v.symbol=q.symbol AND v.series=q.series AND v.isin=q.isin WHERE v.date BETWEEN ? AND ? AND v.adj_close>0 QUALIFY count(*) OVER (PARTITION BY v.symbol,v.date)=1 ORDER BY v.symbol,v.date',
-                          [[str(p) for p in market_paths],(latest-pd.DateOffset(years=3)).date(),latest.date()]).df()
+        if refresh is None:
+            prices=db.execute('SELECT v.symbol, strftime(v.date, \'%Y-%m-%d\') date, v.adj_close AS close FROM read_parquet(?) v JOIN latest_quotes q ON v.symbol=q.symbol AND v.series=q.series AND v.isin=q.isin WHERE v.date BETWEEN ? AND ? AND v.adj_close>0 QUALIFY count(*) OVER (PARTITION BY v.symbol,v.date)=1 ORDER BY v.symbol,v.date',
+                              [[str(p) for p in market_paths],(latest-pd.DateOffset(years=3)).date(),latest.date()]).df()
+        else:
+            prior_factors=pd.DataFrame(list(refresh['older_adjustment_multipliers'].items()),columns=['symbol','factor'])
+            prior_factors['symbol']=prior_factors.symbol.astype(str)
+            prior_factors['factor']=prior_factors.factor.astype(float)
+            db.register('prior_factors',prior_factors)
+            prices=db.execute("""SELECT v.symbol, strftime(v.date,'%Y-%m-%d') date,
+                         CASE WHEN year(v.date)<? THEN v.adj_close*coalesce(f.factor,1) ELSE v.adj_close END AS close
+                     FROM read_parquet(?) v JOIN latest_quotes q
+                       ON v.symbol=q.symbol AND v.series=q.series AND v.isin=q.isin
+                     LEFT JOIN prior_factors f ON v.symbol=f.symbol
+                     WHERE v.date BETWEEN ? AND ? AND v.adj_close>0
+                     QUALIFY count(*) OVER (PARTITION BY v.symbol,v.date)=1 ORDER BY v.symbol,v.date""",
+                     [latest.year,[str(p) for p in market_paths],(latest-pd.DateOffset(years=3)).date(),latest.date()]).df()
+            db.unregister('prior_factors')
         prices.to_sql('price_history',history,index=False,if_exists='replace')
         history.execute('CREATE UNIQUE INDEX price_lookup ON price_history(symbol,date)')
         for cohort in COHORTS:
@@ -180,8 +205,8 @@ def fold_lineage(db, root, as_of):
             'last_fit_observation':iso(result),'embargo_starts':iso(embargo),'horizon':HORIZON}
 
 
-def study_evidence(root, tape, bins):
-    baseline=read(root,EXP+'baseline.json')
+def study_evidence(root, tape, bins, refresh=None):
+    baseline=read(root,refresh['baseline'] if refresh else EXP+'baseline.json')
     comparison=[]
     walker=read(root,WALK)
     comparisons_by_name=walker['overall']
@@ -189,20 +214,20 @@ def study_evidence(root, tape, bins):
         label,_,suffix=name.partition(' [')
         cohort='liquid' if suffix=='liquid]' else 'full'
         comparison.append({'model':label,'cohort':cohort,'selected':label==MODEL,'start':iso(tape.date.min()),
-                           'end':iso(tape.date.max()),'source':WALK,
+                           'end':iso(refresh['research_end'] if refresh else tape.date.max()),'source':WALK,
                            **{k:metrics.get(k) for k in ('ic','nonoverlap_ic','spread')}})
     replay=read(root,LEGACY)['F8_direct_log']['2024–2026']
     comparison.append({'model':'Legacy F8 archived replay','cohort':'full','selected':False,'start':'2024',
                        'end':'2026','source':LEGACY,**{k:replay.get(k) for k in ('ic','nonoverlap_ic','spread')}})
     baskets={}
     for policy, suffix in [('observed','_observed'),('complete','')]:
-        path=EXP+f'basket_win_rate{suffix}.json'
+        path=refresh['basket_'+policy] if refresh else EXP+f'basket_win_rate{suffix}.json'
         raw=read(root,path)
         baskets[policy]={'source':path,'definition':raw['return_type'],'random':raw['random_baseline'],
                          'cohorts':{c:{'start':g['periods'][0]['date'],'end':g['periods'][-1]['date'],
                                       **{k:g[k] for k in ('strategy','random_equal_weight')}} for c in COHORTS for g in [raw[c]]}}
-    return {'start':iso(tape.date.min()),'end':iso(tape.date.max()),'baseline':baseline,'bins':bins,
-            'baskets':baskets,'comparison':comparison}
+    return {'start':iso(tape.date.min()),'end':refresh['maturity']['end'] if refresh else iso(tape.date.max()),'baseline':baseline,'bins':bins,
+            'baskets':baskets,'comparison':comparison,**({'maturity':refresh['maturity']} if refresh else {})}
 
 
 def limits_data(root, db):
@@ -331,12 +356,14 @@ def source_facts(root, paths, db, evidence):
     return facts
 
 
-def build(root, output, include_intervals=True):
+def build(root, output, include_intervals=True, refresh=None):
     output.mkdir(parents=True,exist_ok=True)
     script_commit=subprocess.check_output(['git','log','-1','--format=%H','--','scripts/dashboard/build_dashboard_data.py'],cwd=ROOT,text=True).strip()
     built_at=datetime.now(UTC).isoformat()
+    tape_path=refresh['tape'] if refresh else TAPE
+    snapshot_path=refresh['features'] if refresh else SNAP
     try:
-        tape=pd.read_parquet(root/TAPE)
+        tape=pd.read_parquet(root/tape_path)
     except OSError:
         tape=pd.DataFrame()
     if tape.empty:
@@ -350,6 +377,8 @@ def build(root, output, include_intervals=True):
     minimum_year=pd.Timestamp(latest).year-3
     market_paths=[p for p in sorted((root/'data/indian-markets/prices_adjusted').glob('nse_*.parquet'))
                   if minimum_year<=int(p.stem.split('_')[-1])<=pd.Timestamp(latest).year]
+    if refresh:
+        market_paths=market_paths[:-1]+[root/refresh['adjusted_prices']]
     if not market_paths:
         raise FileNotFoundError('Vendor price partitions are unavailable')
     sources=[TAPE,SNAP,PANEL,WALK,LEGACY,REGISTRY,'DATASET_VALUE_REPORT.md','FIX_REPORT.md','STOCKREASON_SYSTEM_AUDIT.md',
@@ -357,13 +386,16 @@ def build(root, output, include_intervals=True):
              EXP+'diagnostic_liquidity_attrition.json',STUDY,EXP+'late_selection.json',PILOT_PRICES,RAW_PILOT,NEWS,SENTIMENT,
              'data/raw/indices/nifty_50.parquet','data/external/sector_indices/NIFTY_50.parquet',
              *[str(p.relative_to(root)) for p in market_paths]]
+    if refresh:
+        sources+=list(dict.fromkeys([tape_path,snapshot_path,refresh['baseline'],refresh['basket_observed'],
+                                     refresh['basket_complete'],refresh['model_manifest'],*refresh['supporting_sources']]))
     source_map={p:{'sha256':sha(root/p),'bytes':(root/p).stat().st_size} for p in sources}
     with TemporaryDirectory(dir=output) as scratch:
         tmp=Path(scratch)
         db=duckdb.connect(config={'threads':2,'memory_limit':'1400MB'})
-        ranks,bins,counts,prices,prior,snapshot=ranking_material(root,db,tape,market_paths,tmp)
+        ranks,bins,counts,prices,prior,snapshot=ranking_material(root,db,tape,market_paths,tmp,snapshot_path,refresh)
         lineage=fold_lineage(db,root,latest)
-        evidence=study_evidence(root,tape,bins)
+        evidence=study_evidence(root,tape,bins,refresh)
         limits=limits_data(root,db)
         pilot,pilot_stats=pilot_data(root,include_intervals)
         for path, facts in source_facts(root,sources,db,evidence).items():
@@ -382,16 +414,16 @@ def build(root, output, include_intervals=True):
         }
         price_end=prices['last']
         source_dates={
-            'Saved rankings':(TAPE,latest),'Feature snapshot':(SNAP,snapshot),
+            'Saved rankings':(tape_path,latest),'Feature snapshot':(snapshot_path,snapshot),
             'Adjusted price history':(str(market_paths[-1].relative_to(root)),price_end),
-            'Walk-forward evidence':(WALK,evidence['end']),
+            'Walk-forward evidence':(WALK,refresh['research_end'] if refresh else evidence['end']),
             'Pilot prices':(PILOT_PRICES,pilot_stats['pilot_prices']),
             'Pilot headlines':(NEWS,pilot_stats['news']),
             'Pilot sentiment':(SENTIMENT,pilot_stats['sentiment']),
         }
         for _,(path, day) in source_dates.items():
             source_map[path]['as_of']=day
-        for path, n in [(TAPE,len(tape)),(SNAP,counts['full']),(NEWS,pilot_stats['headline_rows']),
+        for path, n in [(tape_path,len(tape)),(snapshot_path,counts['full']),(NEWS,pilot_stats['headline_rows']),
                         (SENTIMENT,pilot_stats['sentiment_rows'])]:
             source_map[path]['rows']=n
         manifest={'version':2,'status':'available','as_of':latest,'built_at':built_at,'build_commit':script_commit,
@@ -399,6 +431,8 @@ def build(root, output, include_intervals=True):
                   'artifacts':{name:{'sha256':sha(tmp/name),'rows':rows,
                                      'as_of':pilot_stats['news'] if name=='pilot.json' else latest}
                                for name,rows in records.items()}}
+        if refresh:
+            manifest['refresh']=refresh
         for name in records:
             (tmp/name).replace(output/name)
         write(tmp/'manifest.json',manifest)

@@ -137,3 +137,75 @@ def test_only_yearly_required_paths_and_no_external_redirect():
         Redirects(True).redirect_request(None,None,302,'Moved',{},'https://example.com/?signed=1')
     with pytest.raises(SourceError,match='outside'):
         Redirects(False).redirect_request(None,None,302,'Moved',{},'https://us.aws.cdn.hf.co/?signed=1')
+
+
+def test_atomic_pointer_preserves_previous_snapshot_on_failure(tmp_path):
+    from scripts.refresh.publish import POINTER, switch_pointer
+
+    path=tmp_path/POINTER
+    path.parent.mkdir(parents=True)
+    path.write_text('{"as_of":"2026-11-23"}')
+    def invalid():
+        raise ValueError('bundle parity failed')
+    with pytest.raises(ValueError,match='bundle parity'):
+        switch_pointer(tmp_path,{'as_of':'2026-12-11'},invalid)
+    assert json.loads(path.read_text())=={'as_of':'2026-11-23'}
+    switch_pointer(tmp_path,{'as_of':'2026-12-11'},lambda:None)
+    assert json.loads(path.read_text())=={'as_of':'2026-12-11'}
+
+
+def test_causal_adjustments_change_only_from_ex_date():
+    from scripts.refresh.prospective import causal_rows
+
+    raw=equity_fixture()
+    day=raw.date.iloc[4]
+    steps={'X':[(day,.5)]}
+    revised=causal_rows(raw,steps)
+    np.testing.assert_allclose(revised.adj_close.iloc[:4],raw.close.iloc[:4])
+    np.testing.assert_allclose(revised.adj_close.iloc[4:],2*raw.close.iloc[4:])
+    pd.testing.assert_frame_equal(revised.iloc[:4],causal_rows(raw.iloc[:4],{'X':[]}))
+
+
+def test_structural_window_withholding_is_exclusive_at_formation():
+    from scripts.refresh.publish import REALIZED, structural_windows
+
+    dates=pd.bdate_range('2026-12-01',periods=4)
+    rows=pd.DataFrame({'symbol':['X','X','Y'],'date':[dates[0],dates[1],dates[0]],REALIZED:[dates[-1]]*3})
+    actions=pd.DataFrame({'symbol':['X','Y'],'ex_date':[dates[1],dates[1]],'type':['demerger','dividend']})
+    assert structural_windows(rows,actions).tolist()==[True,False,False]
+
+
+def test_age_uses_known_exchange_sessions_between_two_snapshots(tmp_path):
+    from api.refresh_status import local_refresh_status
+
+    m={'as_of':'2026-12-03','refresh':{'calendar_sessions':['2026-12-03','2026-12-04','2026-12-07'],
+                                        'upstream_completed_session':'2026-12-07'}}
+    r=local_refresh_status(tmp_path,m)
+    assert r['status']=='aging' and r['sessions_behind']==2
+    m['as_of']='2026-12-07'
+    assert local_refresh_status(tmp_path,m)['status']=='fresh'
+
+
+def test_existing_published_run_is_a_noop(tmp_path):
+    from scripts.refresh.publish import POINTER, publish
+
+    stage=tmp_path/'stage'
+    stage.mkdir()
+    (stage/'provenance.json').write_text('{}')
+    pointer=tmp_path/POINTER
+    pointer.parent.mkdir(parents=True)
+    pointer.write_text(json.dumps({'staging_run':stage.name,'as_of':'2026-12-11'}))
+    assert publish(tmp_path,stage,None,None,None)['added_sessions']==0
+    assert not (tmp_path/'results').exists()
+
+
+def test_matched_2026_order_and_datewise_ic_gate():
+    from scripts.refresh.fidelity import TARGET, score_fidelity
+
+    d=pd.DataFrame({'date':pd.Timestamp('2026-01-05'),'symbol':['A','B','C','D']*3,
+                    TARGET:np.arange(12)/30,'score_full':np.arange(12)/15})
+    d['symbol']=[str(i)+s for i,s in enumerate(d.symbol)]
+    scores=d[['date','symbol']].assign(new_score=d.score_full)
+    assert score_fidelity(d,scores,'score_full')['passed']
+    bad=scores.assign(new_score=-scores.new_score)
+    assert not score_fidelity(d,bad,'score_full')['passed']

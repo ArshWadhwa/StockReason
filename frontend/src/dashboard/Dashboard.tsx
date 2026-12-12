@@ -66,14 +66,26 @@ function Route({path}:{path:string}) {
       return <Empty title="Page unavailable"><Link href="/">Return to overview</Link></Empty>
   }
 }
+function refreshTime(value: string | null | undefined) {
+  if (!value) return 'Unavailable'
+  return new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',
+    timeZone:'Asia/Kolkata',timeZoneName:'short'}).format(new Date(value))
+}
 function Freshness({meta,asOf,error}:{meta?:Meta;asOf?:string;error?:string}) {
   const source=meta?.sources[0]
+  const refresh=meta?.refresh
+  const status=refresh?.status ?? source?.status
+  const attempt=refresh?.attempts[0]
   return <details className="sr-status">
-    <summary className={'sr-status-chip '+(source?.status ?? 'unavailable')} aria-label="Saved-data status"><i/>{source?.status ?? (error?'Unavailable':'Checking')}</summary>
+    <summary className={'sr-status-chip '+(status ?? 'unavailable')} aria-label="Saved-data status"><i/>{status ?? (error?'Unavailable':'Checking')}</summary>
     <div className="sr-popover sr-status-panel">
       <b>Saved-data freshness</b><small>Rankings as of {day(asOf)}</small>
       {meta ? <>
-        <p>Fresh through {meta.thresholds.fresh} calendar days, aging through {meta.thresholds.aging}, stale thereafter. Ages use India time.</p>
+        {refresh?<><p>Fresh at the latest verified completed session, aging one to three sessions behind, and stale beyond three sessions. Source-file ages below use calendar days in India.</p>
+          <div className="sr-status-row"><span>Latest verified session</span><span>{day(refresh.last_completed_session)}</span></div>
+          <div className="sr-status-row"><span>Last successful refresh</span><span>{refreshTime(refresh.last_successful_refresh)}</span></div>
+          <div className="sr-status-row"><span>Last attempt</span><span>{refreshTime(attempt?.time)}{attempt?' · '+attempt.status.replaceAll('_',' '):''}</span></div>
+          {attempt?.reason && <p className="sr-helper">{attempt.reason}</p>}</>:<p>Trading-session freshness is unavailable until the next upstream check.</p>}
         {meta.sources.map(s=><div className="sr-status-row" key={s.label}><span>{s.label}</span><span>{day(s.as_of)}{s.age!==null?' · '+s.age+' days':''}</span></div>)}
       </> : <p>{error ?? 'Checking the saved data bundle.'}</p>}
     </div>
@@ -161,13 +173,15 @@ export default function Dashboard() {
             <button className="sr-icon" aria-label="Switch color theme" onClick={toggleTheme}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button>
           </div>
         </header>
-        <div className="sr-context"><span>Snapshot <b>{day(asOf)}</b>{meta?.counts[cohort] ? <span className="sr-context-count"> · {count(meta.counts[cohort])} scored stocks</span>:null}</span><span>{disclaimer}</span></div>
+        <div className="sr-context sr-refresh-context"><div><span>Research snapshot · Rankings as of <b>{day(asOf)}</b>{meta?.counts[cohort] ? <span className="sr-context-count"> · {count(meta.counts[cohort])} scored stocks</span>:null}</span>
+          {meta&&<span className="sr-fold-line">Model · {meta.lineage.year} fold, trained through {day(meta.lineage.calendar_training_end)}</span>}</div><span>{disclaimer}</span></div>
         <main id="sr-main" tabIndex={-1} className="sr-main">
           <Boundary key={path}><Suspense fallback={<Loading/>}><Route path={path}/></Suspense></Boundary>
         </main>
         <footer className="sr-footer">
           <span>{disclaimer}</span>
-          <span>Rankings {day(asOf)} · Pilot {day(meta?.sources.find(s=>s.label==='Pilot headlines')?.as_of)}</span>
+          <span>Rankings as of {day(asOf)} · Pilot {day(meta?.sources.find(s=>s.label==='Pilot headlines')?.as_of)}</span>
+          {meta&&<span>Model · {meta.lineage.year} fold, trained through {day(meta.lineage.calendar_training_end)}</span>}
           <span title={meta?.manifest_hash}>Build {meta?.build_commit.slice(0,8) || '—'} · Manifest {meta?.manifest_hash.slice(0,10) || '—'}</span>
         </footer>
       </div>

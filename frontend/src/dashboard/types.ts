@@ -2,12 +2,21 @@ export type Cohort = 'full' | 'liquid'
 export type Value = number | null
 export type SourceAge = { label: string; path: string; as_of: string | null; age: Value; status: string }
 export type Field = {source: string; definition: string}
+export type RefreshAttempt = {
+  time: string | null; status: string; sessions_added: number; reason: string | null
+  rejected: {date: string; reasons: string[]}[]
+}
+export type RefreshStatus = {
+  status: string; sessions_behind: number | null; last_completed_session: string | null
+  last_successful_refresh: string | null; attempts: RefreshAttempt[]
+}
 export type Meta = {
   sources: SourceAge[]; counts: Record<string, number>; fields: Record<string, Field>
   build_commit: string; manifest_hash: string; built_at: string
   thresholds: {fresh: number; aging: number}
   lineage: { model: string; year: number; calendar_training_end: string; last_fit_observation: string; embargo_starts: string; horizon: number }
   prices: { first: string; last: string; rows: number }
+  refresh?: RefreshStatus
 }
 export type RankRow = {
   date: string; symbol: string; name: string | null; liquid: boolean; rank: number; size: number
@@ -44,6 +53,7 @@ export type Evidence = {
   start: string; end: string; baseline: Record<Cohort,Record<string,IC>>
   bins: Record<Cohort,Record<'5'|'10',Buckets>>; baskets: Record<'observed'|'complete',BasketPolicy>
   comparison: Comparison[]
+  maturity?: { dates_matured: number; rows_matured: number; end: string; last_realized_session: string }
 }
 export type RiskRow = Pick<RankRow,'symbol'|'name'|'vol_20d'|'vol_20d_percentile'>
 export type Risk = {
@@ -60,6 +70,7 @@ export type Limits = {
   audit: {findings:number;fixed:number;partial:number;entirely_blocked:number;open_items:string[]}
   unsuccessful: {reference_mae:number;lowest_model_mae:number;direction_score:number;direction_base:number;calibration_skill:number;early_configurations:number;late_choice:string|null}
   actions: {total:number;up:number;down:number}
+  refresh?: RefreshStatus
   liquidity: {vendor_comparison_days:number;mean_intersection:number;mean_jaccard:number;inactive_symbols:number}
 }
 export type Envelope<T> = { status: string; as_of: string; source: string[]; definition: string; data: T }

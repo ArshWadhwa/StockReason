@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Bars} from './charts'
 import {useData} from './client'
-import {cohortName, count, fixed, pct, signed} from './format'
+import {cohortName, count, day, fixed, pct, signed} from './format'
 import {Empty, ErrorState, Explain, InfoTip, Kpi, Loading, NumberValue, PageTitle, Panel, Pill, SessionNote} from './ui'
 import {useDashboard} from './context'
 import type {Basket, Evidence as EvidenceData, Win} from './types'
@@ -41,6 +41,7 @@ export default function Evidence() {
       {data&&<SessionNote start={data.start} asOf={data.end} label={cohortName(cohort)}/>}
     </PageTitle>
     {error?<ErrorState message={error} retry={retry}/>:!data||!bucket||!periods?<Loading/>:<>
+      {data.maturity&&<div className="sr-evidence-maturity">Outcomes observed through {day(data.maturity.last_realized_session)} · {count(data.maturity.dates_matured)} newly matured scoring dates · {count(data.maturity.rows_matured)} new observed outcomes</div>}
       <div className="sr-kpi-grid sr-evidence-kpis">
         <Kpi label="Mean daily Rank IC" value={<NumberValue value={overall?.ic} format={v=>fixed(v,3)}/>} sub={cohortName(cohort)} info={<InfoTip field="ic" label="Mean daily Rank IC" asOf={data.end}/>}/>
         <Kpi label="Non-overlapping Rank IC" value={<NumberValue value={overall?.nonoverlap} format={v=>fixed(v,3)}/>} sub="21-session sampling grid" info={<InfoTip field="nonoverlap_ic" label="Non-overlapping Rank IC" asOf={data.end}/>}/>

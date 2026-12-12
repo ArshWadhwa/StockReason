@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from api.refresh_status import local_refresh_status
+
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT/'data/derived/dashboard'
 PATH = 'data/derived/dashboard/'
@@ -194,8 +196,32 @@ router=APIRouter(prefix='/api/v2')
 dashboard_store=DashboardStore()
 
 
+@lru_cache(maxsize=5)
+def refreshed_store(path):
+    return DashboardStore(path,ROOT)
+
+
+def active_dashboard(default):
+    if default is not dashboard_store:
+        return default
+    try:
+        parent=ROOT/'data/refresh/accepted'
+        pointer=json.loads((parent/'current.json').read_text())
+        bundle=(ROOT/pointer['bundle']).resolve()
+        if not bundle.is_relative_to(parent.resolve()):
+            return default
+        candidate=refreshed_store(bundle)
+        return candidate if candidate.verified()['as_of']==pointer['as_of'] else default
+    except (OSError,ValueError,KeyError,DashboardUnavailable):
+        return default
+
+
 def _store(request):
-    return request.app.state.dashboard_store
+    return active_dashboard(request.app.state.dashboard_store)
+
+
+def bundle_manifest_path(store):
+    return str((store.bundle/'manifest.json').relative_to(store.root))
 
 
 def problem(message, kind, code=503):
@@ -210,6 +236,11 @@ def envelope(store, kind, data, sources):
 
 def describe_fields(manifest):
     vendors={name:entry[0] for name,entry in manifest['freshness_sources'].items()}
+    info=manifest.get('refresh',{})
+    if info:
+        vendors.update({TAPE:info['tape'], SNAPSHOT:info['features'], EXP+'baseline.json':info['baseline'],
+                        EXP+'basket_win_rate_observed.json':info['basket_observed'],
+                        EXP+'basket_win_rate.json':info['basket_complete']})
     return {field:{'source':vendors.get(source,source),'definition':note}
             for field,(source,note) in FIELD_DEFINITIONS.items()}
 
@@ -230,7 +261,9 @@ def meta(request: Request):
         data={'sources':sources,'lineage':m['lineage'],'counts':m['counts'],'build_commit':m['build_commit'],
               'built_at':m['built_at'],'manifest_hash':store.manifest_hash,'thresholds':THRESHOLDS,
               'fields':describe_fields(m),'prices':m['prices']}
-        return envelope(store,'meta',data,[PATH+'manifest.json'])
+        if m.get('refresh') or (store is dashboard_store and (ROOT/'logs/refresh').exists()):
+            data['refresh']=local_refresh_status(store.root,m)
+        return envelope(store,'meta',data,[bundle_manifest_path(store)])
     except DashboardUnavailable as error:
         return problem(str(error),'meta')
 
@@ -241,7 +274,8 @@ def rankings(request: Request, cohort: Cohort='full'):
     try:
         payload,rows=current_ranking(store,cohort)
         data={'cohort':cohort,'rows':rows,'prior_date':payload['prior_date']}
-        return envelope(store,'rankings',data,[TAPE,SNAPSHOT,PATH+'rankings_latest.json'])
+        files=describe_fields(store.verified())
+        return envelope(store,'rankings',data,[files['rank']['source'],files['ret_21d']['source']])
     except DashboardUnavailable as error:
         return problem(str(error),'rankings')
 
@@ -263,7 +297,8 @@ def stocks(request: Request, symbol: str, cohort: Cohort='full'):
         data={'cohort':cohort,'identity':{k:identity[k] for k in ('symbol','name','liquid')},
               'ranked':selected,'prior_date':payload['prior_date'],'prices':prices,'history':history,
               'pilot':pilot['symbols'].get(symbol),'pilot_news_end':pilot['coverage']['news']}
-        return envelope(store,'stocks',data,[TAPE,SNAPSHOT,PATH+'stock_history.sqlite',PILOT_PRICES,NEWS,SENTIMENT])
+        fields=describe_fields(store.verified())
+        return envelope(store,'stocks',data,[fields['rank']['source'],fields['ret_21d']['source'],fields['price_history']['source'],PILOT_PRICES,NEWS,SENTIMENT])
     except DashboardUnavailable as error:
         return problem(str(error),'stocks')
 
@@ -274,7 +309,9 @@ def evidence(request: Request):
     try:
         sources=[EXP+'baseline.json',TAPE,WALK,'results/ranking_upgrade/legacy_replay.json',
                  EXP+'basket_win_rate_observed.json',EXP+'basket_win_rate.json']
-        return envelope(store,'evidence',store.payload('evidence.json'),sources)
+        fields=describe_fields(store.verified())
+        sources.extend(fields[k]['source'] for k in ('ic','buckets','observed','complete'))
+        return envelope(store,'evidence',store.payload('evidence.json'),list(dict.fromkeys(sources)))
     except DashboardUnavailable as error:
         return problem(str(error),'evidence')
 
@@ -283,7 +320,10 @@ def evidence(request: Request):
 def limits(request: Request):
     store=_store(request)
     try:
-        return envelope(store,'limits',store.payload('limits.json'),['feature_registry.json','DATASET_VALUE_REPORT.md',
+        data={**store.payload('limits.json')}
+        if store.verified().get('refresh') or (store is dashboard_store and (ROOT/'logs/refresh').exists()):
+            data['refresh']=local_refresh_status(store.root,store.verified())
+        return envelope(store,'limits',data,['feature_registry.json','DATASET_VALUE_REPORT.md',
                         'FIX_REPORT.md','STOCKREASON_SYSTEM_AUDIT.md',WALK])
     except DashboardUnavailable as error:
         return problem(str(error),'limits')
@@ -307,7 +347,7 @@ def risk(request: Request, cohort: Cohort='full'):
               'lowest':[{k:r[k] for k in fields} for r in known[:8]],
               'highest':[{k:r[k] for k in fields} for r in reversed(known[-8:])],
               'intervals':latest,'pilot_size':len(pilot['symbols'])}
-        return envelope(store,'risk',data,[SNAPSHOT,PILOT_PRICES,PATH+'rankings_latest.json',PATH+'pilot.json'])
+        return envelope(store,'risk',data,[describe_fields(store.verified())['vol_20d']['source'],PILOT_PRICES])
     except DashboardUnavailable as error:
         return problem(str(error),'risk')
 
@@ -319,6 +359,6 @@ def source_detail(request: Request, path: str):
         m=store.verified()
         if path not in m['sources']:
             return problem('Source not found in the saved manifest.','source',404)
-        return envelope(store,'source',{'path':path,**m['sources'][path]},[PATH+'manifest.json'])
+        return envelope(store,'source',{'path':path,**m['sources'][path]},[bundle_manifest_path(store)])
     except DashboardUnavailable as error:
         return problem(str(error),'source')

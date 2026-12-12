@@ -26,7 +26,10 @@ def write(path, data):
         out.write('\n')
 
 
-def latest_score(root):
+def latest_score(root, frozen=False):
+    pointer=root/'data/refresh/accepted/current.json'
+    if not frozen and pointer.is_file():
+        return date.fromisoformat(json.loads(pointer.read_text())['as_of'])
     stamp = pq.read_table(root/TAPE,columns=['date'])['date'].to_pandas().max()
     return stamp.date()
 
@@ -81,7 +84,7 @@ def validate(root, stage_id):
     attempt=datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid4().hex[:8]
     diagnostics=stage/'audit'
     diagnostics.mkdir(exist_ok=True)
-    report=compare_stage(root,stage,latest_score(root),upstream,diagnostics/f'{attempt}-adjustment-diff.parquet')
+    report=compare_stage(root,stage,latest_score(root,frozen=True),upstream,diagnostics/f'{attempt}-adjustment-diff.parquet')
     report['status']='validation_blocked' if report['global_blocks'] or not report['acceptable_prefix'] else 'awaiting_feature_parity'
     report['staging_run']=stage_id
     report['added_sessions']=0
@@ -90,13 +93,47 @@ def validate(root, stage_id):
     return report
 
 
+def refresh_pipeline(root, source):
+    from scripts.refresh.prospective import build
+    from scripts.refresh.publish import publish
+
+    result=run(root,source,download=True)
+    if result['status']!='staged_pending_validation':
+        return result
+    stage=root/result['stage']
+    try:
+        validation=validate(root,stage.name)
+        if validation['status']!='awaiting_feature_parity':
+            return validation
+        path=next(p for p in sorted((root/'logs/refresh').glob('*-validation.json'),reverse=True)
+                  if json.loads(p.read_text()).get('staging_run')==stage.name)
+        feature_dir=root/'data/refresh/features'/stage.name
+        feature_dir.mkdir(parents=True,exist_ok=False)
+        features=feature_dir/'features.parquet'
+        check=root/'logs/refresh'/f'{stage.name}-causal.json'
+        if not build(root,stage,path,features,check):
+            raise ValueError('The prospective feature cutoff gate failed.')
+        return publish(root,stage,path,features,check)
+    except (OSError,ValueError,KeyError,AssertionError) as error:
+        report={'staging_run':stage.name,'added_sessions':0,'status':'blocked','reason':str(error),
+                'ended_at':datetime.now(UTC).isoformat(),'rankings_as_of':latest_score(root)}
+        write(root/'logs/refresh'/f'{stage.name}-blocked.json',report)
+        return report
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     operation=parser.add_mutually_exclusive_group(required=True)
     operation.add_argument('--check-upstream',action='store_true')
     operation.add_argument('--download',action='store_true')
+    operation.add_argument('--refresh',action='store_true',help='Download, validate, score and publish local after-close data.')
     operation.add_argument('--validate-stage',metavar='RUN_ID')
     args=parser.parse_args()
-    result=validate(ROOT,args.validate_stage) if args.validate_stage else run(ROOT,PublicSources(),download=args.download)
+    if args.validate_stage:
+        result=validate(ROOT,args.validate_stage)
+    elif args.refresh:
+        result=refresh_pipeline(ROOT,PublicSources())
+    else:
+        result=run(ROOT,PublicSources(),download=args.download)
     print(json.dumps(result,indent=2,default=str))
     raise SystemExit(result['status'] in ('blocked','validation_blocked'))

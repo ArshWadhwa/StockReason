@@ -64,6 +64,14 @@ export default function Limits() {
           <div className="sr-info-prose">{count(d.actions.total)} extreme nominal outcomes were catalogued. The vendor and panel liquid lists were compared on {count(d.liquidity.vendor_comparison_days)} sessions. <InfoTip source="results/dataset_experiments/diagnostic_actions.json" definition="Nominal outcome outliers in the canonical label audit."/></div>
         </Panel>
       </div>
+      {d.refresh&&<Panel title="Refresh log" sub="Recent attempts and published sessions">
+        {d.refresh.attempts.length?<div className="sr-scroll-table"><table>
+          <thead><tr><th>Date</th><th>Status</th><th>Sessions added</th><th>Notes</th></tr></thead>
+          <tbody>{d.refresh.attempts.map((run,i)=><tr key={(run.time??'')+i}><td>{day(run.time)}</td>
+            <td>{run.status.replaceAll('_',' ')}</td><td>{count(run.sessions_added)}</td>
+            <td>{run.reason??'—'}{run.rejected.map(row=><small key={row.date}>{day(row.date)} · {row.reasons.join('. ')}</small>)}</td></tr>)}</tbody>
+        </table></div>:<p>No saved refresh attempts.</p>}
+      </Panel>}
       <Panel title="Known limits">
         <ul className="sr-findings">
           <li>The application reads dated local snapshots. The observation date and freshness state are displayed together.</li>

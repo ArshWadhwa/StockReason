@@ -74,7 +74,7 @@ def known_grid(root):
     return data,dict(zip(('raw_eq','eq_with_any_canonical_history','date'),universe))
 
 
-def rebuild(root, raw, market, filings):
+def rebuild(root, raw, market, filings, *, delivery_directory=None, causal_after=None):
     raw=raw.copy()
     raw['high_adj']=raw.high*raw.adj_factor_cumulative
     raw['low_adj']=raw.low*raw.adj_factor_cumulative
@@ -84,8 +84,14 @@ def rebuild(root, raw, market, filings):
     df['hl_spread']=(df.high-df.low)/df.low
     volume_average=df.groupby('symbol',sort=False).volume.transform(lambda values:values.rolling(20,min_periods=10).mean())
     df['vol_ratio_20d']=df.volume/(volume_average+1.0)
+    if causal_after is not None:
+        new=df.date.gt(causal_after)
+        # The vintage on an observation date has adjustment factor 1 on that day.
+        # MACD is linear in prices, so unscale the indicator to that vintage.
+        df.loc[new,'macd_diff']=(df.loc[new,'macd_diff']/df.loc[new,'adj_factor_cumulative'])
     df=df.drop(columns=['high_adj','low_adj','adj_close','adj_factor_cumulative'])
-    df=load_delivery_features_for_panel(df,str(root/VENDOR/'delivery/nse'))
+    directory=delivery_directory or root/VENDOR/'delivery/nse'
+    df=load_delivery_features_for_panel(df,str(directory))
     df=merge_market_and_sector_features(df,market)
     df=df.sort_values(['date','symbol'],kind='stable')
     available=filings[['symbol','publication_date',*OWNERSHIP]].dropna(subset=['symbol']).copy()

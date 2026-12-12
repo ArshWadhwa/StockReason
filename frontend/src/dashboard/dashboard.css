@@ -359,3 +359,13 @@ body { margin: 0; }
 @media(prefers-reduced-motion:no-preference) {
   .sr-shell :where(button,a,.sr-nav-link) { transition: background-color 120ms ease, color 120ms ease; }
 }
+
+.sr-refresh-context > div { display: flex; align-items: center; gap: 5px 12px; flex-wrap: wrap; }
+.sr-fold-line { border-left: 1px solid var(--line); padding-left: 10px; }
+.sr-refresh-context { padding-block: 4px; }
+.sr-evidence-maturity { color: var(--body); font-size: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+@media(max-width:620px) {
+  .sr-refresh-context { align-items: start; }
+  .sr-refresh-context > div { display: grid; }
+  .sr-fold-line { border-left: 0; padding-left: 0; }
+}
