@@ -22,10 +22,21 @@ export default function Limits() {
   const {value,error,retry}=useData<LimitsData>('/limits')
   const d=value?.data
   const r=d?.unsuccessful
+  const grouped=(d?.refresh?.attempts??[]).reduce<{row:NonNullable<LimitsData['refresh']>['attempts'][number];checks:number}[]>((groups,row)=>{
+    const last=groups.at(-1)
+    if(last&&row.status===last.row.status&&row.reason===last.row.reason&&day(row.time)===day(last.row.time)&&['refresh_started','no_change','no_new_session','already_current','unchanged'].includes(row.status))
+      last.checks++
+    else groups.push({row,checks:1})
+    return groups
+  },[])
   const walk='results/ranking_upgrade/ranking_walk_forward.json'
   const archive='results/ranking_upgrade/legacy_replay.json'
   return <>
-    <PageTitle title="Methodology & limits" sub="Trace the research process, available inputs and results that fell short."/>
+    <PageTitle title="Methodology & Audits" sub="Trace the research process, available inputs and results that fell short."/>
+    <Panel title="Purged risk validation" sub="The risk estimators and return ranker use separate evaluation designs.">
+      <ol className="sr-flow">{[['2010–2022','Historical training'],['21 sessions','Embargo for 21-session targets'],['2023','Calibration'],['2024–2026','Held-out historical evaluation'],['December 2026 onward','Dated forward ledger']].map(([label,note],i)=><li key={label}><strong>{label}</strong><small>{note}</small>{i<4&&<ArrowRight size={15}/>}</li>)}</ol>
+    </Panel>
+    <RiskEvidence mode="methodology"/>
     {error?<ErrorState message={error} retry={retry}/>:!d||!r?<Loading/>:<>
       <Panel title="How the ranking is built" tools={<InfoTip source={walk} label="Walk-forward lineage" definition="Expanding annual folds with a 21-session embargo and realization-date label purging."/>}>
         <ol className="sr-flow">{steps.map(([name,note],i)=><li key={name}><strong>{name}</strong><small>{note}</small>{i<steps.length-1&&<ArrowRight size={15}/>}</li>)}</ol>
@@ -68,8 +79,8 @@ export default function Limits() {
       {d.refresh&&<Panel title="Refresh log" sub="Recent attempts and published sessions">
         {d.refresh.attempts.length?<div className="sr-scroll-table"><table>
           <thead><tr><th>Date</th><th>Status</th><th>Sessions added</th><th>Notes</th></tr></thead>
-          <tbody>{d.refresh.attempts.map((run,i)=><tr key={(run.time??'')+i}><td>{day(run.time)}</td>
-            <td>{run.status.replaceAll('_',' ')}</td><td>{count(run.sessions_added)}</td>
+          <tbody>{grouped.map(({row:run,checks},i)=><tr key={(run.time??'')+i}><td>{day(run.time)}</td>
+            <td>{run.status.replaceAll('_',' ')}{checks>1?' ('+count(checks)+' checks)':''}</td><td>{count(run.sessions_added)}</td>
             <td>{run.reason??'—'}{run.rejected.map(row=><small key={row.date}>{day(row.date)} · {row.reasons.join('. ')}</small>)}</td></tr>)}</tbody>
         </table></div>:<p>No saved refresh attempts.</p>}
       </Panel>}
@@ -78,11 +89,10 @@ export default function Limits() {
           <li>The application reads dated local snapshots. The observation date and freshness state are displayed together.</li>
           <li>Nominal basket comparisons use saved closes without execution costs or verified fills. Adjusted-open studies also lack verified fills.</li>
           <li>Liquid membership varies by session. Research coverage begins at the first saved score date. The archived prediction tape has separate eligibility limits.</li>
-          <li>Risk intervals use the much smaller pilot price history and appear with their actual reference dates.</li>
+          <li>Settlement Delivery Share describes delivered versus intraday-netted turnover. Volatility and downside estimates require more trailing history than delivery and liquidity. The raw floor is in forward validation, and corporate-action boundaries can distort frozen inputs.</li>
         </ul>
         <Explain label="Glossary"><dl className="sr-glossary">{glossary.map(([term,definition])=><div key={term}><dt>{term}</dt><dd>{definition}</dd></div>)}</dl></Explain>
       </Panel>
     </>}
-    <RiskEvidence mode="methodology"/>
   </>
 }

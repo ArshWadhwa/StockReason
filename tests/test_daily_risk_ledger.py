@@ -119,9 +119,10 @@ def test_11_dec_accepted_dashboard_contract(monkeypatch):
     assert set(data["rows"][0]) == {"symbol", "settlement_delivery_probability", "liquidity_probability",
         "daily_rms_return", "raw_return_floor", "volatility_rank", "breakout_watch", "volume_ratio", "missing_lookback"}
     assert all(math.isfinite(v) for row in data["rows"] for v in row.values() if isinstance(v, (int, float)))
-    text = (dashboard.ROOT / "frontend/src/dashboard/RiskModules.tsx").read_text()
+    text = "\n".join((dashboard.ROOT / "frontend/src/dashboard" / name).read_text()
+                     for name in ("RiskModules.tsx", "RiskFirst.tsx"))
     assert "Retrospective historical diagnostic" in text and "delivered versus intraday-netted turnover" in text
-    assert "lacks the required consecutive trading history" in text
+    assert "Insufficient trailing lookback history" in text
     json.dumps(data, allow_nan=False)
 
 

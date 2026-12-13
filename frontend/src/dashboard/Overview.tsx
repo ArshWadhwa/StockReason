@@ -1,59 +1,49 @@
-import {ArrowRight, ArrowUpRight, CalendarDays, Database} from 'lucide-react'
+import {ArrowRight} from 'lucide-react'
 import {useData} from './client'
-import {QuintileDistribution} from './charts'
-import {cohortName, count, day, fixed, pct} from './format'
-import {Empty, ErrorState, InfoTip, Kpi, Link, Loading, Missing, PageTitle, Panel, Pill, Quintile} from './ui'
-import {stockPath, useDashboard} from './context'
-import type {Evidence, RankRow, Rankings} from './types'
+import {cohortName, count, day, fixed, indiaTime, pct, signed} from './format'
+import {useDashboard} from './context'
+import {ErrorState, Kpi, Link, Loading, Pill, SessionNote} from './ui'
+import {ForwardPanel, Posture, Showcase} from './RiskFirst'
+import {useScreener, type RiskProof} from './risk_first_data'
 
-function RankList({title,rows}:{title:string;rows:RankRow[]}) {
-  return <Panel title={title} tools={<InfoTip field="rank" label="How ranks are assigned"/>} className="sr-ladder">
-    {rows.length?<ol>
-      {rows.map(r=><li key={r.symbol}><Link href={stockPath(r.symbol)}><span className="sr-ladder-rank">{r.rank}</span><span className="sr-ladder-name"><b>{r.symbol}</b><small>{r.name ?? 'Company name unavailable'}</small></span><Quintile value={r.quintile}/><span className="sr-ladder-pct" title="Rank percentile">{fixed(r.percentile,1)}</span><ArrowUpRight size={14}/></Link></li>)}
-    </ol>:<Empty title="No scored stocks"/>}
-  </Panel>
-}
-export default function Overview() {
-  const {cohort,meta}=useDashboard()
-  const ranks=useData<Rankings>('/rankings?cohort='+cohort)
-  const evidence=useData<Evidence>('/evidence')
-  const rows=ranks.value?.data.rows ?? []
-  const stats=evidence.value?.data
-  const asOf=ranks.value?.as_of
-  const distribution=Array.from({length:5},(_,i)=>rows.filter(r=>r.quintile===i+1).length)
-  const key=(c:'full'|'liquid')=>stats?.baskets.observed.cohorts[c]
-  return <>
-    <PageTitle title="Daily ranking overview" sub="Explore the saved ordering of Indian equities over the next 21 trading sessions.">
-      <Link className="sr-primary" href="/rankings">Explore rankings <ArrowRight size={17}/></Link>
-    </PageTitle>
-    <div className="sr-kpi-grid">
-      <Kpi label="Daily Rank IC" value={stats?<>{fixed(stats.baseline.full.overall.ic,3)} <small>/</small> {fixed(stats.baseline.liquid.overall.ic,3)}</>:<Missing reason={evidence.error ?? 'Evidence is loading.'}/>}
-        sub="All scored / Liquid 400" info={<InfoTip field="ic" label="Mean daily Rank IC" asOf={stats?.end}/>}/>
-      {(['full','liquid'] as const).map(c=><Kpi key={c} label={c==='full'?'Decile wins · All scored':'Decile wins · Liquid 400'}
-        value={key(c)?pct(key(c)?.strategy.long_short_positive.win_rate):<Missing reason={evidence.error ?? 'Evidence is loading.'}/>}
-        sub={key(c)?'Random '+pct(key(c)?.random_equal_weight.long_short_positive.win_rate)+' · observed members':'Observed member outcomes'}
-        info={<InfoTip field="observed" label="Top versus bottom decile wins" asOf={key(c)?.end}/>}/>)}
-      <Kpi label="Stocks ranked" value={ranks.value?count(rows.length):<Missing reason={ranks.error ?? 'Rankings are loading.'}/>}
-        sub={<><CalendarDays size={13}/> {day(asOf)} · {cohortName(cohort)}</>} info={<InfoTip field="rank" label="Scored stocks in this snapshot"/>}/>
+export default function Overview(){
+ const {cohort,meta}=useDashboard()
+ const scores=useScreener()
+ const proof=useData<RiskProof>('/risk-evidence')
+ const risk=scores.value?.data, evidence=proof.value?.data
+ const sources=meta?.sources.filter(s=>['Saved rankings','Feature snapshot','Adjusted price history','Walk-forward evidence'].includes(s.label))??[]
+ const p=(v:number|undefined)=>v===undefined?'—':(100*v).toFixed(1)+'%'
+ const lead=evidence?.delivery.data
+ const breakout=lead?.breakout_precision&&lead.breakout_recall?2*lead.breakout_precision*lead.breakout_recall/(lead.breakout_precision+lead.breakout_recall):undefined
+ return <>
+   <section className="rf-hero">
+    <div>{scores.value&&<SessionNote label={cohortName(cohort)+' · Accepted risk snapshot'} asOf={scores.value.as_of}/>}
+      <h1>NSE Risk &amp; Basket Intelligence</h1>
+      <p>21-session out-of-sample risk forecasting{risk?' across '+count(risk.breadth_count)+' '+(cohort==='liquid'?'Liquid 400 stocks':'NSE instruments'):''}, paired with diversified basket ranking.</p>
+      <div className="rf-inline"><Link href="/risk" className="rf-button rf-primary">Open Risk Screener <ArrowRight size={17}/></Link>
+        <Link href="/evidence" className="rf-button">View Proof &amp; Benchmarks</Link></div>
     </div>
-    {evidence.error&&<ErrorState message={evidence.error} retry={evidence.retry}/>}
-    {ranks.error?<ErrorState message={ranks.error} retry={ranks.retry}/>:!ranks.value?<Loading/>:<>
-      <Panel title="Current rank distribution" sub={cohortName(cohort)+' · '+day(asOf)} tools={<InfoTip field="quintile" label="Rank quintile assignment"/>} className="sr-distribution">
-        <div className="sr-distribution-body"><div><span>Lowest relative rank</span><span>Highest relative rank</span></div><QuintileDistribution counts={distribution}/></div>
-      </Panel>
-      <div className="sr-grid-two">
-        <RankList title="Highest relative rank" rows={rows.slice(0,10)}/>
-        <RankList title="Lowest relative rank" rows={rows.slice(-10).reverse()}/>
-      </div>
-    </>}
-    <div className="sr-grid-two">
-      <Panel title="How to read this screen" tools={<InfoTip field="percentile" label="Rank percentile"/>}>
-        <p>Relative rank compares each stock with its peers in the selected universe. It measures position in the ordering, not the magnitude of a future move. Historical validation sits on the Evidence page.</p>
-        <Link className="sr-text-link" href="/evidence">Read the evidence <ArrowRight size={15}/></Link>
-      </Panel>
-      <Panel title="Source freshness" tools={<Database size={18}/>} sub="Independent dates for the saved input files">
-        {meta?<div className="sr-source-list">{meta.sources.map(s=><div key={s.label}><span>{s.label}</span><span>{day(s.as_of)} <Pill>{s.status}</Pill></span></div>)}</div>:<Empty title="Source dates unavailable"/>}
-      </Panel>
-    </div>
-  </>
+   </section>
+   {proof.error?<ErrorState message={proof.error} retry={proof.retry}/>:!evidence?<Loading/>:<div className="sr-kpi-grid rf-kpis">
+    <Kpi label="Settlement Delivery Share" value={p(lead?.accuracy)} sub={<><b>{signed(lead?.brier_skill)} Brier skill</b> vs. calibrated persistence
+     <small>{fixed(lead?.roc_auc,3)} ROC-AUC · {p(breakout)} breakout F1{risk?' · '+count(risk.breadth_count)+' scored':''}</small></>}/>
+    <Kpi label="Liquidity Impact Risk" value={p(evidence.liquidity.data.accuracy)} sub={<><b>{signed(evidence.liquidity.data.brier_skill)} Brier skill</b> vs. calibrated persistence
+     <small>{fixed(evidence.liquidity.data.roc_auc,3)} ROC-AUC · Continuous probability gauge</small></>}/>
+    <Kpi label="21-session downside floor" value={p(evidence.floor.data.coverage)} sub={<><Pill>Forward validation</Pill>
+     <small>Retrospective historical diagnostic · {fixed(evidence.floor.data.pinball,5)} pinball · {p(evidence.floor.data.mean_width)} width</small>{risk?.forward.first_receipt_at_ist&&<small>First receipt {day(risk.forward.first_receipt_at_ist)}</small>}</>}/>
+    <Kpi label="Risk vs. return ordering" value={<>{p(evidence.volatility.data.model_accuracy)} <em>vs</em> {p(evidence.volatility.data.matched_return_accuracy)}</>}
+     sub="Same stocks and horizon · Pairwise volatility versus return ordering"/>
+   </div>}
+   <div className="sr-grid-two rf-grid">
+     {scores.error?<ErrorState message={scores.error} retry={scores.retry}/>:risk?<Posture rows={risk.rows}/>:<Loading/>}
+     <ForwardPanel/>
+   </div>
+   {risk&&<div className="sr-grid-two rf-grid"><Showcase rows={risk.rows}/><Showcase rows={risk.rows} delivery/></div>}
+   <section className="rf-freshness" aria-label="Sources used on this page">
+     {scores.value&&<div><strong>Risk snapshot</strong><small>{day(scores.value.as_of)} · Ledger through {day(risk?.forward.available_through)}</small></div>}
+     {sources.map(s=><div key={s.path}><strong>{s.label}</strong><small>{day(s.as_of)} · {s.label==='Walk-forward evidence'?'Historical benchmark':s.status}</small></div>)}
+     {risk?.forward.first_receipt_at_ist&&<div><strong>First floor receipt</strong><small>{indiaTime(risk.forward.first_receipt_at_ist)}</small></div>}
+   </section>
+   {evidence&&<p className="sr-helper">Headline figures use saved historical tests through {day(evidence.floor.last)}. Historical coverage {pct(evidence.floor.data.coverage)} is a retrospective diagnostic.</p>}
+ </>
 }

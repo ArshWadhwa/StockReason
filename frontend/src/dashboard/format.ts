@@ -27,3 +27,10 @@ export function indiaTime(value: string | null | undefined) {
 export const cohortName = (cohort: 'full'|'liquid') => cohort==='full' ? 'All scored' : 'Liquid 400'
 export const rankPercentile = (rank: number, n: number) => rank>0 && rank<=n ? 100*(n-rank+1)/n : null
 export const rankQuintile = (rank: number, n: number) => rank>0 && rank<=n ? 5-Math.floor(5*(rank-1)/n) : null
+
+export function compactInr(value:number){
+ const abs=Math.abs(value)
+ if(abs>=1e7)return inr(value/1e7)+' Cr'
+ if(abs>=1e5)return inr(value/1e5)+' L'
+ return inr(value)
+}

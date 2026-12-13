@@ -31,7 +31,7 @@ export function useData<T>(path: string) {
     return () => {active=false}
   },[path,revision])
   useEffect(() => {
-    if (!path.startsWith('/risk-modules?')) return
+    if (!path.startsWith('/risk-screener?') && !path.startsWith('/risk-modules?') && path!=='/risk-forward') return
     const recheck = () => {
       cache.delete(path)
       setRevision(n => n + 1)

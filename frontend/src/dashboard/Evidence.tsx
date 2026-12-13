@@ -1,3 +1,6 @@
+import {ForwardPanel, ProofCharts} from './RiskFirst'
+import type {RiskProof} from './risk_first_data'
+import {lazy, Suspense} from 'react'
 import {RiskEvidence} from './RiskModules'
 import {useState} from 'react'
 import {Bars} from './charts'
@@ -7,6 +10,7 @@ import {Empty, ErrorState, Explain, InfoTip, Kpi, Loading, NumberValue, PageTitl
 import {useDashboard} from './context'
 import type {Basket, Evidence as EvidenceData, Win} from './types'
 
+const Rankings=lazy(()=>import('./Rankings'))
 const basketMetrics=[
   {name:'Top decile beat bottom decile',key:'long_short_positive'},
   {name:'Top decile beat NIFTY 50',key:'beat_nifty_50'},
@@ -29,32 +33,43 @@ function BasketColumn({cohort,data}:{cohort:'full'|'liquid';data:Basket}) {
     </div>)}
   </div>
 }
-export default function Evidence() {
+export default function Evidence({mode='proof'}:{mode?:'proof'|'baskets'}) {
   const {cohort}=useDashboard()
   const {value,error,retry}=useData<EvidenceData>('/evidence')
+  const proof=useData<RiskProof>('/risk-evidence')
+  const limits=useData<import('./types').Limits>('/limits')
+  const isProof=mode==='proof'
   const [bins,setBins]=useState<'5'|'10'>('5')
   const data=value?.data
   const overall=data?.baseline[cohort].overall
   const bucket=data?.bins[cohort][bins]
   const periods=data?.baskets.observed
   return <>
-    <PageTitle title="Ranking evidence" sub="Walk-forward comparisons with realized 21-session outcomes and a seeded random baseline.">
+    <PageTitle title={isProof?"Proof & Benchmarks":"Alpha & Baskets"} sub={isProof?"Matched risk benchmarks, forward outcomes and walk-forward return evidence.":"Diversified cross-sectional rankings with stock-level risk context."}>
       {data&&<SessionNote start={data.start} asOf={data.end} label={cohortName(cohort)}/>}
     </PageTitle>
+    {isProof?<>{proof.error?<ErrorState message={proof.error} retry={proof.retry}/>:proof.value?<ProofCharts data={proof.value.data}/>:<Loading/>}
+      <RiskEvidence mode="evidence"/><ForwardPanel expanded/><RiskEvidence mode="portfolio"/>
+      <h2>Return ranking walk-forward evidence</h2>
+    </>:<Panel title="How to read the basket evidence">
+      <p>Single-stock direction matched {pct(limits.value?.data.unsuccessful.direction_score)} of outcomes in the archived evaluation. The cross-sectional ranker compares diversified baskets over 21 sessions. Use the risk columns to inspect liquidity, variability and the forward-validation downside floor before exploring a basket.</p>
+      <p className="sr-helper">Historical basket results below use the original saved baskets. The current eligibility screen has its own filters.</p>
+    </Panel>}
     {error?<ErrorState message={error} retry={retry}/>:!data||!bucket||!periods?<Loading/>:<>
       {data.maturity&&<div className="sr-evidence-maturity">Outcomes observed through {day(data.maturity.last_realized_session)} · {count(data.maturity.dates_matured)} newly matured scoring dates · {count(data.maturity.rows_matured)} new observed outcomes</div>}
-      <div className="sr-kpi-grid sr-evidence-kpis">
-        <Kpi label="Mean daily Rank IC" value={<NumberValue value={overall?.ic} format={v=>fixed(v,3)}/>} sub={cohortName(cohort)} info={<InfoTip field="ic" label="Mean daily Rank IC" asOf={data.end}/>}/>
-        <Kpi label="Non-overlapping Rank IC" value={<NumberValue value={overall?.nonoverlap} format={v=>fixed(v,3)}/>} sub="21-session sampling grid" info={<InfoTip field="nonoverlap_ic" label="Non-overlapping Rank IC" asOf={data.end}/>}/>
-        <Kpi label="Mean daily decile spread" value={<NumberValue value={overall?.spread} format={v=>signed(v,' pp')}/>} sub="Top minus bottom · nominal" info={<InfoTip field="spread" label="Mean decile spread" asOf={data.end}/>}/>
+      <div className="sr-kpi-grid rf-kpis">
+        <Kpi label="Mean daily Rank IC" value={fixed(overall?.ic,3)} sub={cohortName(cohort)} info={<InfoTip field="ic" asOf={data.end}/>}/>
+        <Kpi label="Top vs. bottom decile" value={pct(periods.cohorts[cohort].strategy.long_short_positive.win_rate)} sub={wins(periods.cohorts[cohort].strategy.long_short_positive)}/>
+        <Kpi label="Top decile vs. NIFTY 50" value={pct(periods.cohorts[cohort].strategy.beat_nifty_50.win_rate)} sub={wins(periods.cohorts[cohort].strategy.beat_nifty_50)}/>
+        <Kpi label="Mean daily decile spread" value={signed(overall?.spread,' pp')} sub="Top minus bottom · nominal" info={<InfoTip field="spread" asOf={data.end}/>}/>
       </div>
-      <Panel title="Rank IC by year" sub="How well the model’s ordering matched the actual ordering of 21-session returns. Above zero means the ranking carried information."
+      {isProof&&<Panel title="Rank IC by year" sub="How well the model’s ordering matched the actual ordering of 21-session returns. Above zero means the ranking carried information."
         tools={<InfoTip field="ic" label="Annual mean daily Rank IC" asOf={data.end}/>}>
         <div className="sr-note-line"><SessionNote start={data.start} asOf={data.end} label="Full and liquid-400 folds"/></div>
         <Bars label="Annual daily Rank IC, all scored and liquid 400" names={['All scored','Liquid 400']} mean={overall?.ic}
           rows={Object.keys(data.baseline.full).filter(y=>y!=='overall').sort().map(y=>({label:y,values:[data.baseline.full[y].ic,data.baseline.liquid[y].ic]}))}/>
-      </Panel>
-      <Panel title="Realized return by relative rank" sub="Nominal close-to-close returns before costs. Each session contributes equally."
+      </Panel>}
+      <div className="sr-grid-two rf-grid"><Panel title="Realized return by relative rank" sub="Nominal close-to-close returns before costs. Each session contributes equally."
         tools={<div className="sr-inline"><div className="sr-segment" role="group" aria-label="Rank bucket size">
           <button aria-pressed={bins==='5'} onClick={()=>setBins('5')}>Quintiles</button><button aria-pressed={bins==='10'} onClick={()=>setBins('10')}>Deciles</button>
         </div><InfoTip field="buckets" label="Return aggregation by rank bucket" asOf={bucket.end}/></div>}>
@@ -78,8 +93,8 @@ export default function Evidence() {
             })}</tbody></table></div>
           <div className="sr-info-prose">The complete-leg full-universe count is too small for a useful hit-rate comparison. <InfoTip field="complete" label="Complete-leg policy"/></div>
         </Explain>
-      </Panel>
-      <Panel title="Model comparison" sub="Saved walk-forward runs and a separately dated legacy replay." tools={<InfoTip field="ic" label="Model comparison measures" asOf={data.end}/>}>
+      </Panel></div>
+      {isProof&&<Panel title="Model comparison" sub="Saved walk-forward runs and a separately dated legacy replay." tools={<InfoTip field="ic" label="Model comparison measures" asOf={data.end}/>}>
         {!data.comparison.length?<Empty title="No saved model comparisons"/>:<div className="sr-scroll-table"><table><thead><tr><th>Model</th><th>Evaluation window</th><th>Daily Rank IC</th><th>21-session IC</th><th>Decile spread</th></tr></thead>
           <tbody>{data.comparison.filter(row=>row.cohort===cohort).map(row=><tr className={row.selected?'sr-selected-model':''} key={row.model}>
             <td>{row.model} {row.selected&&<Pill>Selected</Pill>}<InfoTip label={row.model+' source'} source={row.source} asOf={row.end} definition={'Saved summary for '+cohortName(row.cohort)+'.'}/></td>
@@ -87,8 +102,8 @@ export default function Evidence() {
             <td><NumberValue value={row.ic} format={v=>fixed(v,3)} reason="No cross-sectional variation or no saved measure."/></td>
             <td><NumberValue value={row.nonoverlap_ic} format={v=>fixed(v,3)}/></td><td><NumberValue value={row.spread} format={v=>signed(v,' pp')}/></td>
           </tr>)}</tbody></table></div>}
-      </Panel>
+      </Panel>}
     </>}
-    <RiskEvidence mode="evidence"/>
+    {!isProof&&<Suspense fallback={<Loading/>}><Rankings/></Suspense>}
   </>
 }

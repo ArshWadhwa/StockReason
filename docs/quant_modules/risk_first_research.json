@@ -1,0 +1,54 @@
+{
+  "research_commit": "56dbc4d",
+  "volatility_huber": {
+    "metrics": {
+      "pairwise_accuracy": 0.7035186246418337,
+      "hard_pair_accuracy": 0.5977491940899624,
+      "kendall_tau": 0.40828117284028886,
+      "dates": 698,
+      "pairs": 698000,
+      "hard_pairs": 236705
+    },
+    "span": {
+      "rows": 718816,
+      "sessions": 698,
+      "first": "2024-01-01",
+      "last": "2026-10-23"
+    }
+  },
+  "volatility_yz": {
+    "metrics": {
+      "pairwise_accuracy": 0.7662144866385374,
+      "hard_pair_accuracy": 0.68142753979194,
+      "kendall_tau": 0.5317628901158667,
+      "dates": 711,
+      "pairs": 711000,
+      "hard_pairs": 241070
+    },
+    "span": {
+      "rows": 657564,
+      "sessions": 711,
+      "first": "2024-01-01",
+      "last": "2026-11-11"
+    }
+  },
+  "liquidity_challenger": {
+    "brier_skill": 0.25177147630335117,
+    "roc_auc": 0.8884236088022318
+  },
+  "gap_onset": 0.02894867686868129,
+  "filing_gain": 0.008774953798899254,
+  "filing_archive": {
+    "rows": 517737,
+    "board_meeting_categories": 37888,
+    "explicit_numeric_date_in_board_summary": 276,
+    "differing_date_under_utc_or_ist": 139757,
+    "clock_dtype": "datetime64[us]",
+    "local_pdf_file_count": 1,
+    "example_local_pdfs": [
+      "data/external/company_financials/quarterly_SAMPLE_2018_2026/report.pdf"
+    ],
+    "announcement_attachment_links": 511958,
+    "recovered_dated_announcement_pdf_rows": 0
+  }
+}

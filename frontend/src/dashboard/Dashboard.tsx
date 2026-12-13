@@ -1,5 +1,6 @@
 import {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react'
 import {Activity, ArrowUpRight, BarChart3, BookOpen, ChartNoAxesColumnIncreasing, ChevronRight, LayoutGrid, Menu, Moon, Search, Sun, X} from 'lucide-react'
+import type {Screener} from './risk_first_data'
 import {useData} from './client'
 import {cohortName, count, day, indiaTime} from './format'
 import {Boundary, Empty, Link, Loading} from './ui'
@@ -8,17 +9,16 @@ import type {Cohort, Meta, Rankings} from './types'
 import './dashboard.css'
 
 const Overview=lazy(()=>import('./Overview'))
-const RankingPage=lazy(()=>import('./Rankings'))
 const StockPage=lazy(()=>import('./Stock'))
 const EvidencePage=lazy(()=>import('./Evidence'))
 const RiskPage=lazy(()=>import('./Risk'))
 const LimitsPage=lazy(()=>import('./Limits'))
 const tabs=[
   {path:'/',name:'Overview',icon:LayoutGrid},
-  {path:'/rankings',name:'Rankings',icon:ChartNoAxesColumnIncreasing},
-  {path:'/evidence',name:'Evidence',icon:BarChart3},
-  {path:'/risk',name:'Risk',icon:Activity},
-  {path:'/methodology',name:'Methodology & Limits',icon:BookOpen},
+  {path:'/risk',name:'Risk Screener',icon:Activity},
+  {path:'/baskets',name:'Alpha & Baskets',icon:ChartNoAxesColumnIncreasing},
+  {path:'/evidence',name:'Proof & Benchmarks',icon:BarChart3},
+  {path:'/methodology',name:'Methodology & Audits',icon:BookOpen},
 ]
 const disclaimer='Research preview. Not investment advice.'
 
@@ -53,7 +53,8 @@ function initialCohort():Cohort {
 function Route({path}:{path:string}) {
   switch(path) {
     case '/':return <Overview/>
-    case '/rankings':return <RankingPage/>
+    case '/rankings':
+    case '/baskets':return <EvidencePage mode="baskets"/>
     case '/evidence':return <EvidencePage/>
     case '/risk':return <RiskPage/>
     case '/methodology':return <LimitsPage/>
@@ -65,6 +66,10 @@ function Route({path}:{path:string}) {
       }
       return <Empty title="Page unavailable"><Link href="/">Return to overview</Link></Empty>
   }
+}
+function routePath(){
+  if(location.pathname==='/rankings')history.replaceState({},'', '/baskets'+location.search+location.hash)
+  return location.pathname
 }
 function Freshness({meta,asOf,error}:{meta?:Meta;asOf?:string;error?:string}) {
   const source=meta?.sources[0]
@@ -88,13 +93,14 @@ function Freshness({meta,asOf,error}:{meta?:Meta;asOf?:string;error?:string}) {
 }
 
 export default function Dashboard() {
-  const [path,setPath]=useState(location.pathname)
+  const [path,setPath]=useState(routePath)
   const [cohort,setCohort]=useState<Cohort>(initialCohort)
   const [theme,setTheme]=useState(localStorage.getItem('stockreason-theme') ?? '')
   const [search,setSearch]=useState(false)
   const [menu,setMenu]=useState(false)
   const [toast,setToast]=useState('')
   const metaRequest=useData<Meta>('/meta')
+  const riskRequest=useData<Screener>('/risk-screener?cohort='+cohort)
   const meta=metaRequest.value?.data
   const asOf=metaRequest.value?.as_of
   const nav=tabs.find(t=>t.path===path)
@@ -102,14 +108,14 @@ export default function Dashboard() {
   const navigate=(url:string)=>{
     if(url===location.pathname+location.search)return
     history.pushState({},'',url)
-    setPath(location.pathname)
+    setPath(routePath())
     if(new URLSearchParams(location.search).has('universe')) setCohort(initialCohort())
     setMenu(false)
     window.scrollTo(0,0)
     requestAnimationFrame(()=>document.getElementById('sr-main')?.focus())
   }
   useEffect(()=>{
-    const pop=()=>{setPath(location.pathname);setCohort(initialCohort());setMenu(false)}
+    const pop=()=>{setPath(routePath());setCohort(initialCohort());setMenu(false)}
     const keyboard=(event:KeyboardEvent)=>{
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setSearch(value=>!value)}
     }
@@ -137,7 +143,7 @@ export default function Dashboard() {
   }
   const setUniverse=(value:Cohort)=>{
     setCohort(value)
-    if(path==='/rankings'){
+    if(path==='/baskets'){
       const url=new URL(location.href)
       url.searchParams.set('universe',value)
       history.replaceState({},'',url)
@@ -149,12 +155,12 @@ export default function Dashboard() {
       <aside className={'sr-sidebar '+(menu?'is-open':'')}>
         <Link href="/" className="sr-brand" aria-label="StockReason overview">
           <span className="sr-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 23V17M16 23V12M24 23V7"/></svg></span>
-          <span>StockReason<small>Equity research</small></span>
+          <span>StockReason<small>Risk &amp; basket research</small></span>
         </Link>
         <nav aria-label="Research pages">
-          {tabs.map(({path:href,name,icon:Icon})=><Link aria-current={href===path||(href==='/rankings'&&path.startsWith('/stocks/'))?'page':undefined} className="sr-nav-link" key={href} href={href}><Icon size={17}/>{name}</Link>)}
+          {tabs.map(({path:href,name,icon:Icon})=><Link aria-current={href===path||(href==='/baskets'&&path.startsWith('/stocks/'))?'page':undefined} className="sr-nav-link" key={href} href={href}><Icon size={17}/>{name}</Link>)}
         </nav>
-        <div className="sr-sidebar-note"><span>NSE equities</span><small>{meta ? meta.lineage.horizon+'-session ranking horizon' : 'Saved ranking research'}</small></div>
+        <div className="sr-sidebar-note"><span>NSE equities</span><small>{meta ? meta.lineage.horizon+'-session research horizon' : 'Saved ranking research'}</small></div>
       </aside>
       <div className="sr-workspace">
         <header className="sr-header">
@@ -168,8 +174,8 @@ export default function Dashboard() {
             <button className="sr-icon" aria-label="Switch color theme" onClick={toggleTheme}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button>
           </div>
         </header>
-        <div className="sr-context sr-refresh-context"><div><span>Research snapshot · Rankings as of <b>{day(asOf)}</b>{meta?.counts[cohort] ? <span className="sr-context-count"> · {count(meta.counts[cohort])} scored stocks</span>:null}</span>
-          {meta&&<span className="sr-fold-line">Model built · {indiaTime(meta.lineage.model_built_at)}</span>}</div><span>{disclaimer}</span></div>
+        <div className="sr-context sr-refresh-context"><div><span>Accepted snapshot <b>{day(asOf)}</b>{meta?.counts[cohort] ? <span className="sr-context-count"> · {count(meta.counts[cohort])} scored stocks</span>:null}</span>
+          <span className="sr-fold-line">Risk ledger · {day(riskRequest.value?.data.forward.available_through)}{riskRequest.error?" · unavailable":""}</span></div><span>{disclaimer}</span></div>
         {(meta?.refresh?.warning || metaRequest.error) &&
           <div className="sr-refresh-warning" role="status">
             {meta?.refresh?.warning ?? 'Unable to confirm data freshness.'} {asOf && <>Showing saved rankings from <strong>{day(asOf)}</strong>.</>}
@@ -180,7 +186,7 @@ export default function Dashboard() {
         </main>
         <footer className="sr-footer">
           <span>{disclaimer}</span>
-          <span>Rankings as of {day(asOf)} · Pilot {day(meta?.sources.find(s=>s.label==='Pilot headlines')?.as_of)}</span>
+          <span>Accepted snapshot {day(asOf)} · Risk ledger through {day(riskRequest.value?.data.forward.available_through)}</span>
           {meta&&<span>Model built · {indiaTime(meta.lineage.model_built_at)}</span>}
           <span title={meta?.manifest_hash}>Build {meta?.build_commit.slice(0,8) || '—'} · Manifest {meta?.manifest_hash.slice(0,10) || '—'}</span>
         </footer>
