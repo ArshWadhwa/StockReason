@@ -15,6 +15,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from api.refresh_status import local_refresh_status
+from api.risk_anomalies import ANOMALIES
+from api.stock_context import context as stock_context
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT/'data/derived/dashboard'
@@ -235,7 +237,7 @@ def problem(message, kind, code=503):
 
 def envelope(store, kind, data, sources):
     m=store.verified()
-    return {'status':'available','as_of':m['as_of'],'source':sources,'definition':DEFINITIONS[kind],'data':data}
+    return {'status':'available','as_of':m['as_of'],'snapshot_sha256':store.manifest_hash,'source':sources,'definition':DEFINITIONS[kind],'data':data}
 
 
 def describe_fields(manifest):
@@ -264,7 +266,8 @@ def meta(request: Request):
                  for label,(path,day) in m['freshness_sources'].items()]
         data={'sources':sources,'lineage':m['lineage'],'counts':m['counts'],'build_commit':m['build_commit'],
               'built_at':m['built_at'],'manifest_hash':store.manifest_hash,'thresholds':THRESHOLDS,
-              'fields':describe_fields(m),'prices':m['prices']}
+              'fields':describe_fields(m),'prices':m['prices'],
+              'artifacts':[{'label':v['label'],'path':v['path'],**m['sources'].get(v['path'],{})} for v in sources]}
         if m.get('refresh') or (store is dashboard_store and (ROOT/'logs/refresh').exists()):
             data['refresh']=local_refresh_status(store.root,m)
         return envelope(store,'meta',data,[bundle_manifest_path(store)])
@@ -301,10 +304,15 @@ def stocks(request: Request, symbol: str, cohort: Cohort='full'):
         data={'cohort':cohort,'identity':{k:identity[k] for k in ('symbol','name','liquid')},
               'ranked':selected,'prior_date':payload['prior_date'],'prices':prices,'history':history,
               'pilot':pilot['symbols'].get(symbol),'pilot_news_end':pilot['coverage']['news']}
-        fields=describe_fields(store.verified())
+        manifest=store.verified()
+        warning=ANOMALIES.get(manifest['as_of'],{}).get(symbol)
+        ownership,activity,actions=stock_context(store.root,manifest,symbol,prices)
+        data.update(volatility_warning=warning, rank_history_warning_from=warning['date'] if warning else None,
+                    institutional_pct=ownership, price_activity=activity, corporate_actions=actions)
+        fields=describe_fields(manifest)
         return envelope(store,'stocks',data,[fields['rank']['source'],fields['ret_21d']['source'],fields['price_history']['source'],PILOT_PRICES,NEWS,SENTIMENT])
-    except DashboardUnavailable as error:
-        return problem(str(error),'stocks')
+    except (OSError, ValueError, KeyError, DashboardUnavailable) as error:
+        return problem('Verified stock history is unavailable.' if not isinstance(error, DashboardUnavailable) else str(error),'stocks')
 
 
 @router.get('/evidence')

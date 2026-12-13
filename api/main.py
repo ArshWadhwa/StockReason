@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Optional, Dict, Any
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from src.utils.calendar import parse_observation_date
@@ -57,6 +58,7 @@ app = FastAPI(
     version="0.14.0", lifespan=lifespan,
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.state.dashboard_store = dashboard_store
 app.include_router(dashboard_router)
 app.include_router(risk_modules_router)

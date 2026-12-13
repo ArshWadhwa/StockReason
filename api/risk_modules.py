@@ -141,7 +141,7 @@ def local_scores(folder, expected_date, snapshot_hash, symbols=None):
     current = next(item for item in status["receipts"] if item["snapshot_date"] == expected_date)["modules"]
     floor = status["modules"]["raw_downside_floor"]
     floor_current = current.get("raw_downside_floor")
-    return {"rows": rows, "badges": BADGES, "lookback_count": sum(row["missing_lookback"] for row in rows),
+    return {"rows": rows, "badges": BADGES, "current_receipt_sha256": status["current_receipt_sha256"], "lookback_count": sum(row["missing_lookback"] for row in rows),
             "volatility_rank_size": len(indexed["pairwise_risk_ranking"]),
             "breadth_count": sum(row["settlement_delivery_probability"] is not None and
                                  row["liquidity_probability"] is not None for row in rows),
