@@ -30,6 +30,32 @@ export function useData<T>(path: string) {
     })
     return () => {active=false}
   },[path,revision])
+  useEffect(() => {
+    if (path !== '/meta') return
+    let active = true
+    const check = async () => {
+      cache.delete(path)
+      try {
+        const value = await get<T>(path)
+        if (!active) return
+        if (state.value && (state.value.data as {manifest_hash: string}).manifest_hash !==
+            (value.data as {manifest_hash: string}).manifest_hash) {
+          location.reload()
+        } else {
+          setState({path, value})
+        }
+      } catch {
+        if (active) setState(previous => ({...previous, error: 'Freshness unavailable'}))
+      }
+    }
+    const timer = window.setInterval(check, 60000)
+    window.addEventListener('focus', check)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+    }
+  }, [path, state.value])
   return {...(state.path===path ? state : {path}),retry:()=>{
     cache.delete(path)
     setState({path})

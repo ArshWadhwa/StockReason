@@ -1,5 +1,7 @@
 """Bounded, unauthenticated reads of the authorized StockReason sources."""
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+from urllib.error import HTTPError, URLError
 from hashlib import sha256
 import json
 import re
@@ -48,7 +50,7 @@ class Redirects(HTTPRedirectHandler):
 
 
 class PublicSources:
-    def __init__(self, pause=1.0):
+    def __init__(self, pause=2.0):
         self.pause = pause
         self.last = 0.0
 
@@ -57,7 +59,17 @@ class PublicSources:
         self.last = time.monotonic()
         opener = build_opener(Redirects(allow_dataset_cdn))
         request = Request(url, headers={'User-Agent': 'StockReason research refresh (public end-of-day data)'})
-        return opener.open(request, timeout=35)
+        for attempt in range(3):
+            try:
+                return opener.open(request, timeout=35)
+            except HTTPError as exc:
+                if exc.code not in {500, 502, 503, 504} or attempt == 2:
+                    raise SourceError(f'Provider returned HTTP {exc.code}.') from None
+            except (URLError, TimeoutError):
+                if attempt == 2:
+                    raise SourceError('Provider unreachable after three attempts.') from None
+            time.sleep(2 ** (attempt + 1))
+            self.last = time.monotonic()
 
     def _json(self, url):
         with self._open(url) as response:
@@ -70,6 +82,8 @@ class PublicSources:
         status = self._json(STATUS)
         info = self._json(f'{HF}/api/datasets/{DATASET}')
         latest = date.fromisoformat(status['trading_date'])
+        if status.get('stage') != 'derived' or latest > datetime.now(ZoneInfo('Asia/Kolkata')).date():
+            raise SourceError('Provider has not confirmed a completed session.')
         revision = info['sha']
         if not REVISION.fullmatch(revision) or info.get('id') != DATASET:
             raise SourceError('Upstream dataset metadata did not identify the requested repository and revision.')

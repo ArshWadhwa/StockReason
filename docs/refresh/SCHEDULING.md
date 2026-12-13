@@ -21,6 +21,6 @@ A simple optional cron entry for a machine whose scheduling timezone is already 
 30 22 * * * cd "/Users/aryan/Documents/AI Projects/StockReason" && PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 MPLCONFIGDIR=/tmp/stockreason-refresh-mpl .venv/bin/python scripts/refresh/refresh_scores.py --refresh
 ```
 
-On a machine in another timezone, use a scheduler with explicit timezone support or convert the schedule. Keep the job local. The refresh reads the 2026 fold verified against the frozen research tape and refuses a different calendar year. Verify the first 2027 session and produce the 2027 fold with the same annual expanding, embargoed procedure before enabling 2027 scoring. A 2027 fit is separate from a daily refresh. The 2026 model is reused as-is for every 2026 session.
+On a machine in another timezone, use a scheduler with explicit timezone support or convert the schedule. Keep the job local. The refresh dispatches each session to its matching 2026 or 2027 model pair. Every run rechecks the earlier published scores in the replay window. An unsupported year, missing annual pair or changed model checksum blocks publication. The 2027 fit uses the frozen panel through 23 Nov 2026, with labels realized through 20 Nov. See [readiness and data rights](READINESS.md).
 
 See [the refresh report](../../REFRESH_REPORT.md) for evidence, staging, and serving behavior.

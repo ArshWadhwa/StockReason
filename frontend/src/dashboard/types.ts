@@ -7,6 +7,7 @@ export type RefreshAttempt = {
   rejected: {date: string; reasons: string[]}[]
 }
 export type RefreshStatus = {
+  warning?: string | null
   status: string; sessions_behind: number | null; last_completed_session: string | null
   last_successful_refresh: string | null; attempts: RefreshAttempt[]
 }

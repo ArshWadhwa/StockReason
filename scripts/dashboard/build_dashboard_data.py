@@ -168,7 +168,7 @@ def ranking_material(root, db, tape, market_paths, output, snapshot_path=SNAP, r
                      LEFT JOIN prior_factors f ON v.symbol=f.symbol
                      WHERE v.date BETWEEN ? AND ? AND v.adj_close>0
                      QUALIFY count(*) OVER (PARTITION BY v.symbol,v.date)=1 ORDER BY v.symbol,v.date""",
-                     [latest.year,[str(p) for p in market_paths],(latest-pd.DateOffset(years=3)).date(),latest.date()]).df()
+                     [pd.Timestamp(refresh['research_end']).year,[str(p) for p in market_paths],(latest-pd.DateOffset(years=3)).date(),latest.date()]).df()
             db.unregister('prior_factors')
         prices.to_sql('price_history',history,index=False,if_exists='replace')
         history.execute('CREATE UNIQUE INDEX price_lookup ON price_history(symbol,date)')
@@ -378,7 +378,8 @@ def build(root, output, include_intervals=True, refresh=None):
     market_paths=[p for p in sorted((root/'data/indian-markets/prices_adjusted').glob('nse_*.parquet'))
                   if minimum_year<=int(p.stem.split('_')[-1])<=pd.Timestamp(latest).year]
     if refresh:
-        market_paths=market_paths[:-1]+[root/refresh['adjusted_prices']]
+        overrides = [root / part for part in refresh.get('adjusted_partitions', [refresh['adjusted_prices']])]
+        market_paths = sorted({path.name: path for path in market_paths + overrides}.values())
     if not market_paths:
         raise FileNotFoundError('Vendor price partitions are unavailable')
     sources=[TAPE,SNAP,PANEL,WALK,LEGACY,REGISTRY,'DATASET_VALUE_REPORT.md','FIX_REPORT.md','STOCKREASON_SYSTEM_AUDIT.md',
@@ -395,6 +396,11 @@ def build(root, output, include_intervals=True, refresh=None):
         db=duckdb.connect(config={'threads':2,'memory_limit':'1400MB'})
         ranks,bins,counts,prices,prior,snapshot=ranking_material(root,db,tape,market_paths,tmp,snapshot_path,refresh)
         lineage=fold_lineage(db,root,latest)
+        if refresh and lineage['year'] == 2027:
+            fold = read(root, refresh['model_manifest'])
+            lineage.update(calendar_training_end=fold['calendar_training_cutoff'],
+                           embargo_starts=fold['embargo_starts'],
+                           last_fit_observation=fold['records']['full']['last_fit_date'])
         evidence=study_evidence(root,tape,bins,refresh)
         limits=limits_data(root,db)
         pilot,pilot_stats=pilot_data(root,include_intervals)

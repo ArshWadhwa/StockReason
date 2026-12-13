@@ -79,14 +79,14 @@ def inputs(root, stage, days):
     roster,match=roster_check(root,stage)
     cutoff=pd.Timestamp(latest_score(root,frozen=True))
     last=pd.Timestamp(days[-1])
-    _,adjusted,_,action,_=market_paths(last.year)
+    partitions = [market_paths(year) for year in range(cutoff.year, last.year + 1)]
     raw_old,_=known_grid(root)
-    bars=pd.read_parquet(stage/adjusted)
+    bars=pd.concat([pd.read_parquet(stage / paths[1]) for paths in partitions], ignore_index=True)
     bars['date']=pd.to_datetime(bars.date)
     bars=bars.loc[bars.series.eq('EQ')&bars.symbol.isin(roster)&bars.date.le(last)].sort_values(['symbol','date'])
     if bars.duplicated(['date','symbol']).any():
         raise ValueError('Duplicate staged EQ symbols per date.')
-    actions=pd.read_parquet(stage/action)
+    actions=pd.concat([pd.read_parquet(stage / paths[3]) for paths in partitions], ignore_index=True)
     actions['ex_date']=pd.to_datetime(actions.ex_date)
     actions=actions.loc[actions.ex_date.gt(cutoff)&actions.ex_date.le(last)&actions.symbol.isin(roster)&actions.type.isin(REQUIRED_TYPES)]
     events=action_steps(actions,bars)
@@ -109,7 +109,7 @@ def make_delivery_cutoff(directory, new_file, days, parent):
     target.mkdir()
     year=new_file.parent.name
     for old in directory.iterdir():
-        if old.name.startswith('year=') and old.name!=year:
+        if old.name.startswith('year=') and old.name < year:
             (target/old.name).symlink_to(old.resolve())
     (target/year).mkdir()
     contents=pd.read_parquet(new_file)
@@ -133,6 +133,9 @@ def build(root, stage, validation, output, evidence):
     assert all(market.loc[market.date.eq(d), 'india_vix_level'].notna().any() for d in new_dates)
     with TemporaryDirectory(dir=output.parent,prefix='.delivery-view-') as scratch:
         delivery=Path(scratch)
+        for year in (stage/'delivery/nse').glob('year=*'):
+            if not (sources / year.name).exists():
+                (delivery / year.name).symlink_to(year.resolve())
         for year in sources.glob('year=*'):
             file=next(year.glob('*.parquet'))
             alternative=stage/'delivery/nse'/year.name/file.name

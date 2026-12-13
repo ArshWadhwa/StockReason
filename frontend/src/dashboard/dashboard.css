@@ -369,3 +369,6 @@ body { margin: 0; }
   .sr-refresh-context > div { display: grid; }
   .sr-fold-line { border-left: 0; padding-left: 0; }
 }
+
+.sr-refresh-warning { padding: 12px 24px; background: var(--amber-bg); color: var(--amber); font-size: 14px; }
+.sr-refresh-warning button { margin-left: 12px; color: inherit; text-decoration: underline; }

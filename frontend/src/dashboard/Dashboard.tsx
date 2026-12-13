@@ -74,14 +74,14 @@ function refreshTime(value: string | null | undefined) {
 function Freshness({meta,asOf,error}:{meta?:Meta;asOf?:string;error?:string}) {
   const source=meta?.sources[0]
   const refresh=meta?.refresh
-  const status=refresh?.status ?? source?.status
+  const status=error ? 'unavailable' : refresh?.status ?? source?.status
   const attempt=refresh?.attempts[0]
   return <details className="sr-status">
     <summary className={'sr-status-chip '+(status ?? 'unavailable')} aria-label="Saved-data status"><i/>{status ?? (error?'Unavailable':'Checking')}</summary>
     <div className="sr-popover sr-status-panel">
       <b>Saved-data freshness</b><small>Rankings as of {day(asOf)}</small>
       {meta ? <>
-        {refresh?<><p>Fresh at the latest verified completed session, aging one to three sessions behind, and stale beyond three sessions. Source-file ages below use calendar days in India.</p>
+        {refresh?<><p>Fresh when verified for the latest session. Aging at one to three sessions behind. Stale after a failed or incomplete refresh, a gap over three sessions, a missed weekday update by 22:30 IST, a snapshot over three calendar days old or a check over 72 hours old. Source-file ages below use calendar days in India.</p>
           <div className="sr-status-row"><span>Latest verified session</span><span>{day(refresh.last_completed_session)}</span></div>
           <div className="sr-status-row"><span>Last successful refresh</span><span>{refreshTime(refresh.last_successful_refresh)}</span></div>
           <div className="sr-status-row"><span>Last attempt</span><span>{refreshTime(attempt?.time)}{attempt?' · '+attempt.status.replaceAll('_',' '):''}</span></div>
@@ -175,6 +175,11 @@ export default function Dashboard() {
         </header>
         <div className="sr-context sr-refresh-context"><div><span>Research snapshot · Rankings as of <b>{day(asOf)}</b>{meta?.counts[cohort] ? <span className="sr-context-count"> · {count(meta.counts[cohort])} scored stocks</span>:null}</span>
           {meta&&<span className="sr-fold-line">Model · {meta.lineage.year} fold, trained through {day(meta.lineage.calendar_training_end)}</span>}</div><span>{disclaimer}</span></div>
+        {(meta?.refresh?.warning || metaRequest.error) &&
+          <div className="sr-refresh-warning" role="status">
+            {meta?.refresh?.warning ?? 'Unable to confirm data freshness.'} {asOf && <>Showing saved rankings from <strong>{day(asOf)}</strong>.</>}
+            <button onClick={() => location.reload()}>Check again</button>
+          </div>}
         <main id="sr-main" tabIndex={-1} className="sr-main">
           <Boundary key={path}><Suspense fallback={<Loading/>}><Route path={path}/></Suspense></Boundary>
         </main>

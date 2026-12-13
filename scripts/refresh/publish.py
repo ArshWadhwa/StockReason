@@ -22,6 +22,7 @@ from scripts.dataset_value.experiment import HORIZON, REALIZED, TARGET, basket_t
 from scripts.refresh.fidelity import MODEL, digest
 from scripts.refresh.refresh_scores import TAPE, latest_score, write
 from scripts.refresh.sources import market_paths
+from scripts.refresh.rollover import NEXT
 
 POINTER='data/refresh/accepted/current.json'
 PANEL='data/processed/canonical_panel.parquet'
@@ -133,6 +134,10 @@ def save_evidence(root,tape,dates,nifty,accepted):
     close=nifty.Close.reindex(dates)
     benchmark=close.shift(-HORIZON)/close-1
     saved=json.loads((root/'results/dataset_experiments/baseline.json').read_text())
+    if dates.max().year == 2027:
+        current = json.loads((root / NEXT / 'manifest.json').read_text())
+        for name, entry in current['records'].items():
+            saved[name]['2027'] = {'trees': entry['trees']}
     baseline={}
     baskets={}
     for policy in ('complete','observed'):
@@ -185,6 +190,29 @@ def verify_dashboard(root, work, frame, scores, tape, meta):
     return manifest
 
 
+def score_folds(root, frames, schema):
+    parts = []
+    for year, subset in frames.groupby(frames.date.dt.year, sort=True):
+        if year not in (2026, 2027):
+            raise ValueError('No verified T1 model for this year.')
+        folder = root / (MODEL if year == 2026 else NEXT)
+        manifest = json.loads((folder / 'manifest.json').read_text())
+        if manifest['fold_year'] != year or set(manifest['records']) != {'full', 'liquid'}:
+            raise ValueError('Invalid fold manifest.')
+        models = {}
+        for cohort, entry in manifest['records'].items():
+            if year == 2027 and (entry['replay_max_difference'] != 0 or entry['replay_rows'] <= 0
+                    or entry['last_fit_realization'] >= manifest['replay_dates'][0]
+                    or entry['last_fit_date'] >= manifest['embargo_starts']):
+                raise ValueError('Annual replay gate failed.')
+            path = folder / (cohort + '.txt')
+            if digest(path) != entry['sha256']:
+                raise ValueError('The verified T1 model bytes changed.')
+            models[cohort] = lgb.Booster(model_file=str(path))
+        parts.append(score_rows(subset, models, manifest['feature_order'], schema))
+    return pd.concat(parts, ignore_index=True), folder
+
+
 def _publish(root,stage,validation,feature_path,feature_report,repair_evidence=False):
     src=json.loads((stage/'provenance.json').read_text())
     old=pointer_state(root)
@@ -207,21 +235,8 @@ def _publish(root,stage,validation,feature_path,feature_report,repair_evidence=F
     for name,source in src['files'].items():
         if digest(stage/name)!=source['sha256']:
             raise ValueError('Staged bytes changed after validation.')
-    m=ROOT/MODEL if root==ROOT else root/MODEL
-    manifest=json.loads((m/'manifest.json').read_text())
-    features=manifest['feature_order']
-    if not all(pd.Timestamp(d).year==manifest['fold_year'] for d in dates):
-        raise ValueError('The frozen fold cannot score a different calendar year.')
-    components={}
-    for cohort,desc in manifest['records'].items():
-        path=m/desc['path']
-        if digest(path)!=desc['sha256']:
-            raise ValueError('The verified T1 model bytes changed.')
-        components[cohort]=lgb.Booster(model_file=str(path))
-    if set(components)!= {'full','liquid'}:
-        raise ValueError('The verified full and liquid T1 models are required.')
-    base=pd.read_parquet(root/TAPE)
-    scores=score_rows(frames,components,features,pq.ParquetFile(root/TAPE).schema_arrow)
+    base = pd.read_parquet(root / TAPE)
+    scores, m = score_folds(root, frames, pq.ParquetFile(root/TAPE).schema_arrow)
     as_of=dates[-1]
     previous=old['as_of'] if old else str(latest_score(root,frozen=True))
     if as_of<=previous and not repair_evidence:
@@ -237,8 +252,8 @@ def _publish(root,stage,validation,feature_path,feature_report,repair_evidence=F
     accepted=root/'data/refresh/accepted'/run_id
     score_dir=root/'results/live_scores'/run_id
     combined=pd.concat([base,scores],ignore_index=True)
-    action_path=market_paths(pd.Timestamp(as_of).year)[3]
-    actions=pd.read_parquet(stage/action_path)
+    years = sorted(frames.date.dt.year.unique())
+    actions = pd.concat([pd.read_parquet(stage / market_paths(year)[3]) for year in years], ignore_index=True)
     ledger,calendar,maturity=label_ledger(root,combined,frames,actions)
     final=updated_tape(combined,ledger)
     maturity['end']=str(final.loc[final[TARGET].notna(),'date'].max().date())
@@ -272,6 +287,7 @@ def _publish(root,stage,validation,feature_path,feature_report,repair_evidence=F
           'model_manifest':relative(m/'manifest.json'),'research_end':str(latest_score(root,frozen=True)),
           'tape':relative(score_dir/'combined.parquet'),'features':relative(feature_path),
           'adjusted_prices':relative(sources/market_paths(pd.Timestamp(as_of).year)[1]),
+          'adjusted_partitions':[relative(sources/market_paths(year)[1]) for year in years],
           'baseline':relative(ev/'baseline.json'),'basket_observed':relative(ev/'observed.json'),
           'basket_complete':relative(ev/'complete.json'),'maturity':maturity,
           'older_adjustment_multipliers':{key:float(np.prod([step[1] for step in val]))

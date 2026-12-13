@@ -1,5 +1,6 @@
 """Inspect and stage an after-close StockReason refresh, subject to parity gates."""
 import argparse
+import fcntl
 from datetime import UTC, date, datetime
 from hashlib import file_digest
 import re
@@ -45,6 +46,8 @@ def run(root, source, *, download=False):
         upstream=source.discover()
         files=set(market_paths(upstream['date'].year))
         report['upstream']={**upstream,'files':{k:v for k,v in upstream['files'].items() if k in files}}
+        if upstream['date'] < local:
+            report['reason'] = 'Upstream trading date regressed.'
         if upstream['date'] <= local:
             report['status']='no_new_session'
         elif not download:
@@ -52,7 +55,7 @@ def run(root, source, *, download=False):
         else:
             stage=root/'data/refresh/staging'/run_id
             stage.mkdir(parents=True,exist_ok=False)
-            download_report=source.stage(upstream,stage,local.year)
+            download_report=source.stage(upstream,stage,latest_score(root, frozen=True).year)
             for name, entry in download_report.items():
                 entry['rows']=pq.ParquetFile(stage/name).metadata.num_rows
             write(stage/'provenance.json',{'run_id':run_id,'revision':upstream['revision'],
@@ -94,6 +97,24 @@ def validate(root, stage_id):
 
 
 def refresh_pipeline(root, source):
+    folder = root / 'logs/refresh'
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / 'refresh.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        def event(status, reason=None):
+            now = datetime.now(UTC)
+            report = dict(status=status, reason=reason, ended_at=now.isoformat(), added_sessions=0)
+            name = now.strftime('%Y%m%dT%H%M%SZ') + '-' + uuid4().hex[:8] + '-refresh.json'
+            write(folder / name, report)
+            return report
+        event('refresh_started')
+        try:
+            return _refresh_pipeline(root, source)
+        except Exception as exc:
+            return event('blocked', 'Refresh could not complete (' + type(exc).__name__ + ').')
+
+
+def _refresh_pipeline(root, source):
     result=run(root,source,download=True)
     if result['status']!='staged_pending_validation':
         return result

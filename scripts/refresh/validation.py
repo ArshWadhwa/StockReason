@@ -101,13 +101,15 @@ def session_checks(raw, adjusted, delivery, reference_sessions, cutoff, upstream
 
 def compare_stage(root, stage, local, upstream, adjustment_path):
     market=root/'data/indian-markets'
-    raw_path,adj_path,delivery_path,action_path,history=market_paths(upstream.year)
-    names=(raw_path,adj_path,delivery_path,action_path,history)
-    cutoff,latest=pd.Timestamp(local),pd.Timestamp(upstream)
-    schema={name:pq.ParquetFile(market/name).schema_arrow.remove_metadata()==
-                 pq.ParquetFile(stage/name).schema_arrow.remove_metadata() for name in names}
-    raw,adj,delivery=[load(stage/name) for name in names[:3]]
-    old_raw,old_adj,old_delivery=[load(market/name) for name in names[:3]]
+    names = market_paths(local.year)
+    partitions = [market_paths(year) for year in range(local.year, upstream.year + 1)]
+    cutoff, latest = pd.Timestamp(local), pd.Timestamp(upstream)
+    schema = {name: pq.ParquetFile(market / names[i]).schema_arrow.remove_metadata() ==
+                    pq.ParquetFile(stage / name).schema_arrow.remove_metadata()
+              for paths in partitions for i, name in enumerate(paths)}
+    raw, adj, delivery = [pd.concat([load(stage / paths[i]) for paths in partitions], ignore_index=True)
+                          for i in range(3)]
+    old_raw, old_adj, old_delivery = [load(market / name) for name in names[:3]]
     overlap={'raw':exact_overlap(old_raw,raw,cutoff,RAW),
              'raw_fields_in_adjusted':exact_overlap(old_adj,adj,cutoff,RAW),
              'delivery':exact_overlap(old_delivery,delivery,cutoff,['volume','delivery_qty','delivery_pct'])}
