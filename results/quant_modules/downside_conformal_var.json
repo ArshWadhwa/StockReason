@@ -1,0 +1,167 @@
+{
+  "passed": false,
+  "nominal": 0.9,
+  "correction": -0.02709079945076613,
+  "calibration_order": 221128,
+  "split": {
+    "train": {
+      "rows": 2859030,
+      "sessions": 3147,
+      "first": "2010-04-01",
+      "last": "2022-12-01"
+    },
+    "calibration": {
+      "rows": 245696,
+      "sessions": 225,
+      "first": "2023-01-02",
+      "last": "2023-11-29"
+    },
+    "test": {
+      "rows": 795704,
+      "sessions": 698,
+      "first": "2024-01-01",
+      "last": "2026-10-23"
+    }
+  },
+  "train_fit_rows": 572286,
+  "vol_quartiles": [
+    0.019315010868012905,
+    0.025143559090793133,
+    0.03300188295543194
+  ],
+  "metrics": {
+    "model": {
+      "coverage": 0.8321360706996571,
+      "pinball": 0.020671497070829346,
+      "mean_floor_width": 0.10072003180939704,
+      "median_floor_width": 0.09744253409251037,
+      "quartiles": {
+        "Q1": {
+          "rows": 238640,
+          "coverage": 0.7936934294334562
+        },
+        "Q2": {
+          "rows": 218887,
+          "coverage": 0.8257000187311261
+        },
+        "Q3": {
+          "rows": 207522,
+          "coverage": 0.8522614469791154
+        },
+        "Q4": {
+          "rows": 130655,
+          "coverage": 0.8811679614251272
+        }
+      }
+    },
+    "har_normal": {
+      "coverage": 0.9467402451162744,
+      "pinball": 0.02044986277815678,
+      "mean_floor_width": 0.16028004970627407,
+      "median_floor_width": 0.15186788306780685,
+      "quartiles": {
+        "Q1": {
+          "rows": 238640,
+          "coverage": 0.9517515923566879
+        },
+        "Q2": {
+          "rows": 218887,
+          "coverage": 0.9405446645986285
+        },
+        "Q3": {
+          "rows": 207522,
+          "coverage": 0.9438806487986816
+        },
+        "Q4": {
+          "rows": 130655,
+          "coverage": 0.9525085147908614
+        }
+      }
+    },
+    "vol60_normal": {
+      "coverage": 0.9144933291776841,
+      "pinball": 0.02035709194467679,
+      "mean_floor_width": 0.14459146420473473,
+      "median_floor_width": 0.13803844521854075,
+      "quartiles": {
+        "Q1": {
+          "rows": 238640,
+          "coverage": 0.863748742876299
+        },
+        "Q2": {
+          "rows": 218887,
+          "coverage": 0.9089210414506115
+        },
+        "Q3": {
+          "rows": 207522,
+          "coverage": 0.9436300729561203
+        },
+        "Q4": {
+          "rows": 130655,
+          "coverage": 0.9702345872718228
+        }
+      }
+    }
+  },
+  "downside_event": {
+    "threshold": -0.1406344175338745,
+    "metrics": {
+      "persistence": {
+        "rows": 795704,
+        "positive_rate": 0.07596794788011622,
+        "accuracy": 0.8649057941143943,
+        "macro_f1": 0.5114107132288379,
+        "roc_auc": 0.5112477762451229,
+        "pr_auc": 0.07799400135949353,
+        "precision_top_5pct": 0.1089579248982054,
+        "recall_top_5pct": 0.07171453149814717,
+        "brier": 0.1350942058856057,
+        "brier_skill": 0.0,
+        "transition_rows": 107495,
+        "transition_accuracy": 0.0
+      },
+      "model": {
+        "rows": 795704,
+        "positive_rate": 0.07596794788011622,
+        "accuracy": 0.9236173250354404,
+        "macro_f1": 0.4814241334669991,
+        "roc_auc": 0.6102696658785527,
+        "pr_auc": 0.10155976114618093,
+        "precision_top_5pct": 0.10440858593475091,
+        "recall_top_5pct": 0.06872022233986236,
+        "brier": 0.07181541250416568,
+        "brier_skill": 0.4684049398463682,
+        "transition_rows": 107495,
+        "transition_accuracy": 0.48775291874040655
+      },
+      "har_normal": {
+        "rows": 795704,
+        "positive_rate": 0.07596794788011622,
+        "accuracy": 0.9240031468988468,
+        "macro_f1": 0.4805143672291492,
+        "roc_auc": 0.6073051707334018,
+        "pr_auc": 0.11032459495021996,
+        "precision_top_5pct": 0.14045141507062786,
+        "recall_top_5pct": 0.09244309158284807,
+        "brier": 0.07138902824977927,
+        "brier_skill": 0.4715611392672927,
+        "transition_rows": 107495,
+        "transition_accuracy": 0.49032048002232664
+      },
+      "vol60_normal": {
+        "rows": 795704,
+        "positive_rate": 0.07596794788011622,
+        "accuracy": 0.9239264852256618,
+        "macro_f1": 0.48052634186824,
+        "roc_auc": 0.6005488503732609,
+        "pr_auc": 0.10437481608770227,
+        "precision_top_5pct": 0.13474589051425123,
+        "recall_top_5pct": 0.08868779777660138,
+        "brier": 0.07131284361013548,
+        "brier_skill": 0.47212507640393275,
+        "transition_rows": 107495,
+        "transition_accuracy": 0.4902646634727197
+      }
+    }
+  }
+}

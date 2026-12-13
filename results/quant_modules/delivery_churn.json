@@ -1,0 +1,75 @@
+{
+  "threshold": 55.224761962890625,
+  "split": {
+    "train": {
+      "rows": 3060931,
+      "sessions": 3188,
+      "first": "2010-02-01",
+      "last": "2022-12-01"
+    },
+    "calibration": {
+      "rows": 251101,
+      "sessions": 225,
+      "first": "2023-01-02",
+      "last": "2023-11-29"
+    },
+    "test": {
+      "rows": 820886,
+      "sessions": 698,
+      "first": "2024-01-01",
+      "last": "2026-10-23"
+    }
+  },
+  "train_fit_rows": 612934,
+  "metrics": {
+    "model": {
+      "rows": 820886,
+      "positive_rate": 0.2411370153711965,
+      "accuracy": 0.8600280672346708,
+      "macro_f1": 0.8085574004169863,
+      "roc_auc": 0.9192278391855733,
+      "pr_auc": 0.7928482145334197,
+      "precision_top_5pct": 0.9524911682299915,
+      "recall_top_5pct": 0.19750335950208642,
+      "brier": 0.0971962229099232,
+      "brier_skill": 0.3623007373927186,
+      "transition_rows": 125117,
+      "transition_accuracy": 0.24685694190237936
+    },
+    "persistence": {
+      "rows": 820886,
+      "positive_rate": 0.2411370153711965,
+      "accuracy": 0.8475829774170834,
+      "macro_f1": 0.7932221852789383,
+      "roc_auc": 0.7953004889836238,
+      "pr_auc": 0.5460058921066338,
+      "precision_top_5pct": 0.6565233280545743,
+      "recall_top_5pct": 0.1361330868014509,
+      "brier": 0.1524170225829165,
+      "brier_skill": 0.0,
+      "transition_rows": 125117,
+      "transition_accuracy": 0.0
+    },
+    "calibrated_persistence": {
+      "rows": 820886,
+      "positive_rate": 0.2411370153711965,
+      "accuracy": 0.8475829774170834,
+      "macro_f1": 0.7932221852789383,
+      "roc_auc": 0.7953004889836238,
+      "pr_auc": 0.5460058921066338,
+      "precision_top_5pct": 0.6565233280545743,
+      "recall_top_5pct": 0.1361330868014509,
+      "brier": 0.12912115538552366,
+      "brier_skill": 0.15284294892140182,
+      "transition_rows": 125117,
+      "transition_accuracy": 0.0
+    }
+  },
+  "passed": true,
+  "breakouts": {
+    "realized": 54258,
+    "flagged": 54262,
+    "matched": 49422,
+    "rule": "Current volume ratio >= 2 and low forward delivery"
+  }
+}
