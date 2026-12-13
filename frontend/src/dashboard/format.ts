@@ -16,6 +16,14 @@ export function day(value: string | null | undefined) {
   const parsed=new Date(value.length===10 ? value+'T00:00:00Z' : value)
   return Number.isFinite(parsed.valueOf()) ? date.format(parsed) : dash
 }
+const indiaDateTime = new Intl.DateTimeFormat('en-IN', {
+  day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit',
+  timeZone:'Asia/Kolkata', timeZoneName:'short',
+})
+export function indiaTime(value: string | null | undefined) {
+  const parsed = value ? new Date(value) : null
+  return parsed && Number.isFinite(parsed.valueOf()) ? indiaDateTime.format(parsed) : 'Unavailable'
+}
 export const cohortName = (cohort: 'full'|'liquid') => cohort==='full' ? 'All scored' : 'Liquid 400'
 export const rankPercentile = (rank: number, n: number) => rank>0 && rank<=n ? 100*(n-rank+1)/n : null
 export const rankQuintile = (rank: number, n: number) => rank>0 && rank<=n ? 5-Math.floor(5*(rank-1)/n) : null

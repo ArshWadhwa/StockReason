@@ -1,7 +1,7 @@
 import {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react'
 import {Activity, ArrowUpRight, BarChart3, BookOpen, ChartNoAxesColumnIncreasing, ChevronRight, LayoutGrid, Menu, Moon, Search, Sun, X} from 'lucide-react'
 import {useData} from './client'
-import {cohortName, count, day} from './format'
+import {cohortName, count, day, indiaTime} from './format'
 import {Boundary, Empty, Link, Loading} from './ui'
 import {DashboardContext, stockPath} from './context'
 import type {Cohort, Meta, Rankings} from './types'
@@ -66,11 +66,6 @@ function Route({path}:{path:string}) {
       return <Empty title="Page unavailable"><Link href="/">Return to overview</Link></Empty>
   }
 }
-function refreshTime(value: string | null | undefined) {
-  if (!value) return 'Unavailable'
-  return new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',
-    timeZone:'Asia/Kolkata',timeZoneName:'short'}).format(new Date(value))
-}
 function Freshness({meta,asOf,error}:{meta?:Meta;asOf?:string;error?:string}) {
   const source=meta?.sources[0]
   const refresh=meta?.refresh
@@ -83,8 +78,8 @@ function Freshness({meta,asOf,error}:{meta?:Meta;asOf?:string;error?:string}) {
       {meta ? <>
         {refresh?<><p>Fresh when verified for the latest session. Aging at one to three sessions behind. Stale after a failed or incomplete refresh, a gap over three sessions, a missed weekday update by 22:30 IST, a snapshot over three calendar days old or a check over 72 hours old. Source-file ages below use calendar days in India.</p>
           <div className="sr-status-row"><span>Latest verified session</span><span>{day(refresh.last_completed_session)}</span></div>
-          <div className="sr-status-row"><span>Last successful refresh</span><span>{refreshTime(refresh.last_successful_refresh)}</span></div>
-          <div className="sr-status-row"><span>Last attempt</span><span>{refreshTime(attempt?.time)}{attempt?' · '+attempt.status.replaceAll('_',' '):''}</span></div>
+          <div className="sr-status-row"><span>Last successful refresh</span><span>{indiaTime(refresh.last_successful_refresh)}</span></div>
+          <div className="sr-status-row"><span>Last attempt</span><span>{indiaTime(attempt?.time)}{attempt?' · '+attempt.status.replaceAll('_',' '):''}</span></div>
           {attempt?.reason && <p className="sr-helper">{attempt.reason}</p>}</>:<p>Trading-session freshness is unavailable until the next upstream check.</p>}
         {meta.sources.map(s=><div className="sr-status-row" key={s.label}><span>{s.label}</span><span>{day(s.as_of)}{s.age!==null?' · '+s.age+' days':''}</span></div>)}
       </> : <p>{error ?? 'Checking the saved data bundle.'}</p>}
@@ -174,7 +169,7 @@ export default function Dashboard() {
           </div>
         </header>
         <div className="sr-context sr-refresh-context"><div><span>Research snapshot · Rankings as of <b>{day(asOf)}</b>{meta?.counts[cohort] ? <span className="sr-context-count"> · {count(meta.counts[cohort])} scored stocks</span>:null}</span>
-          {meta&&<span className="sr-fold-line">Model · {meta.lineage.year} fold, trained through {day(meta.lineage.calendar_training_end)}</span>}</div><span>{disclaimer}</span></div>
+          {meta&&<span className="sr-fold-line">Model built · {indiaTime(meta.lineage.model_built_at)}</span>}</div><span>{disclaimer}</span></div>
         {(meta?.refresh?.warning || metaRequest.error) &&
           <div className="sr-refresh-warning" role="status">
             {meta?.refresh?.warning ?? 'Unable to confirm data freshness.'} {asOf && <>Showing saved rankings from <strong>{day(asOf)}</strong>.</>}
@@ -186,7 +181,7 @@ export default function Dashboard() {
         <footer className="sr-footer">
           <span>{disclaimer}</span>
           <span>Rankings as of {day(asOf)} · Pilot {day(meta?.sources.find(s=>s.label==='Pilot headlines')?.as_of)}</span>
-          {meta&&<span>Model · {meta.lineage.year} fold, trained through {day(meta.lineage.calendar_training_end)}</span>}
+          {meta&&<span>Model built · {indiaTime(meta.lineage.model_built_at)}</span>}
           <span title={meta?.manifest_hash}>Build {meta?.build_commit.slice(0,8) || '—'} · Manifest {meta?.manifest_hash.slice(0,10) || '—'}</span>
         </footer>
       </div>

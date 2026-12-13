@@ -148,6 +148,10 @@ class DashboardStore:
                     self.source_state=self._source_state(manifest['sources'])
                     if any(digest(self._source_path(name))!=info['sha256'] for name,info in manifest['sources'].items()):
                         raise DashboardUnavailable('A saved research source failed its checksum check.')
+                    model_manifest=manifest.get('refresh',{}).get('model_manifest')
+                    if model_manifest in manifest['sources']:
+                        model=json.loads(self._source_path(model_manifest).read_text())
+                        manifest['lineage']['model_built_at']=model.get('built_at')
                     if self._signature()!=state or self._source_state(manifest['sources'])!=self.source_state:
                         raise DashboardUnavailable('The dashboard bundle changed during verification.')
                     if not manifest['artifacts']['rankings_latest.json']['rows']:

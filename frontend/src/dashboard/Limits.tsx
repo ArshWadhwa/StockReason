@@ -1,6 +1,6 @@
 import {ArrowRight} from 'lucide-react'
 import {useData} from './client'
-import {count, day, fixed, inr, pct, signed} from './format'
+import {count, day, fixed, indiaTime, inr, pct, signed} from './format'
 import {ErrorState, Explain, InfoTip, Kpi, Loading, PageTitle, Panel, Pill} from './ui'
 import {useDashboard} from './context'
 import type {Limits as LimitsData} from './types'
@@ -29,7 +29,7 @@ export default function Limits() {
       <Panel title="How the ranking is built" tools={<InfoTip source={walk} label="Walk-forward lineage" definition="Expanding annual folds with a 21-session embargo and realization-date label purging."/>}>
         <ol className="sr-flow">{steps.map(([name,note],i)=><li key={name}><strong>{name}</strong><small>{note}</small>{i<steps.length-1&&<ArrowRight size={15}/>}</li>)}</ol>
         <p>Evaluation advances by year. Training targets must be realized before each fold, with a 21-session embargo. Market volatility and ownership inputs use rebuilt dated joins. Extra-data trials include permutations within the same score date.</p>
-        {meta&&<p className="sr-helper">{meta.lineage.year} fold · latest fitted observation {day(meta.lineage.last_fit_observation)} · training cutoff {day(meta.lineage.calendar_training_end)}</p>}
+        {meta&&<p className="sr-helper">Model built {indiaTime(meta.lineage.model_built_at)} · latest fitted observation {day(meta.lineage.last_fit_observation)} · training cutoff {day(meta.lineage.calendar_training_end)}</p>}
       </Panel>
       <Panel title="Feature coverage" sub="Physical columns, populated columns and actual model inputs describe different things."
         tools={<InfoTip source="feature_registry.json" label="Feature registry" definition="Registered names from the registry, physical columns and non-null counts from the canonical parquet."/>}>

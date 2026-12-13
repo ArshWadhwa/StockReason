@@ -15,7 +15,7 @@ export type Meta = {
   sources: SourceAge[]; counts: Record<string, number>; fields: Record<string, Field>
   build_commit: string; manifest_hash: string; built_at: string
   thresholds: {fresh: number; aging: number}
-  lineage: { model: string; year: number; calendar_training_end: string; last_fit_observation: string; embargo_starts: string; horizon: number }
+  lineage: { model: string; model_built_at?: string | null; year: number; calendar_training_end: string; last_fit_observation: string; embargo_starts: string; horizon: number }
   prices: { first: string; last: string; rows: number }
   refresh?: RefreshStatus
 }
