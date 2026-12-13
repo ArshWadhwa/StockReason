@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StockReason Risk Research</title>
+<style>
+:root { color-scheme:dark; --base:#111927; --panel:#1a2536; --ink:#e8eff9; --sub:#afbdd1; --line:#39495f; --accent:#8cb9f1; --amber:#ffdd9d; font-family:system-ui,sans-serif; color:var(--ink); background:var(--base); }
+* { box-sizing:border-box; }
+body { margin:0; font-size:15px; line-height:1.55; }
+main { width:min(1120px, calc(100% - 32px)); margin:48px auto; }
+header { border-bottom:1px solid var(--line); padding-bottom:20px; }
+h1,h2,p { margin:0 0 8px; }
+h1 { font-size:clamp(2rem,5vw,3.5rem); line-height:1.10; letter-spacing:-.04em; }
+h2 { font-size:1.25rem; }
+p,small { color:var(--sub); }
+.tag { color:var(--accent); }
+.badge { color:var(--amber); background:#433825; display:inline-block; padding:1px 8px; border-radius:5px; font-size:.8rem; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr)); gap:12px; margin:24px 0; }
+article, section { border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:18px; }
+article h2 { font-size:1.01rem; }
+article p { font-size:.9rem; }
+label { display:block; color:var(--sub); }
+input,select,button { background:var(--base); color:var(--ink); border:1px solid var(--line); border-radius:5px; padding:8px; font:inherit; }
+.controls { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin:12px 0; }
+input:focus-visible,select:focus-visible,button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.scroll { overflow:auto; }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; min-width:670px; text-align:right; }
+td,th { padding:10px; border-bottom:1px solid var(--line); }
+th:first-child,td:first-child { text-align:left; }
+.foot { color:var(--sub); display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; }
+#portfolio { margin-top:20px; }
+.chart { display:grid; grid-template-columns:minmax(140px,240px) 1fr 76px; gap:10px; align-items:center; }
+.chart .track { height:10px; background:var(--line); border-radius:4px; }
+.chart i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="tag">StockReason · Private research</p>
+<h1>Stock risk and market activity</h1>
+<p>Saved market session <strong id="session"></strong>. Research preview.</p>
+</header>
+<div class="grid">
+<article><h2>Settlement delivery share</h2><p id="delivery"></p></article>
+<article><h2>Future volatility ranking</h2><p id="risk"></p></article>
+<article><h2>High-impact liquidity</h2><p>Model estimate that the next 21 sessions fall in the high-impact group. This view shows the probability directly.</p></article>
+<article><h2>Downside floor</h2><span class="badge">Forward validation</span><p>Raw 10th-percentile estimate of 21-session return. Outcome tracking is in progress.</p></article>
+</div>
+<section aria-labelledby="scores"><h2 id="scores">Stock scores</h2>
+<div class="controls">
+<label>Find a ticker <input id="search" type="search" autocomplete="off"></label>
+<label>Sort by <select id="sort"><option value="risk">Highest volatility</option><option value="symbol">Ticker</option><option value="delivery">Highest delivery likelihood</option><option value="liquidity">Highest liquidity impact</option><option value="downside">Lowest downside floor</option></select></label>
+</div>
+<div class="scroll" tabindex="0" aria-label="Scrollable stock scores">
+<table><thead><tr><th scope="col">Ticker</th><th scope="col">Delivery probability</th><th scope="col">Volatility rank</th><th scope="col">Liquidity impact probability</th><th scope="col">Downside floor</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<div class="foot"><span id="counts" aria-live="polite"></span><div><button id="prev" type="button">Previous</button> <button id="next" type="button">Next</button></div></div>
+</section>
+<section id="portfolio" aria-labelledby="portfolio-title"><h2 id="portfolio-title">Volatility forecast error by scale</h2><p id="portfolio-text"></p><div id="chart" class="chart"></div></section>
+</main>
+<script type="application/json" id="payload">__RESEARCH_PAYLOAD__</script>
+<script>
+const data=JSON.parse(document.querySelector('#payload').textContent);
+const pct=n=>Number.isFinite(n)?(n*100).toFixed(2)+'%':'—';
+const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'});
+const get=id=>document.getElementById(id);
+get('session').textContent=date.format(new Date(data.as_of+'T00:00:00Z'));
+get('delivery').textContent='Model estimate that the next 21 sessions average at least '+data.delivery_cutoff.toFixed(2)+'% settlement delivery share.';
+get('risk').textContent='Lower rank means higher forecast daily volatility. Held-out pair accuracy was '+pct(data.risk_accuracy)+' versus '+pct(data.risk_reference)+' for trailing volatility.';
+get('portfolio-text').textContent='Descriptive comparison on '+data.portfolio_windows+' held-out windows for random equal-weight 10-stock portfolios. Shown in percentage points of daily volatility.';
+const maximum=Math.max(...data.portfolio_errors)*1.1;
+for (const [i,label] of ['Single-stock forecast','Portfolio with sample covariance','Portfolio with shrunk covariance'].entries()) {
+  const span=document.createElement('span'); span.textContent=label;
+  const track=document.createElement('div'); track.className='track'; track.setAttribute('aria-hidden','true');
+  const bar=document.createElement('i'); bar.style.width=(data.portfolio_errors[i]/maximum*100)+'%'; track.append(bar);
+  const number=document.createElement('strong'); number.textContent=(data.portfolio_errors[i]*100).toFixed(2)+' pp';
+  get('chart').append(span,track,number);
+}
+let page=0;
+const pageSize=25;
+function render() {
+  const query=get('search').value.trim().toUpperCase();
+  const sort=get('sort').value;
+  const multiplier=sort==='liquidity'||sort==='delivery'?-1:1;
+  const available=data.rows.filter(r=>r.symbol.includes(query));
+  available.sort((a,b)=>{
+    const alpha=a.symbol.localeCompare(b.symbol);
+    if(sort==='symbol')return alpha;
+    if(!Number.isFinite(a[sort]))return Number.isFinite(b[sort])?1:alpha;
+    if(!Number.isFinite(b[sort]))return -1;
+    return multiplier*(a[sort]-b[sort])||alpha;
+  });
+  const start=page*pageSize;
+  const visible=available.slice(start,start+pageSize);
+  const fragment=document.createDocumentFragment();
+  for(const row of visible) {
+    const tr=document.createElement('tr');
+    for(const [i,value] of [row.symbol,pct(row.delivery),row.risk?row.risk+' / '+data.risk_count:'—',pct(row.liquidity),pct(row.downside)].entries()) {
+      const cell=document.createElement(i===0?'th':'td');
+      if(i===0)cell.scope='row';
+      cell.textContent=value; tr.append(cell);
+    }
+    fragment.append(tr);
+  }
+  get('rows').replaceChildren(fragment);
+  get('counts').textContent=available.length?(start+1)+'–'+(start+visible.length)+' of '+available.length+' stocks':'No matching ticker';
+  get('prev').disabled=page===0; get('next').disabled=start+pageSize>=available.length;
+}
+get('search').addEventListener('input',()=>{page=0;render()});
+get('sort').addEventListener('change',()=>{page=0;render()});
+get('prev').addEventListener('click',()=>{page--;render()});
+get('next').addEventListener('click',()=>{page++;render()});
+render();
+</script>
+</body>
+</html>

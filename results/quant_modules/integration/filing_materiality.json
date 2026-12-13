@@ -1,0 +1,129 @@
+{
+  "passed": false,
+  "split": {
+    "train": {
+      "rows": 71864,
+      "filing_first": "2024-02-01",
+      "filing_last": "2025-06-18",
+      "outcome_sessions": 342,
+      "last_outcome_end": "2025-06-23",
+      "event_rate": 0.12362239786262941
+    },
+    "calibration": {
+      "rows": 21746,
+      "filing_first": "2025-07-01",
+      "filing_last": "2025-11-30",
+      "outcome_sessions": 104,
+      "last_outcome_end": "2025-12-03",
+      "event_rate": 0.12521843097581165
+    },
+    "test": {
+      "rows": 46731,
+      "filing_first": "2026-01-01",
+      "filing_last": "2026-11-18",
+      "outcome_sessions": 218,
+      "last_outcome_end": "2026-11-23",
+      "event_rate": 0.13421497507008195
+    }
+  },
+  "quality": {
+    "raw_filings": 517737,
+    "usable_timestamps_and_categories": 514859,
+    "unique_symbol_windows": 208900,
+    "invalid_or_unverified_identity": 59738,
+    "action_windows_among_matched_identities": 2383,
+    "eligible_outcomes_before_split_embargo": 146336
+  },
+  "metrics": {
+    "market_only": {
+      "rows": 46731,
+      "positive_rate": 0.13421497507008195,
+      "accuracy": 0.5887098499925103,
+      "macro_f1": 0.4936825719464374,
+      "roc_auc": 0.6102605435062505,
+      "pr_auc": 0.17445798809810562,
+      "precision_top_5pct": 0.1728712023962345,
+      "recall_top_5pct": 0.06441326530612244,
+      "brier": 0.11644038899079419,
+      "brier_skill": -0.000898022515552821,
+      "transition_rows": 10115,
+      "transition_accuracy": 0.4954028670291646,
+      "threshold": 0.13,
+      "alerts": 20214,
+      "positive_f1": 0.27433361020916713
+    },
+    "category_and_market": {
+      "rows": 46731,
+      "positive_rate": 0.13421497507008195,
+      "accuracy": 0.7235453981297212,
+      "macro_f1": 0.5628308818592295,
+      "roc_auc": 0.6541458231241655,
+      "pr_auc": 0.22018971361083756,
+      "precision_top_5pct": 0.3072314933675653,
+      "recall_top_5pct": 0.11447704081632654,
+      "brier": 0.11342089720165018,
+      "brier_skill": 0.025056917921782218,
+      "transition_rows": 10115,
+      "transition_accuracy": 0.5243697478991597,
+      "threshold": 0.16,
+      "alerts": 12125,
+      "positive_f1": 0.29776594009892915
+    },
+    "text_and_metadata": {
+      "rows": 46731,
+      "positive_rate": 0.13421497507008195,
+      "accuracy": 0.7288523678072372,
+      "macro_f1": 0.5610361405880709,
+      "roc_auc": 0.6527217939608553,
+      "pr_auc": 0.2247280229983734,
+      "precision_top_5pct": 0.3243474540008558,
+      "recall_top_5pct": 0.12085459183673469,
+      "brier": 0.11445709299891507,
+      "brier_skill": 0.016149988518588954,
+      "transition_rows": 10115,
+      "transition_accuracy": 0.5345526445872467,
+      "threshold": 0.18,
+      "alerts": 11565,
+      "positive_f1": 0.2896226943992824
+    },
+    "calibrated_persistence": {
+      "rows": 46731,
+      "positive_rate": 0.13421497507008195,
+      "accuracy": 0.13421497507008195,
+      "macro_f1": 0.11833292455144048,
+      "roc_auc": 0.5122568593155026,
+      "pr_auc": 0.13756646919684248,
+      "precision_top_5pct": 0.1608900299529311,
+      "recall_top_5pct": 0.05994897959183673,
+      "brier": 0.11633591671821375,
+      "brier_skill": 0.0,
+      "transition_rows": 10115,
+      "transition_accuracy": 0.532377656945131,
+      "threshold": 0.11,
+      "alerts": 46731,
+      "positive_f1": 0.23666584910288097
+    },
+    "train_prevalence": {
+      "rows": 46731,
+      "positive_rate": 0.13421497507008195,
+      "accuracy": 0.13421497507008195,
+      "macro_f1": 0.11833292455144048,
+      "roc_auc": 0.5,
+      "pr_auc": 0.13421497507008195,
+      "precision_top_5pct": 0.1339323919554985,
+      "recall_top_5pct": 0.049904336734693876,
+      "brier": 0.11631351822891507,
+      "brier_skill": 0.00019253288176623862,
+      "transition_rows": 10115,
+      "transition_accuracy": 0.532377656945131,
+      "threshold": 0.12,
+      "alerts": 46731,
+      "positive_f1": 0.23666584910288097
+    }
+  },
+  "strongest_brier_baseline": "category_and_market",
+  "paired_brier_skill_95": [
+    -0.014688716648196825,
+    -0.004684981820648594
+  ]
+}
