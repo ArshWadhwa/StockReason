@@ -1,0 +1,17 @@
+{
+  "available_through": "2026-12-11",
+  "receipts": [
+    {
+      "as_of": "2026-12-11",
+      "status": "pending",
+      "receipt_sha256": "454dff90e5c714626062c17aecbd437a20fb3ad742ed4e3ae7e5464b21abef58",
+      "end_session": null,
+      "scored_rows": {
+        "liquidity": 1273,
+        "downside": 1236
+      }
+    }
+  ],
+  "non_overlapping_matured_windows": 0,
+  "minimum_windows_for_review": 6
+}
