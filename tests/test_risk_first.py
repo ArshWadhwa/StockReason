@@ -54,3 +54,29 @@ def test_real_risk_first_routes(monkeypatch):
     ledger = client.get("/api/v2/risk-forward").json()["data"]
     assert ledger["summary"]["non_overlapping_matured_windows"] == 0
     assert ledger["summary"]["first_receipt_at_ist"].startswith("2026-12-13T19:24")
+
+def test_search_fund_definition_warning_and_frozen_weights(monkeypatch):
+    folder = os.getenv("STOCKREASON_TEST_REAL_RISK_LEDGER")
+    if not folder:
+        pytest.skip("Requires a verified accepted risk ledger")
+    from api.main import app
+    monkeypatch.setenv("STOCKREASON_RISK_LEDGER", folder)
+    client = TestClient(app)
+    search = client.get("/api/v2/search-index")
+    assert search.headers["content-encoding"] == "gzip"
+    assert int(search.headers["content-length"]) < 60000
+    index = search.json()["data"]
+    assert len(index) == 1284 and set(index[0]) == {"symbol","name","liquid","close","quintile","instrument","has_warning"}
+    liquid = client.get("/api/v2/risk-screener?cohort=liquid").json()["data"]
+    assert liquid["hidden_liquid_debt_count"] == 4
+    assert liquid["all_fund_count"] == 5
+    assert liquid["median_raw_return_floor"] < 0
+    stock = client.get("/api/v2/stocks/INTERARCH").json()["data"]
+    assert sorted(stock["volatility_warning"]["affected_modules"]) == ["downside_floor","liquidity","model_rank","volatility"]
+    assert any(r["date"] < stock["rank_history_warning_from"] for r in stock["history"])
+    assert any(r["type"] == "split" for r in stock["corporate_actions"])
+    forward = client.get("/api/v2/risk-forward").json()["data"]
+    assert len(forward["modules"]) == 11 and len(forward["receipts"][-1]["modules"]) == 9
+    assert not forward["modules"]["delivery_churn"]["reusable_frozen_weights"]
+    assert forward["modules"]["raw_downside_floor"]["reusable_frozen_weights"]
+    assert forward["snapshot_matched"] and len(forward["current_receipt_sha256"]) == 64

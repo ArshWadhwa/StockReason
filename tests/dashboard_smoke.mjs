@@ -32,7 +32,7 @@ try {
   const [tab] = await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json())
   socket = new WebSocket(tab.webSocketDebuggerUrl)
   await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true})})
-  const waiting=new Map(), errors=[]
+  const waiting=new Map(), errors=[], network=[]
   let next=0
   function call(method,params={}) {
     return new Promise((resolve,reject)=>{
@@ -53,6 +53,7 @@ try {
     }
     if(msg.method==='Fetch.requestPaused') {
       const p=msg.params
+      if(p.request.url.startsWith(app.origin+'/api/v2/'))network.push(p.request.url.slice(app.origin.length))
       const external=!p.request.url.startsWith(app.origin+'/') && !/^(?:data|blob):/.test(p.request.url)
       void call(external?'Fetch.failRequest':'Fetch.continueRequest',{
         requestId:p.requestId,...(external?{errorReason:'BlockedByClient'}:{})
@@ -61,6 +62,12 @@ try {
   })
   await call('Runtime.enable')
   await call('Page.enable')
+  await call('Page.addScriptToEvaluateOnNewDocument',{source:`{
+    const original=window.setInterval, clear=window.clearInterval
+    window.__smokeIntervals=new Map()
+    window.setInterval=(callback,delay,...args)=>{const id=original(callback,delay,...args);window.__smokeIntervals.set(id,{callback,delay});return id}
+    window.clearInterval=id=>{window.__smokeIntervals.delete(id);clear(id)}
+  }`})
   await call('Fetch.enable',{patterns:[{urlPattern:'*'}]})
   const evalJs=async expression=>{
     const result=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true})
@@ -81,56 +88,95 @@ try {
     const {data}=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
     await writeFile(join(shots,name+'.png'),Buffer.from(data,'base64'))
   }
-  const clickLabel=async label=>assert.equal(await evalJs(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(label)})?.click() ?? (document.body.innerText.includes(${JSON.stringify(label)}))`),true)
-  await resize(1440,1000)
-  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'reduce'}]})
-  await go('/','Daily ranking overview','Highest relative rank')
-  await screenshot('01-overview')
-  const ranking=await evalJs("fetch('/api/v2/rankings').then(r=>r.json())")
-  const stock=ranking.data.rows.find(r=>r.liquid)
-  const top=ranking.data.rows[0]
-  assert.ok(top?.symbol && stock?.symbol)
-  await go('/rankings','Rankings',top.symbol)
-  assert.ok(await evalJs('document.querySelectorAll(".sr-virtual-table tbody tr[data-index]").length < 40'))
-  await screenshot('02-rankings')
-  await clickLabel('Liquid 400')
-  await wait(()=>evalJs('document.querySelector(".sr-rank-summary")?.textContent.includes("400 stocks")'),'liquid cohort')
-  await clickLabel('Q5')
-  assert.ok(await evalJs('location.search.includes("quintiles=5") && location.search.includes("universe=liquid")'))
-  await clickLabel('Symbol')
-  assert.equal(await evalJs('document.querySelector("th[aria-sort=ascending]").textContent.trim().startsWith("Symbol")'),true)
+  const clickLabel=async label=>{
+    const found=await evalJs(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(label)}))?.outerHTML`)
+    assert.ok(found,label)
+    await evalJs(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(label)})).click()`)
+  }
+  const pages=[
+    ['home','/','Know the risk before you pick the stock.','Stock shortlists'],
+    ['stocks-summary','/stocks?universe=liquid&view=Summary','Stocks','396 listings'],
+    ['stocks-risk','/stocks?universe=liquid&view=Risk','Stocks','Recent daily move (20d)'],
+    ['stock-tcs','/stocks/TCS?universe=full',null,'Compared with other stocks'],
+    ['stock-interarch','/stocks/INTERARCH?universe=full',null,'Split boundary'],
+    ['track','/track-record','How have the estimates done?','Return ranking evidence'],
+    ['how','/how-it-works','How it works','Glossary'],
+    ...['Data health','Snapshot and lineage','Forward ledger'].map((tab,i)=>['dev-'+i,'/developer?dev=1','Developer','Active production feeds',tab]),
+  ]
+  async function ready(path,heading,marker) {
+    await call('Page.navigate',{url:new URL(path,app).href})
+    await wait(()=>evalJs(`document.querySelector('h1') && (${heading ? `document.querySelector('h1').textContent===${JSON.stringify(heading)}` : 'true'}) && document.body.innerText.includes(${JSON.stringify(marker)}) && !document.querySelector('main [role="status"].loading')`),path+' '+marker)
+    assert.equal(await evalJs("document.querySelectorAll('main [role=alert]').length"),0,path)
+  }
+  for (const theme of ['light','dark']) {
+    for (const width of [1440,360]) {
+      await resize(width,980,width===360)
+      await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme},{name:'prefers-reduced-motion',value:'reduce'}]})
+      for(const [key,path,heading,marker,tab] of pages){
+        await ready(path,heading,marker)
+        if(tab&&tab!=='Data health'){
+          await clickLabel(tab)
+          await wait(()=>evalJs(`document.body.innerText.includes(${JSON.stringify(tab==='Forward ledger'?'Snapshot hash verification':'Manifest SHA-256')})`),tab)
+        }
+        const overflow=await evalJs('document.documentElement.scrollWidth-innerWidth')
+        assert.ok(overflow<=1,key+' '+theme+' '+width+' overflow '+overflow)
+        if(key==='stock-interarch'){
+          await wait(()=>evalJs('!!document.querySelector(".rankTrace")'), 'verified pre-split rank trace')
+          const check=await evalJs('({warning:[...document.querySelectorAll(".riskDossier article")].slice(0,3).every(x=>x.textContent.includes("Under review")), ranks:!!document.querySelector(".rankTrace"), count:document.querySelectorAll(".historicalChart svg:last-of-type circle").length, liquid:[...document.querySelectorAll("main button")].some(b=>b.disabled&&b.title.includes("Not in Top 400"))})')
+          assert.ok(check.warning&&check.ranks&&check.count>0&&check.liquid,JSON.stringify(check))
+        }
+        await screenshot(key+'-'+theme+'-'+width)
+      }
+      console.log(theme,width,'10 views')
+    }
+  }
+  await resize(1440,980)
+  for(const cohort of ['liquid','full']){
+    await ready('/?dev=0&universe='+cohort,'Know the risk before you pick the stock.','Stock shortlists')
+    const links=await evalJs(`[...document.querySelectorAll('a[data-expected]')].map(a=>({to:a.getAttribute('href'),n:+a.dataset.expected}))`)
+    await clickLabel('Delivery breakout watch')
+    links.push(...await evalJs(`[...document.querySelectorAll('a[data-expected]')].filter(a=>a.textContent.includes('See all matching')).map(a=>({to:a.getAttribute('href'),n:+a.dataset.expected}))`))
+    for(const link of links){
+      await ready(link.to,'Stocks',link.n?'Showing':'No stocks match')
+      if(!link.n)continue
+      const result=await evalJs(`(async()=>{
+        const expected=Number(document.querySelector('.pager')?.dataset.rowCount)
+        let blob
+        const old=URL.createObjectURL, click=HTMLAnchorElement.prototype.click
+        URL.createObjectURL=value=>{blob=value;return 'blob:local-csv'}
+        HTMLAnchorElement.prototype.click=function(){}
+        try { [...document.querySelectorAll('button')].find(b=>/CSV/.test(b.textContent)).click() }
+        finally { URL.createObjectURL=old; HTMLAnchorElement.prototype.click=click }
+        return {expected,rows:(await blob.text()).split(String.fromCharCode(13,10)).length-1}
+      })()`)
+      assert.deepEqual(result,{expected:link.n,rows:link.n},link.to)
+    }
+    console.log(cohort,links.length,'Home links and CSV parity')
+  }
+  await ready('/how-it-works?dev=0','How it works','Glossary')
+  const cursor=network.length
   await evalJs('dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true,cancelable:true}))')
-  await wait(()=>evalJs('Boolean(document.querySelector("dialog[open]"))'),'keyboard search')
-  await evalJs('document.querySelector("dialog button").click()')
-  await go('/stocks/'+encodeURIComponent(stock.symbol),stock.symbol,'Profile versus universe')
-  await screenshot('03-stock')
-  await clickLabel('3M')
-  await wait(()=>evalJs('document.querySelector(".sr-series input")?.max < 120'),'chart range')
-  const pilot=await evalJs("fetch('/api/v2/risk').then(r=>r.json())")
-  const pilotSymbol=pilot.data.intervals.find(i=>ranking.data.rows.find(j=>j.symbol===i.symbol&&j.liquid))?.symbol
-  assert.ok(pilotSymbol)
-  await go('/stocks/'+encodeURIComponent(pilotSymbol),pilotSymbol,'Stock research archive')
-  await clickLabel('News & sentiment')
-  await wait(()=>evalJs('document.body.innerText.includes("Pilot news ends")'),'pilot news attribution')
-  await go('/evidence','Ranking evidence','Basket win rates')
-  await screenshot('04-evidence')
-  await clickLabel('Deciles')
-  await wait(()=>evalJs('document.body.innerText.includes("D10 the highest")'),'decile chart')
-  await evalJs("[...document.querySelectorAll('h2')].find(n=>n.textContent==='Basket win rates').scrollIntoView()")
-  await screenshot('08-evidence-baskets')
-  await go('/risk','Risk profile','Pilot 21-session intervals')
-  await screenshot('05-risk')
-  await go('/methodology','Methodology & limits','Dataset trials')
-  await screenshot('06-methodology')
-  await resize(360,800,true)
-  await go('/','Daily ranking overview','Current rank distribution')
-  assert.ok(await evalJs('document.documentElement.scrollWidth <= innerWidth + 1'))
-  assert.ok(await evalJs('document.querySelector(".sr-mobile-brand").getBoundingClientRect().right < document.querySelector(".sr-search-toggle").getBoundingClientRect().left'))
-  await evalJs(`document.querySelector('[aria-label="Switch color theme"]').click()`)
-  await wait(()=>evalJs('document.querySelector(".sr-shell").dataset.theme==="dark"'),'dark theme')
-  await screenshot('07-overview-mobile-dark')
+  await wait(()=>evalJs('Boolean(document.querySelector("dialog[open] input"))'),'keyboard search')
+  await evalJs('document.querySelector("dialog input").focus()')
+  await call('Input.insertText',{text:'TCS'})
+  await wait(()=>evalJs('document.querySelector("#results")?.textContent.includes("TCS")'),'ticker result')
+  const search=network.slice(cursor)
+  assert.ok(search.includes('/api/v2/search-index'))
+  assert.ok(!search.some(p=>p.includes('/rankings')||p.includes('/risk-screener')),JSON.stringify(search))
+  await ready('/stocks?universe=liquid','Stocks','396 listings')
+  const poll=network.length
+  await evalJs('window.dispatchEvent(new Event("focus"))')
+  await sleep(1200)
+  const requests=network.slice(poll)
+  assert.deepEqual([...new Set(requests)].sort(),['/api/v2/meta','/api/v2/risk-forward'])
+  const tick=network.length
+  const timer=await evalJs(`[...window.__smokeIntervals.values()].filter(x=>x.delay===60000).map(x=>{x.callback();return x.delay})`)
+  assert.deepEqual(timer,[60000])
+  await sleep(1200)
+  assert.deepEqual([...new Set(network.slice(tick))].sort(),['/api/v2/meta','/api/v2/risk-forward'])
   assert.deepEqual(errors,[])
-  console.log('Browser checked six routes, saved-data charts, liquid persistence, filters, sorting, virtual rows, keyboard search, pilot news, mobile width and dark theme; no console errors.')
+  console.log('Passed search-only API, focus polling, snapshot views, split history, responsive widths and CSV checks.')
+
 } finally {
   socket?.close()
   chrome.kill('SIGTERM')

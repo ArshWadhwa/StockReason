@@ -120,7 +120,7 @@ def test_11_dec_accepted_dashboard_contract(monkeypatch):
         "daily_rms_return", "raw_return_floor", "volatility_rank", "breakout_watch", "volume_ratio", "missing_lookback"}
     assert all(math.isfinite(v) for row in data["rows"] for v in row.values() if isinstance(v, (int, float)))
     text = "\n".join((dashboard.ROOT / "frontend/src/dashboard" / name).read_text()
-                     for name in ("RiskModules.tsx", "RiskFirst.tsx"))
+                     for name in ("RiskModules.tsx", "Stock.tsx", "display.ts"))
     assert "Retrospective historical diagnostic" in text and "delivered versus intraday-netted turnover" in text
     assert "Insufficient trailing lookback history" in text
     json.dumps(data, allow_nan=False)
