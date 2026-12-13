@@ -31,6 +31,19 @@ export function useData<T>(path: string) {
     return () => {active=false}
   },[path,revision])
   useEffect(() => {
+    if (!path.startsWith('/risk-modules?')) return
+    const recheck = () => {
+      cache.delete(path)
+      setRevision(n => n + 1)
+    }
+    const timer = window.setInterval(recheck, 60000)
+    window.addEventListener('focus', recheck)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', recheck)
+    }
+  },[path])
+  useEffect(() => {
     if (path !== '/meta') return
     let active = true
     const check = async () => {

@@ -1,3 +1,4 @@
+import {RiskEvidence} from './RiskModules'
 import {useState} from 'react'
 import {Bars} from './charts'
 import {useData} from './client'
@@ -88,5 +89,6 @@ export default function Evidence() {
           </tr>)}</tbody></table></div>}
       </Panel>
     </>}
+    <RiskEvidence mode="evidence"/>
   </>
 }

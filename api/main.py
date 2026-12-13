@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from src.utils.calendar import parse_observation_date
 
 from api.dashboard import DashboardUnavailable, active_dashboard, dashboard_store, router as dashboard_router
+from api.risk_modules import router as risk_modules_router
 from api.data_hub import StockReasonDataHub
 from api.service import StockReasonAPIService
 from src.utils.config import RESULTS_FIGURES_DIR
@@ -57,6 +58,7 @@ app = FastAPI(
 
 app.state.dashboard_store = dashboard_store
 app.include_router(dashboard_router)
+app.include_router(risk_modules_router)
 
 # Enable CORS for Frontend
 app.add_middleware(

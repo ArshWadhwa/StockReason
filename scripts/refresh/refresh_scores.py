@@ -5,6 +5,8 @@ from datetime import UTC, date, datetime
 from hashlib import file_digest
 import re
 import json
+import os
+import subprocess
 from pathlib import Path
 import sys
 from uuid import uuid4
@@ -154,6 +156,14 @@ if __name__=='__main__':
         result=validate(ROOT,args.validate_stage)
     elif args.refresh:
         result=refresh_pipeline(ROOT,PublicSources())
+        if result['status']=='published' and os.environ.get('STOCKREASON_RISK_INPUTS'):
+            try:
+                child=subprocess.run(['/bin/sh', str(ROOT/'scripts/quant_integration/run_daily_risk_ledger.sh')],
+                                     cwd=ROOT, check=False)
+                result['risk_ledger']={'status':'completed' if child.returncode==0 else 'unavailable',
+                                       'exit_code':child.returncode}
+            except OSError:
+                result['risk_ledger']={'status':'unavailable'}
     else:
         result=run(ROOT,PublicSources(),download=args.download)
     print(json.dumps(result,indent=2,default=str))

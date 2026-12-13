@@ -1,0 +1,8 @@
+.sr-risk-table-tools { display:flex; align-items:center; gap:.75rem; justify-content:space-between; flex-wrap:wrap; margin:.65rem 0; }
+.sr-risk-table-tools input { font:inherit; color:inherit; background:transparent; border:1px solid currentColor; border-radius:4px; padding:.35rem .5rem; max-width:10rem; }
+.sr-risk-sort { text-align:left; background:none; border:0; padding:0; color:inherit; font:inherit; cursor:pointer; }
+.sr-risk-meter { display:inline-grid; gap:.25rem; white-space:nowrap; }
+.sr-risk-meter meter { width:6rem; accent-color:currentColor; }
+.sr-risk-source { display:grid; gap:.2rem; margin:.35rem 0 .65rem; font-size:.75rem; }
+.sr-risk-source code, .sr-risk-evidence code { overflow-wrap:anywhere; white-space:normal; }
+.sr-risk-evidence td { min-width:13rem; }

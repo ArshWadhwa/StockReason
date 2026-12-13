@@ -1,0 +1,215 @@
+{
+  "source_sha256": "a36e8849894f3850fc564500c166a6a672ab409bc8c889b60032b1001e667c65",
+  "source_name": "metrics_recheck.json",
+  "modules": {
+    "delivery_churn": {
+      "metrics": {
+        "model": {
+          "brier": 0.0971962229099232,
+          "bss_vs_calibrated": 0.24724788420828903,
+          "flip_f1": 0.34964029591392004,
+          "flip_auc": 0.8625537853039877,
+          "flip_pr_auc": 0.49967283831055886,
+          "onset_recall": 0.2046802954932324,
+          "recovery_recall": 0.2863577265973254,
+          "predicted_flips": 51556
+        },
+        "persistence": {
+          "brier": 0.1524170225829165,
+          "bss_vs_calibrated": -0.18041867057212424,
+          "flip_f1": 0.0,
+          "flip_auc": 0.5,
+          "flip_pr_auc": 0.1524170225829165,
+          "onset_recall": 0.0,
+          "recovery_recall": 0.0,
+          "predicted_flips": 0
+        },
+        "calibrated_persistence": {
+          "brier": 0.12912115538552366,
+          "bss_vs_calibrated": 0.0,
+          "flip_f1": 0.0,
+          "flip_auc": 0.6594240766558358,
+          "flip_pr_auc": 0.2388350446007632,
+          "onset_recall": 0.0,
+          "recovery_recall": 0.0,
+          "predicted_flips": 0
+        }
+      },
+      "skill_block_95": [
+        0.23715003698836307,
+        0.25860583567854484
+      ],
+      "transition_counts": {
+        "onsets": 60509,
+        "recoveries": 64608
+      },
+      "spike_alone": {
+        "flags": 69581,
+        "events": 54258,
+        "matches": 54258,
+        "precision": 0.7797818369957316,
+        "recall": 1.0
+      },
+      "spike_plus_low_trailing_delivery": {
+        "flags": 50910,
+        "events": 54258,
+        "matches": 46951,
+        "precision": 0.9222353172264781,
+        "recall": 0.8653286151350953
+      },
+      "spike_plus_model": {
+        "flags": 54262,
+        "events": 54258,
+        "matches": 49422,
+        "precision": 0.9108031403191921,
+        "recall": 0.9108702864093774
+      }
+    },
+    "liquidity_regime": {
+      "metrics": {
+        "model": {
+          "brier": 0.10945334767118045,
+          "bss_vs_calibrated": 0.19711012900194913,
+          "flip_f1": 0.45117809936784914,
+          "flip_auc": 0.8330704474294497,
+          "flip_pr_auc": 0.4845296291381933,
+          "onset_recall": 0.20087091298250792,
+          "recovery_recall": 0.5790143662484089,
+          "predicted_flips": 95959
+        },
+        "persistence": {
+          "brier": 0.16307768850214072,
+          "bss_vs_calibrated": -0.19624869471780837,
+          "flip_f1": 0.0,
+          "flip_auc": 0.5,
+          "flip_pr_auc": 0.16307768850214072,
+          "onset_recall": 0.0,
+          "recovery_recall": 0.0,
+          "predicted_flips": 0
+        },
+        "logistic": {
+          "brier": 0.15376599172535055,
+          "bss_vs_calibrated": -0.12794318206825284,
+          "flip_f1": 0.4611817971936485,
+          "flip_auc": 0.7558367952789536,
+          "flip_pr_auc": 0.394965161627847,
+          "onset_recall": 0.21859915860949147,
+          "recovery_recall": 0.8653694611141419,
+          "predicted_flips": 178131
+        },
+        "calibrated_persistence": {
+          "brier": 0.13632423527167173,
+          "bss_vs_calibrated": 0.0,
+          "flip_f1": 0.0,
+          "flip_auc": 0.6688200448933698,
+          "flip_pr_auc": 0.270918090026734,
+          "onset_recall": 0.0,
+          "recovery_recall": 0.0,
+          "predicted_flips": 0
+        }
+      },
+      "skill_block_95": [
+        0.17878296198977842,
+        0.22436352584451588
+      ],
+      "transition_counts": {
+        "onsets": 67745,
+        "recoveries": 65988
+      }
+    },
+    "factor_r2_regime": {
+      "metrics": {
+        "model": {
+          "brier": 0.23984092373356805,
+          "bss_vs_calibrated": 0.0031321281397146405,
+          "flip_f1": 0.42914993340244717,
+          "flip_auc": 0.6106222475379334,
+          "flip_pr_auc": 0.4982084836911148,
+          "onset_recall": 0.41495812879006644,
+          "recovery_recall": 0.3419952600444138,
+          "predicted_flips": 125088
+        },
+        "persistence": {
+          "brier": 0.4032644249487675,
+          "bss_vs_calibrated": -0.6761165810977723,
+          "flip_f1": 0.0,
+          "flip_auc": 0.5,
+          "flip_pr_auc": 0.4032644249487675,
+          "onset_recall": 0.0,
+          "recovery_recall": 0.0,
+          "predicted_flips": 0
+        },
+        "calibrated_persistence": {
+          "brier": 0.24059449652639886,
+          "bss_vs_calibrated": 0.0,
+          "flip_f1": 0.0,
+          "flip_auc": 0.5070032868041952,
+          "flip_pr_auc": 0.4066810872979789,
+          "onset_recall": 0.0,
+          "recovery_recall": 0.0,
+          "predicted_flips": 0
+        }
+      },
+      "skill_block_95": [
+        -0.0545460966782854,
+        0.08181751381350524
+      ],
+      "transition_counts": {
+        "onsets": 65797,
+        "recoveries": 107174
+      }
+    },
+    "beta_regime": {
+      "metrics": {
+        "model": {
+          "brier": 0.22886650642454762,
+          "bss_vs_calibrated": 0.02841926005487827,
+          "flip_f1": 0.34906339909365186,
+          "flip_auc": 0.6260548286650031,
+          "flip_pr_auc": 0.48271883701245466,
+          "onset_recall": 0.3492855294557373,
+          "recovery_recall": 0.1964733329716239,
+          "predicted_flips": 81236
+        },
+        "persistence": {
+          "brier": 0.3770268600484465,
+          "bss_vs_calibrated": -0.6005489024486015,
+          "flip_f1": 0.0,
+          "flip_auc": 0.5,
+          "flip_pr_auc": 0.3770268600484465,
+          "onset_recall": 0.0,
+          "recovery_recall": 0.0,
+          "predicted_flips": 0
+        },
+        "vasicek": {
+          "brier": 0.4148981062045523,
+          "bss_vs_calibrated": -0.761319361778017,
+          "flip_f1": 0.21719986451950613,
+          "flip_auc": 0.49974065000760154,
+          "flip_pr_auc": 0.37690528635958703,
+          "onset_recall": 0.24716080618728617,
+          "recovery_recall": 0.08134121859909935,
+          "predicted_flips": 65622
+        },
+        "calibrated_persistence": {
+          "brier": 0.23556097503278503,
+          "bss_vs_calibrated": 0.0,
+          "flip_f1": 0.0,
+          "flip_auc": 0.5085280421399196,
+          "flip_pr_auc": 0.3811090691327971,
+          "onset_recall": 0.0,
+          "recovery_recall": 0.0,
+          "predicted_flips": 0
+        }
+      },
+      "skill_block_95": [
+        -0.01445473938154278,
+        0.08315700355048058
+      ],
+      "transition_counts": {
+        "onsets": 69562,
+        "recoveries": 92155
+      }
+    }
+  }
+}

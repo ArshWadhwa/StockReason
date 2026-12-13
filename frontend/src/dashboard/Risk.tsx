@@ -1,3 +1,4 @@
+import {RiskModules, RiskEvidence} from './RiskModules'
 import {Bars} from './charts'
 import {useData} from './client'
 import {cohortName, count, day, pct} from './format'
@@ -43,5 +44,7 @@ export default function Risk() {
         </table></div>}
       </Panel>
     </>}
+    <RiskModules/>
+    <RiskEvidence mode="portfolio"/>
   </>
 }

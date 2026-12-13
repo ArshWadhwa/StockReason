@@ -1,3 +1,4 @@
+import {RiskEvidence} from './RiskModules'
 import {ArrowRight} from 'lucide-react'
 import {useData} from './client'
 import {count, day, fixed, indiaTime, inr, pct, signed} from './format'
@@ -82,5 +83,6 @@ export default function Limits() {
         <Explain label="Glossary"><dl className="sr-glossary">{glossary.map(([term,definition])=><div key={term}><dt>{term}</dt><dd>{definition}</dd></div>)}</dl></Explain>
       </Panel>
     </>}
+    <RiskEvidence mode="methodology"/>
   </>
 }

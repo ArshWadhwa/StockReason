@@ -1,0 +1,60 @@
+{
+  "models": {
+    "models/downside/control.txt": "293dea7067296f2437b34564ae9172db96393d00c9661ad34ddaec36f0301936",
+    "models/downside/challenger.txt": "b073d54b51ed688011cbea2ff0396a3c0f378bd9bd4ba1c0c16e85be1ee0d012",
+    "models/downside/manifest.json": "d2972210098ecce7e49e46b546ff87f032e3cfd6f8b1f28ed1dcc9eaecf1b200",
+    "models/liquidity/control.txt": "2a67ec400b6e8cc6b8e7882bd496ee5a8cf2a3354bab055f64ac76086dbf1e60",
+    "models/liquidity/challenger.txt": "eff07939f0a7851ca4c96adb3be6179538a162f5aa2ece357b1ada6ef8dc9959",
+    "models/liquidity/manifest.json": "958ae4c3398df209a5da476eb6ac4811577e2bcf0449d5f1a030fb4757a07171",
+    "raw_downside_model/model.txt": "293dea7067296f2437b34564ae9172db96393d00c9661ad34ddaec36f0301936",
+    "raw_downside_model/manifest.json": "995c3bf32e24488ccafdade6b23672830c1494f75f04c65c6c0203b318fd77ba"
+  },
+  "imports": {
+    "delivery": {
+      "path": "archive/delivery.json",
+      "sha256": "8513f38294f37eb9ad445872e14944f99e9758acd83bf34d539dc97b193a78e1"
+    },
+    "risk": {
+      "path": "archive/risk.json",
+      "sha256": "4bc05e276c90caf1fd0d5199e4028f0910d33f554d2b699073f9319624b52d9d"
+    },
+    "liquidity_original": {
+      "path": "archive/liquidity_original.json",
+      "sha256": "b17f7c914a2ec63a8d9e3fd6f4551d79ed4e98d1208ade71efd0b020a26fa5e8"
+    },
+    "floor": {
+      "path": "archive/floor.json",
+      "sha256": "b2595f09dcc6a353d6f5c0dabc7cdc8edd0c4eb985baea070d4b5c47919fa07e"
+    },
+    "accuracy": {
+      "path": "archive/accuracy.json",
+      "sha256": "454dff90e5c714626062c17aecbd437a20fb3ad742ed4e3ae7e5464b21abef58"
+    },
+    "range": {
+      "path": "archive/range.json",
+      "sha256": "446d8e633ec715bbaa5a01e979f1ceb642ca9c70cb76ff983cb9d34c929a2afe"
+    },
+    "yz": {
+      "path": "archive/yz.json",
+      "sha256": "b3df9959117a97b65e1856b9334e4afb42c06db370ce8dec1670ae35f61e7caf"
+    },
+    "gap1": {
+      "path": "archive/gap1.json",
+      "sha256": "056ceca4b116695fb8124b474615092232c24cfb3650979671f406a092b3a19b"
+    },
+    "gap21": {
+      "path": "archive/gap21.json",
+      "sha256": "63bd269fce1f5c158c0943195a722e5d110f11315088a8b432b297594ad1f7a8"
+    },
+    "beta60": {
+      "path": "archive/beta60.json",
+      "sha256": "969e573aa58c53e543879d16b4efc52b545f2647a515a9952481340892f22e7c"
+    },
+    "beta126": {
+      "path": "archive/beta126.json",
+      "sha256": "e6508926c52dc6af0ffcd98d0b38da3a613f402e38392892592bb8851374bb30"
+    }
+  },
+  "canonical_sha256": "bd717815bd559aff58ed0ac9ef5ad69e4bf06dd3051c709d55036ac866305f24",
+  "gap_21d_training_threshold": 0.19767439365386963
+}
