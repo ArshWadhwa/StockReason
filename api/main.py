@@ -1,6 +1,7 @@
 """StockReason — FastAPI Production Intelligence Backend."""
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 import logging
 import os
 import time
@@ -34,7 +35,18 @@ async def lifespan(app):
         data_hub.dataset_manifest()
     except Exception:
         logger.exception("Initial dataset manifest unavailable")
-    yield
+    refresh_task = None
+    if getattr(app.state, "auto_refresh", False):
+        from scripts.refresh.automatic import run_checks
+
+        refresh_task = asyncio.create_task(run_checks(Path(__file__).resolve().parents[1]))
+    try:
+        yield
+    finally:
+        if refresh_task is not None:
+            refresh_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await refresh_task
 
 
 app = FastAPI(

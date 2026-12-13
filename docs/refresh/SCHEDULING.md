@@ -1,6 +1,17 @@
-# Optional after-close schedule
+# Automatic local refresh
 
-Schedule the refresh after 22:30 Asia/Kolkata. The free source status identifies the latest completed published session. Weekends, holidays, a late upstream release, and an already published date all take the ordinary no-new-session path. No scheduler was installed.
+Run `.venv/bin/python main.py` from the project root. The API serves the saved snapshot while its worker checks for a completed provider session. It checks at startup and at 22:30 IST on weekdays. If a ranking for that date has yet to be published, it checks again at 23:15 IST. The process must stay running. The provider's completed trading date determines whether a download is needed. Startup can catch up on sessions the process missed while stopped.
+
+Run `.venv/bin/python main.py --offline` to serve saved data with automatic downloading disabled. Launching Uvicorn directly also serves saved data with automatic refresh disabled.
+
+## What is saved for later
+
+| Saved files | Use |
+| --- | --- |
+| `data/refresh/staging/<run>/` | Downloaded market inputs and provenance for validation and replay. Accepted snapshots retain a copy. |
+| `data/refresh/features/<run>/features.parquet` | Dated model inputs used for scoring, dashboard feature values and later replay checks. The annual rollover uses held-out rows from a saved feature file to check repeatability. |
+| `results/live_scores/<run>/` | New scores, a combined history and outcomes after 21 sessions. Later publications verify earlier scores against the previous history. The dashboard uses these outputs for rankings and evidence. |
+| `data/processed/canonical_panel.parquet` | Frozen historical features and outcomes used for annual training. Refresh features are saved separately, with annual training changes handled by a separate workflow. |
 
 ## Manual invocation
 
@@ -15,7 +26,7 @@ export MPLCONFIGDIR=/tmp/stockreason-refresh-mpl
 
 Use `--check-upstream` to query metadata without downloading snapshots. Use `--download` to stage files without scoring. The full `--refresh` command requests the pinned files only when the remote status is newer than the published date. It validates the overlap, rebuilds point-in-time features, checks cutoffs and weights, scores with the saved fold, and updates the pointer only after the replacement dashboard passes source checks. Failed runs preserve the served version.
 
-A simple optional cron entry for a machine whose scheduling timezone is already Asia/Kolkata is:
+For deployments that start Uvicorn directly, a separate optional cron entry for a machine already on Asia/Kolkata time is:
 
 ```cron
 30 22 * * * cd "/Users/aryan/Documents/AI Projects/StockReason" && PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 MPLCONFIGDIR=/tmp/stockreason-refresh-mpl .venv/bin/python scripts/refresh/refresh_scores.py --refresh
