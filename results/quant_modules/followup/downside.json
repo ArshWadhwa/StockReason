@@ -1,0 +1,331 @@
+{
+  "static_additive": -0.02709079945076613,
+  "static_scaled": -0.27936236571258355,
+  "static_order": [
+    221128,
+    221128
+  ],
+  "rolling_days": 126,
+  "last_calibration": {
+    "first": "2026-05-12",
+    "last": "2026-11-09",
+    "rows": 150591,
+    "order": 135533
+  },
+  "evidence": {
+    "historical_exploratory": {
+      "span": {
+        "rows": 795704,
+        "sessions": 698,
+        "first": "2024-01-01",
+        "last": "2026-10-23"
+      },
+      "metrics": {
+        "raw": {
+          "coverage": 0.8962252294823201,
+          "pinball": 0.01975384572648625,
+          "mean_floor_width": 0.12781082927146006,
+          "median_floor_width": 0.1245333335432765,
+          "quartiles": {
+            "Q1": {
+              "rows": 238640,
+              "coverage": 0.8805648675829701
+            },
+            "Q2": {
+              "rows": 218887,
+              "coverage": 0.8903635209034799
+            },
+            "Q3": {
+              "rows": 207522,
+              "coverage": 0.9045065101531404
+            },
+            "Q4": {
+              "rows": 130655,
+              "coverage": 0.9214955416937737
+            }
+          }
+        },
+        "static_additive": {
+          "coverage": 0.8321360706996571,
+          "pinball": 0.020671497070829346,
+          "mean_floor_width": 0.10072003180939704,
+          "median_floor_width": 0.09744253409251037,
+          "quartiles": {
+            "Q1": {
+              "rows": 238640,
+              "coverage": 0.7936934294334562
+            },
+            "Q2": {
+              "rows": 218887,
+              "coverage": 0.8257000187311261
+            },
+            "Q3": {
+              "rows": 207522,
+              "coverage": 0.8522614469791154
+            },
+            "Q4": {
+              "rows": 130655,
+              "coverage": 0.8811679614251272
+            }
+          }
+        },
+        "static_scaled": {
+          "coverage": 0.825945326402783,
+          "pinball": 0.020798945827800824,
+          "mean_floor_width": 0.09628753988882235,
+          "median_floor_width": 0.09431930266941405,
+          "quartiles": {
+            "Q1": {
+              "rows": 238640,
+              "coverage": 0.8206210191082802
+            },
+            "Q2": {
+              "rows": 218887,
+              "coverage": 0.8223284160320166
+            },
+            "Q3": {
+              "rows": 207522,
+              "coverage": 0.8295168705004771
+            },
+            "Q4": {
+              "rows": 130655,
+              "coverage": 0.8360567907848915
+            }
+          }
+        },
+        "rolling_scaled": {
+          "coverage": 0.8736829273197069,
+          "pinball": 0.02099300938847714,
+          "mean_floor_width": 0.12525897705214936,
+          "median_floor_width": 0.11853381412102633,
+          "quartiles": {
+            "Q1": {
+              "rows": 238640,
+              "coverage": 0.8539096547100234
+            },
+            "Q2": {
+              "rows": 218887,
+              "coverage": 0.8687267859671886
+            },
+            "Q3": {
+              "rows": 207522,
+              "coverage": 0.8855976715721706
+            },
+            "Q4": {
+              "rows": 130655,
+              "coverage": 0.8991772224560867
+            }
+          }
+        },
+        "har_normal": {
+          "coverage": 0.9467402451162744,
+          "pinball": 0.02044986277815678,
+          "mean_floor_width": 0.16028004970627407,
+          "median_floor_width": 0.15186788306780685,
+          "quartiles": {
+            "Q1": {
+              "rows": 238640,
+              "coverage": 0.9517515923566879
+            },
+            "Q2": {
+              "rows": 218887,
+              "coverage": 0.9405446645986285
+            },
+            "Q3": {
+              "rows": 207522,
+              "coverage": 0.9438806487986816
+            },
+            "Q4": {
+              "rows": 130655,
+              "coverage": 0.9525085147908614
+            }
+          }
+        },
+        "vol60_normal": {
+          "coverage": 0.9144933291776841,
+          "pinball": 0.02035709194467679,
+          "mean_floor_width": 0.14459146420473473,
+          "median_floor_width": 0.13803844521854075,
+          "quartiles": {
+            "Q1": {
+              "rows": 238640,
+              "coverage": 0.863748742876299
+            },
+            "Q2": {
+              "rows": 218887,
+              "coverage": 0.9089210414506115
+            },
+            "Q3": {
+              "rows": 207522,
+              "coverage": 0.9436300729561203
+            },
+            "Q4": {
+              "rows": 130655,
+              "coverage": 0.9702345872718228
+            }
+          }
+        }
+      }
+    },
+    "post_october_saved_outcomes": {
+      "span": {
+        "rows": 15652,
+        "sessions": 13,
+        "first": "2026-10-26",
+        "last": "2026-11-11"
+      },
+      "metrics": {
+        "raw": {
+          "coverage": 0.9517633529261437,
+          "pinball": 0.018469633074249578,
+          "mean_floor_width": 0.129163694139808,
+          "median_floor_width": 0.12148455800122238,
+          "quartiles": {
+            "Q1": {
+              "rows": 5486,
+              "coverage": 0.955887714181553
+            },
+            "Q2": {
+              "rows": 4973,
+              "coverage": 0.9440981299014679
+            },
+            "Q3": {
+              "rows": 3304,
+              "coverage": 0.9515738498789347
+            },
+            "Q4": {
+              "rows": 1889,
+              "coverage": 0.9602964531498147
+            }
+          }
+        },
+        "static_additive": {
+          "coverage": 0.9139407104523384,
+          "pinball": 0.01751577229054472,
+          "mean_floor_width": 0.10207289468904185,
+          "median_floor_width": 0.09439375855045623,
+          "quartiles": {
+            "Q1": {
+              "rows": 5486,
+              "coverage": 0.9223477943857091
+            },
+            "Q2": {
+              "rows": 4973,
+              "coverage": 0.8960386084858234
+            },
+            "Q3": {
+              "rows": 3304,
+              "coverage": 0.9161622276029056
+            },
+            "Q4": {
+              "rows": 1889,
+              "coverage": 0.9327686606670196
+            }
+          }
+        },
+        "static_scaled": {
+          "coverage": 0.9105545617173524,
+          "pinball": 0.01756916446544459,
+          "mean_floor_width": 0.09933020520577027,
+          "median_floor_width": 0.09229806353664183,
+          "quartiles": {
+            "Q1": {
+              "rows": 5486,
+              "coverage": 0.9332847247539191
+            },
+            "Q2": {
+              "rows": 4973,
+              "coverage": 0.8954353508948321
+            },
+            "Q3": {
+              "rows": 3304,
+              "coverage": 0.9010290556900726
+            },
+            "Q4": {
+              "rows": 1889,
+              "coverage": 0.9010058231868714
+            }
+          }
+        },
+        "rolling_scaled": {
+          "coverage": 0.940646562739586,
+          "pinball": 0.018024506618986323,
+          "mean_floor_width": 0.11902954425126713,
+          "median_floor_width": 0.11110770810666395,
+          "quartiles": {
+            "Q1": {
+              "rows": 5486,
+              "coverage": 0.94896099161502
+            },
+            "Q2": {
+              "rows": 4973,
+              "coverage": 0.9310275487633219
+            },
+            "Q3": {
+              "rows": 3304,
+              "coverage": 0.9382566585956417
+            },
+            "Q4": {
+              "rows": 1889,
+              "coverage": 0.946003176283748
+            }
+          }
+        },
+        "har_normal": {
+          "coverage": 0.9780858676207513,
+          "pinball": 0.020610881466600985,
+          "mean_floor_width": 0.1635810125422938,
+          "median_floor_width": 0.15641434819249167,
+          "quartiles": {
+            "Q1": {
+              "rows": 5486,
+              "coverage": 0.9790375501275975
+            },
+            "Q2": {
+              "rows": 4973,
+              "coverage": 0.972049064950734
+            },
+            "Q3": {
+              "rows": 3304,
+              "coverage": 0.9809322033898306
+            },
+            "Q4": {
+              "rows": 1889,
+              "coverage": 0.9862361037586025
+            }
+          }
+        },
+        "vol60_normal": {
+          "coverage": 0.9601967799642218,
+          "pinball": 0.018816600558323696,
+          "mean_floor_width": 0.1368365996395274,
+          "median_floor_width": 0.1276847182969384,
+          "quartiles": {
+            "Q1": {
+              "rows": 5486,
+              "coverage": 0.9471381698869851
+            },
+            "Q2": {
+              "rows": 4973,
+              "coverage": 0.9531469937663383
+            },
+            "Q3": {
+              "rows": 3304,
+              "coverage": 0.9736682808716707
+            },
+            "Q4": {
+              "rows": 1889,
+              "coverage": 0.9931180518793012
+            }
+          }
+        }
+      }
+    }
+  },
+  "ledger": {
+    "path": "ledger/downside-20261213T105802543988Z.json",
+    "sha256": "cf33e78389490c419b6259d913df33c7870b86a6057b42ea0779197dbcbe9085",
+    "rows": 1236,
+    "captured_at": "2026-12-13T10:58:02.543988+00:00"
+  }
+}

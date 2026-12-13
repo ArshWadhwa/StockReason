@@ -1,0 +1,27 @@
+{
+  "status": "local research prototype",
+  "description": "Forecast of whether delivery share will exceed the training-period cutoff. The settlement data does not identify investor type.",
+  "as_of": "2026-12-11",
+  "train_fit_rows": 612934,
+  "fields": [
+    "settlement_delivery_heavy_probability",
+    "forward_delivery_share_cutoff_pct"
+  ],
+  "source": {
+    "lock_file": "docs/quant_modules/prototype_lock.json",
+    "lock_sha256": "3be2428330335112dd81cd4581e9fc9b7aab2cb68ff2a172dad0f3a021a43412",
+    "as_of": "2026-12-11",
+    "feature_file": "data/refresh/features/20261212T134438Z-69a8de54/features.parquet",
+    "feature_sha256": "70272ab1ebf43aeab444a1e6e4df7b8e5cd4876a50bd1db99e19f22a2f9d1e47",
+    "causal_verification": "logs/refresh/prospective-verified.json",
+    "price_file": "data/refresh/accepted/20261212T141208Z-7c99a61c/sources/prices_adjusted/nse_2026.parquet",
+    "snapshot": "data/refresh/accepted/20261212T141208Z-7c99a61c/dashboard/manifest.json",
+    "snapshot_sha256": "8bc68d1b513b0a97b6408bdbe499688d04932854c9acb299147e1646e196bc0e"
+  },
+  "ledger": {
+    "path": "ledger/prototype-delivery-20261213T105812312664Z.json",
+    "sha256": "8513f38294f37eb9ad445872e14944f99e9758acd83bf34d539dc97b193a78e1",
+    "rows": 1273,
+    "captured_at": "2026-12-13T10:58:12.312664+00:00"
+  }
+}

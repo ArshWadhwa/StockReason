@@ -1,0 +1,115 @@
+{
+  "selection": {
+    "persistence_macro_floor": 0.7759128803679223,
+    "feasible_count": 31,
+    "selected_calibration_macro_f1": 0.777803778793454,
+    "selected_calibration_flip_f1": 0.531414591049645
+  },
+  "threshold": 0.7,
+  "threshold_source": "purged 2023 only",
+  "training_target_cutoff": 1.8176705837249756,
+  "evidence": {
+    "calibration": {
+      "span": {
+        "rows": 250902,
+        "sessions": 225,
+        "first": "2023-01-02",
+        "last": "2023-11-29"
+      },
+      "default": {
+        "rows": 250902,
+        "macro_f1": 0.790781330226125,
+        "flip_f1": 0.4621772820459363,
+        "onset_recall": 0.2913207057602491,
+        "recovery_recall": 0.4918765004745687,
+        "alerts": 24231
+      },
+      "calibrated": {
+        "rows": 250902,
+        "macro_f1": 0.777803778793454,
+        "flip_f1": 0.531414591049645,
+        "onset_recall": 0.12318370524130773,
+        "recovery_recall": 0.767126346937636,
+        "alerts": 25531
+      },
+      "persistence": {
+        "rows": 250902,
+        "macro_f1": 0.7759128803679223,
+        "flip_f1": 0.0,
+        "onset_recall": 0.0,
+        "recovery_recall": 0.0,
+        "alerts": 0
+      }
+    },
+    "historical_exploratory": {
+      "span": {
+        "rows": 820057,
+        "sessions": 698,
+        "first": "2024-01-01",
+        "last": "2026-10-23"
+      },
+      "default": {
+        "rows": 820057,
+        "macro_f1": 0.7530339012040259,
+        "flip_f1": 0.45117809936784914,
+        "onset_recall": 0.20087091298250792,
+        "recovery_recall": 0.5790143662484089,
+        "alerts": 95959
+      },
+      "calibrated": {
+        "rows": 820057,
+        "macro_f1": 0.7069950748721552,
+        "flip_f1": 0.48831507351443815,
+        "onset_recall": 0.07295003321278323,
+        "recovery_recall": 0.8335758016609081,
+        "alerts": 111797
+      },
+      "persistence": {
+        "rows": 820057,
+        "macro_f1": 0.7558893169986505,
+        "flip_f1": 0.0,
+        "onset_recall": 0.0,
+        "recovery_recall": 0.0,
+        "alerts": 0
+      }
+    },
+    "post_october_saved_outcomes": {
+      "span": {
+        "rows": 16338,
+        "sessions": 13,
+        "first": "2026-10-26",
+        "last": "2026-11-11"
+      },
+      "default": {
+        "rows": 16338,
+        "macro_f1": 0.8206015374380204,
+        "flip_f1": 0.5852523842754129,
+        "onset_recall": 0.18025751072961374,
+        "recovery_recall": 0.5950329447541814,
+        "alerts": 1860
+      },
+      "calibrated": {
+        "rows": 16338,
+        "macro_f1": 0.8227226707062352,
+        "flip_f1": 0.6913275791204274,
+        "onset_recall": 0.03862660944206009,
+        "recovery_recall": 0.843385707045109,
+        "alerts": 2427
+      },
+      "persistence": {
+        "rows": 16338,
+        "macro_f1": 0.7844035035653021,
+        "flip_f1": 0.0,
+        "onset_recall": 0.0,
+        "recovery_recall": 0.0,
+        "alerts": 0
+      }
+    }
+  },
+  "ledger": {
+    "path": "ledger/liquidity-20261213T105747609389Z.json",
+    "sha256": "b17f7c914a2ec63a8d9e3fd6f4551d79ed4e98d1208ade71efd0b020a26fa5e8",
+    "rows": 1273,
+    "captured_at": "2026-12-13T10:57:47.609389+00:00"
+  }
+}

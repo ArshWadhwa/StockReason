@@ -1,0 +1,27 @@
+{
+  "status": "local research prototype",
+  "description": "Relative ordering by forecast daily volatility over the next 21 trading sessions.",
+  "as_of": "2026-12-11",
+  "train_fit_rows": 572286,
+  "fields": [
+    "forecast_daily_rms_return",
+    "volatility_rank_high_to_low"
+  ],
+  "source": {
+    "lock_file": "docs/quant_modules/prototype_lock.json",
+    "lock_sha256": "3be2428330335112dd81cd4581e9fc9b7aab2cb68ff2a172dad0f3a021a43412",
+    "as_of": "2026-12-11",
+    "feature_file": "data/refresh/features/20261212T134438Z-69a8de54/features.parquet",
+    "feature_sha256": "70272ab1ebf43aeab444a1e6e4df7b8e5cd4876a50bd1db99e19f22a2f9d1e47",
+    "causal_verification": "logs/refresh/prospective-verified.json",
+    "price_file": "data/refresh/accepted/20261212T141208Z-7c99a61c/sources/prices_adjusted/nse_2026.parquet",
+    "snapshot": "data/refresh/accepted/20261212T141208Z-7c99a61c/dashboard/manifest.json",
+    "snapshot_sha256": "8bc68d1b513b0a97b6408bdbe499688d04932854c9acb299147e1646e196bc0e"
+  },
+  "ledger": {
+    "path": "ledger/prototype-risk-20261213T105820723212Z.json",
+    "sha256": "4bc05e276c90caf1fd0d5199e4028f0910d33f554d2b699073f9319624b52d9d",
+    "rows": 1236,
+    "captured_at": "2026-12-13T10:58:20.723212+00:00"
+  }
+}
