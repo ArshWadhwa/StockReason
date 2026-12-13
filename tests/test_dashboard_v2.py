@@ -276,3 +276,18 @@ def test_status_thresholds_are_calendar_days():
     stamps=[age_status('2026-11-23',date(2026,11,d))['status'] for d in (22,26,27,30)]
     assert stamps==['unavailable','fresh','aging','aging']
     assert age_status('2026-11-23',date(2026,12,4))['status']=='stale'
+
+
+def test_sparklines_returns_trailing_verified_closes(client):
+    sample=[r['symbol'] for r in body(client,'rankings')['rows'][:2]]
+    res=client.get(f"/api/v2/sparklines?symbols={','.join(sample)}&points=21")
+    assert res.status_code==200
+    payload=res.json()
+    assert payload['status']=='available'
+    sp=payload['data']['sparklines']
+    assert set(sp.keys())==set(sample)
+    for sym in sample:
+        stock_prices=body(client,f'stocks/{sym}')['prices']
+        expected=[round(float(p['close']),4) for p in stock_prices[-21:]]
+        assert sp[sym]['closes']==expected
+        assert sp[sym]['end_close']==expected[-1]

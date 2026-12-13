@@ -1,40 +1,109 @@
-import type { Estimator } from './predictionTypes'
+import { estimatorLabels, type Estimator } from './predictionTypes'
 import { Suspense, lazy, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { Sparkline, useSparklines } from './Sparkline'
+import { CalibratedRulerGauge, OverlappingBubbles } from './BentoVisuals'
 import { display } from './display'
 import { useDashboard } from './context'
 import { useData } from './client'
 import type { Stock as Detail } from './types'
-import { useScreener, type RiskProof } from './risk_first_data'
+import { useScreener } from './risk_first_data'
 import { Link } from './ui'
-import { join, summary, swing, cost } from './selectors'
+import { join, summary, swing, cost, type Row } from './selectors'
 import {
   cleanName,
   total,
-  money,
+  priceInr,
   dailyMove,
   change,
-  tone,
   probability,
   scale,
   share,
   signed,
   dateText,
   count,
+  ordinal,
   traded,
+  tickerStyle,
   valid,
 } from './format'
-import { swings, costs, groups, copy, universe, compare, labels, type Field, missing, mismatch } from './copy'
+import { swings, costs, groups, copy, universe, compare, labels, missing, mismatch } from './copy'
 import { StockActions } from './PersonalActions'
 import { ComparisonValue, PositionSizer, PredictionDossier } from './PredictionDossier'
 import type { Prediction } from './predictionTypes'
 import { useRows } from './useRows'
 import { stockPath } from './context'
 import { DevPanel } from './mode'
-import { Warning, PositionRuler, InfoPopover, State, Value, Cutoff } from './shared'
+import { Warning, PositionRuler, InfoPopover, State, Value } from './shared'
 const History = lazy(() => import('./History'))
+type LowerTab = 'peers' | 'ownership' | 'experimental' | 'baselines'
+
+function SimilarPeersStrip({ similar }: { similar: Row[] }) {
+  const peerSparklines = useSparklines(similar.map((x) => x.symbol), 21)
+  return (
+    <section aria-label="Similar-risk Top 400 listings">
+      <div className="line" style={{ marginBottom: 10 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Similar-risk Top 400 peers</h2>
+      </div>
+      <div className="bento-strip-grid">
+        {similar.map((item) => (
+          <article
+            key={item.symbol}
+            className="bento-stock-mini"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-card)',
+            }}
+          >
+            {/* Row 1: Clean Header (Ticker left, 1-Month % pill right — zero collision) */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Link
+                href={stockPath(item.symbol) + '?universe=liquid'}
+                style={{
+                  fontWeight: 700,
+                  fontSize: 13.5,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {item.symbol}
+              </Link>
+              <span className={`bento-pill ${(item.ret_21d ?? 0) >= 0 ? 'pos' : 'neg'}`}>
+                {change(item.ret_21d) ?? '—'}
+              </span>
+            </div>
+
+            {/* Row 2: Hero Price + Swing/Floor Subline */}
+            <div>
+              <strong style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.02em', display: 'block' }}>
+                {priceInr(item.close)}
+              </strong>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {dailyMove(item.daily_rms_return) ?? '—'} · Floor {signed(item.raw_return_floor)}
+              </span>
+            </div>
+
+            {/* Row 3: Full-Width Smooth Bezier Sparkline */}
+            <div style={{ width: '100%', paddingTop: 2 }}>
+              <Sparkline
+                series={peerSparklines[item.symbol]}
+                width={220}
+                height={34}
+                positive={(item.ret_21d ?? 0) >= 0}
+              />
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export default function Stock({ symbol }: { symbol: string }) {
-  const [baselines, setBaselines] = useState(false),
+  const [lowerTab, setLowerTab] = useState<LowerTab>('peers'),
     [reference, setReference] = useState(true),
     [kind, setKind] = useState('Amount'),
     [input, setInput] = useState('50000')
@@ -44,7 +113,6 @@ export default function Stock({ symbol }: { symbol: string }) {
     symbol ? '/stocks/' + encodeURIComponent(symbol) + '/predictions' : '',
   )
   const peers = useRows('liquid')
-  const proof = useData<RiskProof>('/risk-evidence')
   const initial = useData<Detail>(path + cohort)
   const outside = cohort === 'liquid' && initial.value?.data.ranked === null
   const all = useData<Detail>(outside ? path + 'full' : '')
@@ -109,7 +177,25 @@ export default function Stock({ symbol }: { symbol: string }) {
   const amount = Number(input) * (kind === 'Shares' ? (r.close ?? 0) : 1)
   const equivalent =
     reference && valid(f) && valid(r.close) && r.close * (1 + f) >= 0 ? r.close * (1 + f) : null
-  const deliveryCutoff = share(proof.value?.data.delivery.data.delivery_cutoff) ?? '55.2%'
+  const similarSymbols =
+    !warning && valid(r.volatility_percentile)
+      ? (peers.rows ?? [])
+          .filter(
+            (x) =>
+              x.symbol !== symbol &&
+              x.is_fund === false &&
+              !x.volatility_warning &&
+              valid(x.volatility_percentile),
+          )
+          .sort(
+            (a, b) =>
+              Math.abs(a.volatility_percentile! - r.volatility_percentile!) +
+              25 * Math.abs(a.quintile - r.quintile) -
+              Math.abs(b.volatility_percentile! - r.volatility_percentile!) -
+              25 * Math.abs(b.quintile - r.quintile),
+          )
+          .slice(0, 4)
+      : []
   const o = predictions.value?.data.ownership
   const b60 = predictions.value?.data.beta_60
   const recent20d = valid(r.vol_20d) ? r.vol_20d / Math.sqrt(252) : null
@@ -138,168 +224,371 @@ export default function Stock({ symbol }: { symbol: string }) {
       : rawOtherPct
   const qoqText = (delta?: number | null) =>
     valid(delta)
-      ? ` (${Math.abs(delta) < 0.05 ? '' : delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)} pp QoQ)`
+      ? Math.abs(delta) < 0.05
+        ? ' (No change vs last quarter)'
+        : ` (${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)} percentage points vs last quarter)`
       : ''
   const holders = [
     ['Promoters', promoterPct, o?.promoter_change_qoq ?? r.promoter_change_qoq],
-    ['Foreign institutional', fiiPct, o?.fii_change_qoq ?? r.fii_change_qoq],
-    ['Domestic institutional', diiPct, o?.dii_change_qoq ?? r.dii_change_qoq],
-    ['Public and other holders', otherPct, null],
+    ['Foreign Institutional Investors', fiiPct, o?.fii_change_qoq ?? r.fii_change_qoq],
+    ['Domestic Institutional Investors', diiPct, o?.dii_change_qoq ?? r.dii_change_qoq],
+    ['Public & Other Holders', otherPct, null],
   ] as const
-  const similar =
-    !warning && valid(r.volatility_percentile)
-      ? (peers.rows ?? [])
-          .filter(
-            (x) =>
-              x.symbol !== symbol &&
-              x.is_fund === false &&
-              !x.volatility_warning &&
-              valid(x.volatility_percentile),
-          )
-          .sort(
-            (a, b) =>
-              Math.abs(a.volatility_percentile! - r.volatility_percentile!) +
-              25 * Math.abs(a.quintile - r.quintile) -
-              Math.abs(b.volatility_percentile! - r.volatility_percentile!) -
-              25 * Math.abs(b.quintile - r.quintile),
-          )
-          .slice(0, 4)
-      : []
+  const similar = similarSymbols
   const reviewed = (
     <span className="amber" title={warning?.reason}>
       Under review · Split boundary
     </span>
   )
-  const baselinePanel = (id: Estimator) =>
-    baselines && (
-      <div className="inline-baselines">
-        <b>Model and saved baselines</b>
-        {predictions.value ? (
-          <ComparisonValue id={id} entry={predictions.value.data.modules[id]} />
-        ) : (
-          <State request={predictions} />
-        )}
-      </div>
-    )
-  const metric = (key: Field, title: string) => (
-    <h3>
-      {title}
-      {key === 'raw_return_floor' && <small className="forwardBadge">Forward validation</small>}
-      <InfoPopover term={key} />
-    </h3>
+  const baselinePanel = (id: Estimator) => (
+    <div className="inline-baselines" style={{ marginTop: 8 }}>
+      <b>{estimatorLabels[id]} · Model &amp; saved baselines</b>
+      {predictions.value ? (
+        <ComparisonValue id={id} entry={predictions.value.data.modules[id]} />
+      ) : (
+        <State request={predictions} />
+      )}
+    </div>
   )
   return (
-    <>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {back}
-      <section className="line stockTitle">
-        <div>
-          <h1 title={r.name ?? undefined}>{r.name ? cleanName(r.name) : symbol}</h1>
-          <p>
-            {symbol} · {r.liquid ? universe.liquid : universe.full}
-            {outside && (
-              <span className="tag" title={copy.notInTheTop400RankedAgainst} style={{ marginLeft: 8 }}>
-                Not in the Top 400
-              </span>
-            )}
-            {r.is_fund && copy.fund}
-          </p>
-        </div>
-        <div>
-          <strong>{display(r, 'close')}</strong>
-          <p>
-            {copy.close} {dateText(r.close_date) ?? missing} {copy.label1Month} <Value r={r} k="ret_21d" />
-          </p>
-        </div>
-      </section>
-      <div className="line">
-        <StockActions symbol={symbol} />
-        <button aria-pressed={baselines} onClick={() => setBaselines(!baselines)}>
-          {baselines ? 'Hide baselines' : 'Show baselines'}
-        </button>
-      </div>
       <Warning row={r} />
-      <section className={warning ? 'answer caution' : 'answer'}>
-        <h2>{copy.inShort}</h2>
-        {warning ? (
-          <p>{summary(r, n)}</p>
-        ) : (
-          <ul>
-            <li>
-              {swingSummary}
-              {valid(f) ? ` · Bad-case 1M floor ${signed(f)}` : ''}
-            </li>
-            <li>
-              Beta {valid(b60) ? `${b60.toFixed(2)}× (${betaRegime})` : '—'} ·{' '}
-              {c !== null ? `${costs[c]} cost risk` : 'Trading cost —'}
-              {valid(r.turnover_value) ? ` · ${traded(r.turnover_value)} turnover` : ''}
-            </li>
-            <li>
-              Momentum 1M {change(r.ret_21d) ?? '—'}, 3M {change(r.ret_63d) ?? '—'} ·{' '}
-              {groups[r.quintile - 1]} ({display(r, 'rank_change', d.prior_date)})
-              {r.breakout_watch ? ' · Breakout watch' : ''}
-            </li>
-          </ul>
-        )}
-      </section>
-      <section>
-        <h2>
-          {copy.riskForTheNext} {n} {copy.tradingDays}
-        </h2>
-        {!warning && <PositionSizer {...{ kind, setKind, input, setInput }} />}
-        <div className="riskDossier">
-          <article>
-            {metric('volatility_percentile', 'Expected swings')}
-            <strong className="large">{s !== null ? dailyMove(r.daily_rms_return) : '—'}</strong>
-            {s !== null ? (
-              <>
-                <b className={'tag b' + s}>
-                  {swings[s]} · {scale(r.volatility_percentile!)}/100
-                </b>
-                <p className="impact">
-                  {amount > 0 && valid(r.daily_rms_return)
-                    ? '±' + total(amount * r.daily_rms_return) + '/day'
-                    : 'Enter a position'}
-                </p>
-              </>
-            ) : (
-              warning && (
-                <b className="tag amber" title={warning.reason}>
-                  Under review
-                </b>
-              )
-            )}
-            {s !== null && <PositionRuler value={scale(r.volatility_percentile!)} type="swing" />}
-            <p>
-              Recent daily move (20d) <Value r={r} k="vol_20d" />
-            </p>
-            {baselinePanel('pairwise_risk_ranking')}
-          </article>
-          <article>
-            {metric('raw_return_floor', 'Bad-case 1-month return')}
-            <strong className="large">{valid(f) ? signed(f) : '—'}</strong>
-            {valid(f) ? (
-              <>
-                <b className="tag">21 sessions</b>
-                <p className="impact">
-                  {amount > 0 ? total(amount * f) + ' · ' : ''}
-                  {valid(r.close) ? 'Floor ≈ ' + total(r.close * (1 + f)) : ''}
-                </p>
-              </>
-            ) : (
-              warning && (
-                <b className="tag amber" title={warning.reason}>
-                  Under review
-                </b>
-              )
-            )}
-            {valid(f) && (
-              <div
-                style={
-                  {
-                    '--brand': 'linear-gradient(90deg, var(--risk-high), var(--chart-rose))',
-                  } as React.CSSProperties
+
+      <div className="bento-terminal-grid">
+        {/* Left 70% Column */}
+        <div className="bento-terminal-left">
+          {/* 1. Hero Price & Rank Terminal Card */}
+          <section className="bento-card">
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 14, alignItems: 'flex-start' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span className="bento-monogram" style={{ width: 44, height: 44, fontSize: 14, ...tickerStyle(symbol) }}>
+                  {symbol.slice(0, 2)}
+                </span>
+                <div>
+                  <h1 title={r.name ?? undefined} style={{ fontSize: 22, lineHeight: 1.2 }}>
+                    {r.name ? cleanName(r.name) : symbol}
+                  </h1>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                    {symbol} · {r.liquid ? universe.liquid : universe.full}
+                    {outside && (
+                      <span className="tag" title={copy.notInTheTop400RankedAgainst} style={{ marginLeft: 8 }}>
+                        Not in the Top 400
+                      </span>
+                    )}
+                    {r.is_fund && copy.fund}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'flex-end' }}>
+                  <strong style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em' }}>
+                    {display(r, 'close')}
+                  </strong>
+                  {warning ? (
+                    <span className="bento-pill warn">Split review</span>
+                  ) : (
+                    valid(r.ret_21d) && (
+                      <span className={`bento-pill ${r.ret_21d >= 0 ? 'pos' : 'neg'}`}>
+                        {change(r.ret_21d)} (1-Month)
+                      </span>
+                    )
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'flex-end', marginTop: 4, fontSize: 12, color: 'var(--text-muted)' }}>
+                  <span>
+                    {copy.close} {dateText(r.close_date) ?? missing}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* 3-Signal In Short Synthesis Strip */}
+            <div
+              className={warning ? 'answer caution' : 'bento-acc-well'}
+              style={{ margin: '16px 0' }}
+            >
+              {warning ? (
+                <p style={{ margin: 0 }}>{summary(r, n)}</p>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 13 }}>
+                  <span>{swingSummary}</span>
+                  <span>· Beta {valid(b60) ? `${b60.toFixed(2)}× (${betaRegime})` : '—'}</span>
+                  <span>· {c !== null ? `${costs[c]} cost risk` : 'Trading cost —'}</span>
+                  <span>· {groups[r.quintile - 1]} ({display(r, 'rank_change', d.prior_date)})</span>
+                </div>
+              )}
+            </div>
+
+            <Suspense fallback={<State request={detail} />}>
+              <History
+                data={d}
+                scenario={equivalent}
+                scenarioToggle={
+                  valid(f) ? (
+                    <label className="scenario-toggle">
+                      <input type="checkbox" checked={reference} onChange={(e) => setReference(e.target.checked)} />
+                      Show 21d bad-case price line
+                    </label>
+                  ) : null
                 }
-              >
+              />
+            </Suspense>
+          </section>
+
+          {/* 2. Unified 4-Tab Lower Workspace Card (cuts vertical clutter in half) */}
+          <section className="bento-card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div className="bento-seg-pill" role="tablist" aria-label="Stock research sections">
+              {(
+                [
+                  ['peers', 'Risk & Peer Context'],
+                  ['ownership', 'Ownership & Activity'],
+                  ['experimental', 'Experimental Models'],
+                  ['baselines', 'Model Baselines'],
+                ] as [LowerTab, string][]
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={lowerTab === id}
+                  className={lowerTab === id ? 'active' : ''}
+                  onClick={() => setLowerTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {lowerTab === 'peers' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                {!!similar.length && <SimilarPeersStrip similar={similar} />}
+                <div>
+                  <h2 style={{ fontSize: 16, fontWeight: 600 }}>Compared with Top 400 peers</h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                    {copy.percentilesUseTheSavedComparisonGroupFor}
+                  </p>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px 24px', marginTop: 12 }}>
+                    {(
+                      [
+                        'ret_21d',
+                        'ret_63d',
+                        'vol_20d',
+                        'vol_60d',
+                        'delivery_pct',
+                        'turnover_value',
+                        'fii_pct',
+                        'promoter_pct',
+                      ] as const
+                    ).map((k) => {
+                      const v =
+                        k === 'turnover_value' ? r.turnover_percentile : r[(k + '_percentile') as 'ret_21d_percentile']
+                      const affected = warning && (k.startsWith('vol_') || k.startsWith('ret_'))
+                      return (
+                        <div className="peer" key={k}>
+                          <b>
+                            {k === 'fii_pct'
+                              ? 'Foreign Institutional Ownership'
+                              : k === 'promoter_pct'
+                                ? 'Promoter Ownership'
+                                : labels[k]}
+                          </b>{' '}
+                          {k === 'fii_pct' || k === 'promoter_pct' ? (share(r[k]) ?? '—') : <Value r={r} k={k} />}
+                          {valid(v) && !affected && (
+                            <>
+                              <small>{ordinal(v)} percentile</small>
+                              <progress
+                                value={v}
+                                max={100}
+                                style={k.startsWith('vol_') ? { accentColor: 'var(--warning)' } : undefined}
+                                aria-label={
+                                  k === 'fii_pct'
+                                    ? 'Foreign Institutional Ownership'
+                                    : k === 'promoter_pct'
+                                      ? 'Promoter Ownership'
+                                      : labels[k]
+                                }
+                              />
+                            </>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {lowerTab === 'ownership' && (
+              <div className="riskDossier peersGrid" style={{ gap: 24 }}>
+                <section>
+                  <h2 style={{ fontSize: 16, fontWeight: 600 }}>Ownership Breakdown</h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+                    Latest eligible quarterly filing for this session.
+                  </p>
+                  {valid(promoterPct) && (
+                    <OverlappingBubbles
+                      items={[
+                        { label: 'Promoters', value: promoterPct ?? 0, displayValue: `${(promoterPct ?? 0).toFixed(1)}%`, pct: promoterPct ?? 0, color: '#ddfb39' },
+                        { label: 'Public & Other', value: otherPct ?? 0, displayValue: `${(otherPct ?? 0).toFixed(1)}%`, pct: otherPct ?? 0, color: '#9ab8ff' },
+                        { label: 'Domestic Inst.', value: diiPct ?? 0, displayValue: `${(diiPct ?? 0).toFixed(1)}%`, pct: diiPct ?? 0, color: '#cbd5e1' },
+                        { label: 'Foreign Inst.', value: fiiPct ?? 0, displayValue: `${(fiiPct ?? 0).toFixed(1)}%`, pct: fiiPct ?? 0, color: '#eceef3' },
+                      ]
+                        .filter((x) => x.value > 0)
+                        .sort((a, b) => b.value - a.value)
+                        .slice(0, 3)
+                        .map((item, idx) => ({
+                          ...item,
+                          color: ['#ddfb39', '#9ab8ff', '#eceef3'][idx] ?? item.color,
+                        }))}
+                    />
+                  )}
+                </section>
+                <section>
+                  <h2 style={{ fontSize: 16, fontWeight: 600 }}>Shareholding &amp; Trading Activity</h2>
+                  <dl className="ownership-legend" style={{ marginTop: 12 }}>
+                    {holders.map(([label, value, qoq], i) => (
+                      <div key={label}>
+                        <dt>
+                          <i className={'owner-' + i} />
+                          {label}
+                        </dt>
+                        <dd>
+                          <strong>{share(value) ?? '—'}</strong>
+                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{qoqText(qoq)}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+                    <h3 style={{ fontSize: 14, fontWeight: 600 }}>Recent Trading Volume</h3>
+                    <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>
+                      Volume vs 20-Day average · <Value r={r} k="volume_ratio" />
+                    </p>
+                    {valid(r.volume_ratio) && (
+                      <meter
+                        min={0}
+                        max={Math.max(2, r.volume_ratio)}
+                        value={r.volume_ratio}
+                        aria-label="Volume multiple"
+                      />
+                    )}
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {lowerTab === 'experimental' && (
+              <div>
+                <PredictionDossier symbol={symbol} />
+                {d.pilot && (d.pilot.headlines.length > 0 || d.pilot.sentiment.length > 0) && (
+                  <details style={{ marginTop: 14 }}>
+                    <summary>
+                      Archived 16-stock pilot news &amp; sentiment · ended {dateText(d.pilot_news_end)} · outside model inputs
+                    </summary>
+                    {d.pilot.headlines.map((item) => (
+                      <p key={item.date + item.title}>
+                        <b>{item.title}</b>
+                        <br />
+                        {item.source} · {dateText(item.date)}
+                      </p>
+                    ))}
+                  </details>
+                )}
+              </div>
+            )}
+
+            {lowerTab === 'baselines' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+                {baselinePanel('pairwise_risk_ranking')}
+                {baselinePanel('raw_downside_floor')}
+                {baselinePanel('liquidity_regime')}
+                {baselinePanel('delivery_churn')}
+              </div>
+            )}
+          </section>
+
+          <DevPanel
+            title={copy.stockSourcesRankingRiskPilotNewsSentiment}
+            data={{ ranking: d.ranked, risk: riskRow, pilot: d.pilot }}
+          >
+            {detail.value?.source.map((v) => (
+              <p key={v}>
+                <a href={'/api/v2/source?path=' + encodeURIComponent(v)}>{v}</a>
+              </p>
+            ))}
+          </DevPanel>
+        </div>
+
+        {/* Right Sticky 360px Risk & Position Control Panel */}
+        <aside className="bento-terminal-right" aria-label="Risk and position sizing">
+          {warning ? (
+            <div className="bento-panel-card">
+              <span style={{ fontSize: 12, color: 'var(--warning)', fontWeight: 600 }}>
+                Position sizing paused while split boundary is under review.
+              </span>
+            </div>
+          ) : (
+            <div className="bento-panel-card">
+              <PositionSizer {...{ kind, setKind, input, setInput }} />
+              {kind === 'Amount' && valid(r.close) && r.close > 0 && Number(input) > 0 && (
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                  ≈ {count(Math.floor(Number(input) / r.close))} whole shares ·{' '}
+                  {priceInr(Math.floor(Number(input) / r.close) * r.close)}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Expected Swings Gauge */}
+          <div className="bento-panel-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+                Expected swings <InfoPopover term="volatility_percentile" />
+              </span>
+              {s !== null ? (
+                <span className={`bento-pill ${s === 0 ? 'pos' : s === 2 ? 'warn' : 'neu'}`}>
+                  {swings[s]} · {scale(r.volatility_percentile!)}/100
+                </span>
+              ) : (
+                warning && reviewed
+              )}
+            </div>
+            <strong style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em' }}>
+              {s !== null ? dailyMove(r.daily_rms_return) : '—'}
+            </strong>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              {s !== null
+                ? amount > 0 && valid(r.daily_rms_return)
+                  ? `±${total(amount * r.daily_rms_return)}/day on ${total(amount)}`
+                  : 'Enter a position size'
+                : 'Quarantined · Split boundary review'}
+            </div>
+            {s !== null && <CalibratedRulerGauge value={scale(r.volatility_percentile!)} />}
+            {baselinePanel('pairwise_risk_ranking')}
+          </div>
+
+          {/* Bad-Case 1M Floor */}
+          <div className="bento-panel-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+                1-Month Bad-Case Estimate <InfoPopover term="raw_return_floor" />
+              </span>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Live test in progress</span>
+            </div>
+            <strong style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--danger)' }}>
+              {valid(f) ? signed(f) : '—'}
+            </strong>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              {valid(f)
+                ? `${amount > 0 ? total(amount * f) + ' · ' : ''}${valid(r.close) ? 'Floor ≈ ' + priceInr(r.close * (1 + f)) : ''}`
+                : warning
+                  ? 'Under split-boundary review'
+                  : 'Unavailable'}
+            </div>
+            {valid(f) && (
+              <div style={{ '--brand': 'linear-gradient(90deg, var(--warning), var(--danger))' } as React.CSSProperties}>
                 <PositionRuler
                   value={f}
                   type="bad"
@@ -310,277 +599,57 @@ export default function Stock({ symbol }: { symbol: string }) {
                 />
               </div>
             )}
-            {baselinePanel('raw_downside_floor')}
-          </article>
-          <article>
-            {metric('liquidity_probability', 'Trading cost risk')}
-            <strong className="large">
-              {!warning && valid(r.liquidity_probability) ? probability(r.liquidity_probability) : '—'}
-            </strong>
-            {!warning && c !== null ? (
-              <b className={'tag b' + c}>{costs[c]}</b>
-            ) : (
-              warning && (
-                <b className="tag amber" title={warning.reason}>
-                  Under review
-                </b>
-              )
-            )}
-            {c !== null && <PositionRuler value={r.liquidity_probability! * 100} type="cost" />}
-            <p>Probability of unusually costly trading over the next {n} trading days.</p>
-            <p>
-              Latest traded value <Value r={r} k="turnover_value" />
-            </p>
-            {baselinePanel('liquidity_regime')}
-          </article>
-          <article>
-            {metric('settlement_delivery_probability', 'Settlement delivery share')}
-            <strong className="large">
-              {valid(r.settlement_delivery_probability) ? probability(r.settlement_delivery_probability) : '—'}
-            </strong>
-            {valid(r.settlement_delivery_probability) && (
-              <>
-                {r.breakout_watch === true ? (
-                  <b className="tag b2">Breakout Watch</b>
-                ) : r.settlement_delivery_probability >= 0.5 ? (
-                  <b className="tag b0">Likely</b>
-                ) : null}
-                <p className="caption">Chance of ≥{deliveryCutoff} delivery</p>
-              </>
-            )}
-            {valid(r.settlement_delivery_probability) && (
-              <progress
-                aria-label="Chance of high delivery"
-                value={r.settlement_delivery_probability}
-                max={1}
-              />
-            )}
-            <p>
-              Delivery share threshold · <Cutoff />
-            </p>
-            <dl>
-              <div>
-                <dt>Latest delivery share</dt>
-                <dd>
-                  <Value r={r} k="delivery_pct" />
-                </dd>
-              </div>
-              <div>
-                <dt>Volume vs usual</dt>
-                <dd>
-                  <Value r={r} k="volume_ratio" />
-                </dd>
-              </div>
-            </dl>
-            <p className="caption">
-              Delivery share measures delivered versus intraday-netted turnover. It cannot identify who
-              traded.
-            </p>
-            {baselinePanel('delivery_churn')}
-          </article>
-        </div>
-        <p className="caption">
-          {compare} <Link href="/track-record">View forward validation →</Link>
-        </p>
-      </section>
-      <section className="rankBox">
-        {baselines && (
-          <p className="caption">
-            Rank compares potential returns within this stock list. Risk estimates are calculated separately.
-          </p>
-        )}
-        <h2>
-          Model rank <InfoPopover term="quintile" />
-        </h2>
-        {warning ? (
-          reviewed
-        ) : (
-          <>
-            <div className="line">
-              <Value r={r} k="quintile" />
-              <span>
-                {display(r, 'rank_change', d.prior_date)} · {share(r.percentile)} percentile
-              </span>
-            </div>
-            <p>
-              {
-                [
-                  'Bottom fifth: 0th–20th percentile.',
-                  'Lower fifth: 20th–40th percentile.',
-                  'Middle fifth: 40th–60th percentile.',
-                  'Second-highest fifth: 60th–80th percentile.',
-                  'Highest fifth: 80th–100th percentile.',
-                ][r.quintile - 1]
-              }
-            </p>
-          </>
-        )}
-      </section>
-      <Suspense fallback={<State request={detail} />}>
-        <History
-          data={d}
-          scenario={equivalent}
-          scenarioToggle={
-            valid(f) ? (
-              <label className="scenario-toggle">
-                <input type="checkbox" checked={reference} onChange={(e) => setReference(e.target.checked)} />
-                Show 21d bad-case price line
-              </label>
-            ) : null
-          }
-        />
-      </Suspense>
-      <PredictionDossier symbol={symbol} />
-      {!!similar.length && (
-        <section>
-          <h2>Similar-risk Top 400 listings</h2>
-          <div className="quant-grid">
-            {similar.map((item) => (
-              <article key={item.symbol}>
-                <div className="line">
-                  <Link href={stockPath(item.symbol) + '?universe=liquid'}>{item.symbol}</Link>
-                  <StockActions compact symbol={item.symbol} />
-                </div>
-                <small>
-                  {cleanName(item.name ?? '')} · {money(item.close) ?? '—'} ·{' '}
-                  <span className={tone(item.ret_21d)}>1M {change(item.ret_21d) ?? '—'}</span>
-                  <br />
-                  Swings {dailyMove(item.daily_rms_return) ?? '—'} · Bad case{' '}
-                  {signed(item.raw_return_floor)}
-                </small>
-              </article>
-            ))}
           </div>
-        </section>
-      )}
-      <div className="riskDossier peersGrid">
-        <section>
-          <h2>Compared with other stocks</h2>
-          <p>{copy.percentilesUseTheSavedComparisonGroupFor}</p>
-          {(
-            [
-              'ret_21d',
-              'ret_63d',
-              'vol_20d',
-              'vol_60d',
-              'delivery_pct',
-              'turnover_value',
-              'fii_pct',
-              'promoter_pct',
-            ] as const
-          ).map((k) => {
-            const v =
-              k === 'turnover_value' ? r.turnover_percentile : r[(k + '_percentile') as 'ret_21d_percentile']
-            const affected = warning && (k.startsWith('vol_') || k.startsWith('ret_'))
-            return (
-              <div className="peer" key={k}>
-                <b>
-                  {k === 'fii_pct'
-                    ? 'Foreign institutional ownership'
-                    : k === 'promoter_pct'
-                      ? 'Promoter ownership'
-                      : labels[k]}
-                </b>{' '}
-                {k === 'fii_pct' || k === 'promoter_pct' ? (share(r[k]) ?? '—') : <Value r={r} k={k} />}
-                {valid(v) && !affected && (
-                  <>
-                    <small>{count(v)}th percentile</small>
-                    <progress
-                      value={v}
-                      max={100}
-                      style={k.startsWith('vol_') ? { accentColor: 'var(--risk-high)' } : undefined}
-                      aria-label={
-                        k === 'fii_pct'
-                          ? 'Foreign institutional ownership'
-                          : k === 'promoter_pct'
-                            ? 'Promoter ownership'
-                            : labels[k]
-                      }
-                    />
-                  </>
-                )}
-              </div>
-            )
-          })}
-        </section>
-        <section>
-          <h2>Ownership and trading activity</h2>
-          <p>Latest eligible quarterly filing for this session.</p>
-          {holders.every(([, value]) => valid(value)) && (
-            <div className="ownership-mix" aria-hidden="true">
-              {holders.map(([label, value]) => (
-                <i key={label} style={{ flex: value! }} />
-              ))}
+
+          {/* Primary Actions + 5-Row Receipt Ledger */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Link
+              href={`/compare?universe=${cohort}&symbols=${encodeURIComponent(symbol)}`}
+              className="bento-obsidian-cta"
+              style={{ textDecoration: 'none' }}
+            >
+              Compare Stock →
+            </Link>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <StockActions symbol={symbol} />
             </div>
-          )}
-          <dl className="ownership-legend">
-            {holders.map(([label, value, qoq], i) => (
-              <div key={label}>
-                <dt>
-                  <i className={'owner-' + i} />
-                  {label}
-                </dt>
-                <dd
-                  title={
-                    label === 'Promoters' && !valid(value)
-                      ? 'Professionally managed / no promoter group reported'
-                      : undefined
-                  }
-                >
-                  {share(value) ?? '—'}
-                  {qoqText(qoq)}
-                  {label === 'Promoters' && !valid(value) && (
-                    <small className="caption"> (Professionally managed / no promoter group reported)</small>
-                  )}
-                </dd>
+            <div className="bento-receipt">
+              <div className="bento-receipt-row">
+                <span>Trading cost risk</span>
+                <strong>
+                  {!warning && valid(r.liquidity_probability) ? probability(r.liquidity_probability) : '—'}
+                  {!warning && c !== null ? ` · ${costs[c]}` : ''}
+                </strong>
               </div>
-            ))}
-          </dl>
-          <h3>Recent trading activity</h3>
-          <p>
-            Volume vs 20-day average · <Value r={r} k="volume_ratio" />
-          </p>
-          {valid(r.volume_ratio) && (
-            <meter
-              min={0}
-              max={Math.max(2, r.volume_ratio)}
-              value={r.volume_ratio}
-              aria-label="Volume multiple"
-            />
-          )}
-        </section>
+              <div className="bento-receipt-row">
+                <span>
+                  High delivery probability <InfoPopover term="settlement_delivery_probability" />
+                </span>
+                <strong>
+                  {valid(r.settlement_delivery_probability) ? probability(r.settlement_delivery_probability) : '—'}
+                </strong>
+              </div>
+              <div className="bento-receipt-row">
+                <span>Model rank</span>
+                <strong>
+                  {warning ? 'Under review' : `#${r.rank} (${groups[r.quintile - 1]})`}
+                </strong>
+              </div>
+              <div className="bento-receipt-row">
+                <span>Market sensitivity (60-Day Beta)</span>
+                <strong>{valid(b60) ? `${b60.toFixed(2)}× · ${betaRegime}` : '—'}</strong>
+              </div>
+              <div className="bento-receipt-row">
+                <span>Latest turnover</span>
+                <strong>{valid(r.turnover_value) ? (traded(r.turnover_value) ?? '—').replace(' Cr', ' Crore') : '—'}</strong>
+              </div>
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', padding: '0 6px' }}>
+              {compare} <Link href="/track-record">Forward validation →</Link>
+            </div>
+          </div>
+        </aside>
       </div>
-      {d.pilot && (d.pilot.headlines.length > 0 || d.pilot.sentiment.length > 0) && (
-        <details>
-          <summary>
-            Archived 16-stock pilot news &amp; sentiment · ended {dateText(d.pilot_news_end)} · outside model
-            inputs
-          </summary>
-          {d.pilot.sentiment.at(-1) && (
-            <p>
-              Latest sentiment {d.pilot.sentiment.at(-1)?.sentiment_mean ?? '—'} ·{' '}
-              {dateText(d.pilot.sentiment_end)}
-            </p>
-          )}
-          {d.pilot.headlines.map((item) => (
-            <p key={item.date + item.title}>
-              <b>{item.title}</b>
-              <br />
-              {item.source} · {dateText(item.date)}
-            </p>
-          ))}
-        </details>
-      )}
-      <DevPanel
-        title={copy.stockSourcesRankingRiskPilotNewsSentiment}
-        data={{ ranking: d.ranked, risk: riskRow, pilot: d.pilot }}
-      >
-        {detail.value?.source.map((v) => (
-          <p key={v}>
-            <a href={'/api/v2/source?path=' + encodeURIComponent(v)}>{v}</a>
-          </p>
-        ))}
-      </DevPanel>
-    </>
+    </div>
   )
 }

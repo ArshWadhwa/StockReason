@@ -59,43 +59,84 @@ export function PositionSizer({
   setInput: (v: string) => void
 }) {
   return (
-    <div className="position-sizer line">
-      <b>Position risk sizer</b>
-      <div className="switch">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="bento-seg-pill" style={{ width: '100%' }}>
         {['Amount', 'Shares'].map((v) => (
           <button
             key={v}
+            type="button"
+            style={{ flex: 1 }}
             aria-pressed={kind === v}
             onClick={() => {
               setKind(v)
               setInput(v === 'Amount' ? '50000' : '')
             }}
           >
-            {v}
+            {v === 'Amount' ? 'Amount (₹)' : 'Shares'}
           </button>
         ))}
       </div>
-      <input
-        aria-label={kind === 'Amount' ? 'Position amount (₹)' : 'Share count'}
-        type="number"
-        min="0"
-        placeholder={kind}
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-      />
-      <div className="chips">
-        {[25000, 50000, 100000, 500000].map((v, i) => (
-          <button
-            key={v}
-            aria-pressed={kind === 'Amount' && Number(input) === v}
-            onClick={() => {
-              setKind('Amount')
-              setInput(String(v))
-            }}
-          >
-            ₹{['25k', '50k', '1L', '5L'][i]}
-          </button>
-        ))}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+          gap: 8,
+          padding: '4px 2px',
+          borderBottom: '1px solid var(--border-subtle)',
+        }}
+      >
+        <input
+          aria-label={kind === 'Amount' ? 'Position amount (₹)' : 'Share count'}
+          type="number"
+          min="0"
+          placeholder={kind === 'Amount' ? '50000' : 'Shares'}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          style={{
+            border: 'none',
+            background: 'transparent',
+            fontSize: 28,
+            fontWeight: 700,
+            letterSpacing: '-0.03em',
+            width: '100%',
+            minHeight: 38,
+            padding: 0,
+            outline: 'none',
+          }}
+        />
+        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>
+          {kind === 'Amount' ? '₹ INR' : 'QTY'}
+        </span>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {[10000, 25000, 50000, 100000, 500000].map((v, i) => {
+          const active = kind === 'Amount' && Number(input) === v
+          return (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setKind('Amount')
+                setInput(String(v))
+              }}
+              style={{
+                minHeight: 28,
+                padding: '0 10px',
+                borderRadius: 9999,
+                fontSize: 11.5,
+                fontWeight: 600,
+                border: active ? 'none' : '1px solid var(--border-control)',
+                background: active ? 'var(--bg-obsidian)' : 'var(--bg-surface-subtle)',
+                color: active ? '#ffffff' : 'var(--text-secondary)',
+                cursor: 'pointer',
+              }}
+            >
+              ₹{['10k', '25k', '50k', '1L', '5L'][i]}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -120,11 +161,25 @@ function ModelBars({ rows, prob = false }: { rows: [string, number | null, numbe
           <b>{pct(v)}</b>
         </div>
       ))}
-      <div className="modelBar" aria-hidden="true" style={{ marginTop: 2, fontSize: 11, color: 'var(--text-2)' }}>
+      <div
+        className="modelBar"
+        aria-hidden="true"
+        style={{ marginTop: 4, fontSize: 11, color: 'var(--text-muted)' }}
+      >
         <span style={{ background: 'none', height: 'auto' }} />
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 8,
+            whiteSpace: 'nowrap',
+            width: '100%',
+          }}
+        >
           {ticks.map((t) => (
-            <small key={t}>{t}</small>
+            <small key={t} style={{ whiteSpace: 'nowrap', display: 'inline-block' }}>
+              {t}
+            </small>
           ))}
         </div>
         <span style={{ background: 'none', height: 'auto' }} />
@@ -144,8 +199,8 @@ export function PredictionDossier({ symbol }: { symbol: string }) {
           <h2>Challenger and experimental estimates</h2>
           <b className="shadow-tag">Shadow · Research</b>
         </div>
-        <div className="quant-grid">
-          <div>
+        <div className="quant-grid" style={{ gap: 32 }}>
+          <div style={{ minWidth: 0, overflow: 'hidden' }}>
             {d.anomaly_date ? (
               <p className="notice amber">Model consensus withheld at split boundary</p>
             ) : (
@@ -171,15 +226,16 @@ export function PredictionDossier({ symbol }: { symbol: string }) {
                   ([k, a]) =>
                     a && (
                       <small key={k}>
-                        {k === 'volatility' ? 'Volatility' : k === 'liquidity' ? 'Liquidity' : k} spread ·{' '}
-                        {(100 * a.spread).toFixed(2)} pp ({a.level}){' '}
+                        {k === 'volatility' ? 'Volatility' : k === 'liquidity' ? 'Liquidity' : k}:{' '}
+                        {a.level === 'close' ? 'Models closely agree' : 'Models diverge'} (
+                        {(100 * a.spread).toFixed(2)} percentage point spread){' '}
                       </small>
                     ),
                 )}
               </>
             )}
           </div>
-          <div>
+          <div style={{ minWidth: 0, overflow: 'hidden' }}>
             <h3>Overnight gap risk</h3>
             {d.anomaly_date ? (
               <p className="notice amber">Overnight gap estimates withheld at split boundary</p>
@@ -191,28 +247,44 @@ export function PredictionDossier({ symbol }: { symbol: string }) {
                   <div key={k}>
                     <ModelBars
                       prob
-                      rows={[[i ? '21D regime' : '1D gap ≥2% down', a.prediction, base ?? undefined]]}
+                      rows={[[i ? '21-Day regime' : 'Next-session gap', a.prediction, base ?? undefined]]}
                     />
                     <small>
-                      {i ? 'Elevated gap regime' : 'Opening at least 2% below reference close'} · Baseline tick{' '}
+                      {i ? 'Elevated gap regime' : 'Opening at least 2% below reference close'} · Simple historical baseline:{' '}
                       {pct(base)}
                     </small>
                   </div>
                 )
               })
             )}
-            <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-              <h3>Observed beta · 60 sessions</h3>
-              <p className="line">
-                <span>
-                  <b>{valid(d.beta_60) ? d.beta_60.toFixed(2) + '×' : '—'}</b> vs NIFTY 50
+            <div
+              style={{
+                marginTop: 16,
+                padding: 14,
+                borderRadius: 14,
+                background: 'var(--bg-surface-subtle)',
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
+                Market Sensitivity (60-Day Beta)
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 14 }}>
+                  <strong>{valid(d.beta_60) ? d.beta_60.toFixed(2) + '×' : '—'}</strong> —{' '}
+                  {valid(d.beta_60)
+                    ? d.beta_60 < 0.8
+                      ? 'Moves less than NIFTY 50'
+                      : d.beta_60 > 1.2
+                        ? 'Moves more than NIFTY 50'
+                        : 'Moves in line with NIFTY 50'
+                    : 'Unavailable'}
                 </span>
                 {valid(d.beta_60) && (
-                  <span className={'tag ' + (d.beta_60 < 0.8 ? 'b0' : d.beta_60 > 1.2 ? 'b2' : 'b1')}>
+                  <span className={`bento-pill ${d.beta_60 < 0.8 ? 'pos' : d.beta_60 > 1.2 ? 'warn' : 'neu'}`}>
                     {d.beta_60 < 0.8 ? 'Defensive' : d.beta_60 > 1.2 ? 'Aggressive' : 'Market-like'}
                   </span>
                 )}
-              </p>
+              </div>
             </div>
           </div>
         </div>

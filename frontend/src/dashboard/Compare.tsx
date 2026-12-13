@@ -66,25 +66,24 @@ function Trajectories({
   }
   const data = [...dates.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)))
   if (!data.length) return <p>No eligible points in this period.</p>
-  const monthLabel = (s: string) =>
-    new Date(s)
-      .toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })
-      .replace('Sept', 'Sep')
-  const rankTicks = rank
-    ? (() => {
-        const seen = new Set<string>()
-        const out: string[] = []
-        for (const row of data) {
-          const d = String(row.date)
-          const label = monthLabel(d)
-          if (!seen.has(label)) {
-            seen.add(label)
-            out.push(d)
-          }
-        }
-        return out
-      })()
-    : undefined
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const monthLabel = (s: string) => {
+    const d = new Date(s + 'T00:00:00Z')
+    return `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(-2)}`
+  }
+  const dedupTicks = (() => {
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const row of data) {
+      const d = String(row.date)
+      const label = monthLabel(d)
+      if (!seen.has(label)) {
+        seen.add(label)
+        out.push(d)
+      }
+    }
+    return out
+  })()
   return (
     <div className="quant-chart">
       <ResponsiveContainer width="100%" height={285}>
@@ -93,7 +92,7 @@ function Trajectories({
           <XAxis
             dataKey="date"
             minTickGap={28}
-            ticks={rankTicks}
+            ticks={dedupTicks}
             tickFormatter={monthLabel}
           />
           <YAxis
@@ -106,18 +105,29 @@ function Trajectories({
             formatter={(v) => (typeof v === 'number' ? v.toFixed(2) + (rank ? '%' : '') : String(v))}
           />
           <Legend itemSorter={null} />
-          {rows.map((r, i) => (
-            <Line
-              key={r.symbol}
-              type="linear"
-              dataKey={r.symbol}
-              stroke={hues[i]}
-              strokeWidth={2}
-              dot={rank ? { r: 3 } : false}
-              connectNulls
-              isAnimationActive={false}
-            />
-          ))}
+          {rows.map((r, i) => {
+            const firstPt = data.find((pt) => typeof pt[r.symbol] === 'number')?.[r.symbol] as number | undefined
+            const lastPt = [...data].reverse().find((pt) => typeof pt[r.symbol] === 'number')?.[r.symbol] as
+              | number
+              | undefined
+            const netLabel =
+              !rank && firstPt && lastPt
+                ? ` (${lastPt >= firstPt ? '+' : '−'}${Math.abs(((lastPt - firstPt) / firstPt) * 100).toFixed(1)}%)`
+                : ''
+            return (
+              <Line
+                key={r.symbol}
+                type="linear"
+                dataKey={r.symbol}
+                name={`${r.symbol}${netLabel}`}
+                stroke={hues[i]}
+                strokeWidth={2}
+                dot={rank ? { r: 3 } : false}
+                connectNulls
+                isAnimationActive={false}
+              />
+            )
+          })}
           {!rank && nifty?.length ? (
             <Line
               key="NIFTY 50"
@@ -143,158 +153,7 @@ const peer = [
   ['delivery_pct_percentile', 'Delivery'],
   ['turnover_percentile', 'Turnover'],
 ]
-function headToHeadVerdict(rows: Compared[]) {
-  if (rows.length < 2) return ''
-  const pick = (fn: (r: Compared) => number | null | undefined, high = false) => {
-    const validRows = rows.flatMap((r) => {
-      const v = fn(r)
-      return valid(v) ? [{ r, v }] : []
-    })
-    if (validRows.length < 2) return null
-    return validRows.reduce((best, cur) => (high ? cur.v > best.v : cur.v < best.v) ? cur : best)
-  }
-  const parts: string[] = []
-  const bestRank = pick((r) => r.rank?.rank)
-  if (bestRank) parts.push(`Highest model rank ${bestRank.r.symbol} (#${bestRank.v})`)
-  const calmest = pick((r) => r.modules.pairwise_risk_ranking.prediction)
-  if (calmest) parts.push(`Calmest swings ${calmest.r.symbol} (${dailyMove(calmest.v)})`)
-  const tightest = pick((r) => r.modules.raw_downside_floor.prediction, true)
-  if (tightest) parts.push(`Tightest 1M floor ${tightest.r.symbol} (${signed(tightest.v)})`)
-  const lowestCost = pick((r) => r.modules.liquidity_regime.prediction)
-  if (lowestCost) parts.push(`Lowest cost risk ${lowestCost.r.symbol} (${pct(lowestCost.v)})`)
-  const lowestBeta = pick((r) => r.beta_60)
-  if (lowestBeta) parts.push(`Lowest beta ${lowestBeta.r.symbol} (${fixed(lowestBeta.v)}×)`)
-  return parts.length ? 'Head-to-head: ' + parts.join(' · ') + '.' : ''
-}
 const keyEstimators = new Set<Estimator>(['pairwise_risk_ranking', 'raw_downside_floor', 'liquidity_regime'])
-type MetricSpec = {
-  label: string
-  high?: boolean
-  value: (r: Compared, safe?: { ret_21d?: number | null }) => number | null | undefined
-  format: (v: number) => string
-  diff?: (best: number, other: number, otherSymbol: string) => string
-  compareAgainst?: 'runnerUp' | 'weakest'
-}
-const differentiationMetrics: MetricSpec[] = [
-  {
-    label: 'Calmest daily swings',
-    value: (r) => r.modules.pairwise_risk_ranking.prediction,
-    format: (v) => `±${(v * 100).toFixed(2)}%/d`,
-    diff: (best, other, sym) => `${((other - best) * 100).toFixed(2)} pp calmer than ${sym}`,
-    compareAgainst: 'runnerUp',
-  },
-  {
-    label: 'Tightest 1M bad-case floor',
-    high: true,
-    value: (r) => r.modules.raw_downside_floor.prediction,
-    format: (v) => signed(v),
-    diff: (best, other, sym) => `${((best - other) * 100).toFixed(2)} pp tighter than ${sym}`,
-    compareAgainst: 'weakest',
-  },
-  {
-    label: 'Lowest trading cost risk',
-    value: (r) => r.modules.liquidity_regime.prediction,
-    format: (v) => pct(v),
-    compareAgainst: 'weakest',
-  },
-  {
-    label: 'Highest model rank',
-    value: (r) => r.rank?.rank,
-    format: (v) => `#${v}`,
-    compareAgainst: 'weakest',
-  },
-  {
-    label: 'Strongest 1M momentum',
-    high: true,
-    value: (_r, safe) => safe?.ret_21d,
-    format: (v) => change(v) ?? '—',
-    compareAgainst: 'weakest',
-  },
-]
-function SideBySideDifferentiation({
-  rows,
-  safes,
-}: {
-  rows: Compared[]
-  safes: ({ ret_21d?: number | null } | undefined)[]
-}) {
-  if (rows.length < 2) return null
-  const leads = new Map<string, number>(rows.map((r) => [r.symbol, 0]))
-  const cards = differentiationMetrics.flatMap((m) => {
-    const entries = rows.flatMap((r, i) => {
-      const v = m.value(r, safes[i])
-      return valid(v) ? [{ r, v }] : []
-    })
-    if (entries.length < 2) return []
-    const sorted = [...entries].sort((a, b) => (m.high ? b.v - a.v : a.v - b.v))
-    const winner = sorted[0]
-    for (const e of sorted) {
-      if (e.v === winner.v) leads.set(e.r.symbol, (leads.get(e.r.symbol) ?? 0) + 1)
-    }
-    const other = m.compareAgainst === 'runnerUp' ? sorted[1] : sorted[sorted.length - 1]
-    const detail =
-      other.v === winner.v
-        ? `tied with ${other.r.symbol}`
-        : m.diff
-          ? m.diff(winner.v, other.v, other.r.symbol)
-          : `vs ${m.format(other.v)}`
-    return [{ label: m.label, summary: `${winner.r.symbol} ${m.format(winner.v)} · ${detail}` }]
-  })
-  if (!cards.length) return null
-  const maxLeads = Math.max(...leads.values())
-  const totalDims = cards.length
-  return (
-    <section className="quant-panel">
-      <h2>Side-by-side differentiation</h2>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '8px 0 12px' }}>
-        {rows.map((r, i) => {
-          const count = leads.get(r.symbol) ?? 0
-          return (
-            <div
-              key={r.symbol}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 10px',
-                borderRadius: 8,
-                border: '1px solid var(--border)',
-                borderLeft: `3px solid ${hues[i]}`,
-                background: 'var(--surface)',
-                fontSize: 13,
-              }}
-            >
-              <span>
-                <strong>{r.symbol}</strong> · {count > 0 ? `Leads ${count} of ${totalDims}` : `0 of ${totalDims}`}
-              </span>
-              {maxLeads > 0 && count === maxLeads && (
-                <span className="tag b0" style={{ margin: 0 }}>
-                  Leading overall
-                </span>
-              )}
-            </div>
-          )
-        })}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
-        {cards.map((c) => (
-          <article
-            key={c.label}
-            style={{
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              padding: '10px 12px',
-              background: 'var(--surface)',
-            }}
-          >
-            <small style={{ color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>{c.label}</small>
-            <strong style={{ fontSize: 13, fontWeight: 600 }}>{c.summary}</strong>
-          </article>
-        ))}
-      </div>
-    </section>
-  )
-}
 const groupHeadStyle: React.CSSProperties = {
   background: 'var(--surface-2)',
   color: 'var(--text-2)',
@@ -319,21 +178,23 @@ function Scorecard({
       safe = safes[i]
     return {
       'Latest close': money(r.close),
-      '1M return': change(safe?.ret_21d),
-      '3M return': change(safe?.ret_63d),
+      '1-Month Return': change(safe?.ret_21d),
+      '3-Month Return': change(safe?.ret_63d),
       'Model rank': r.rank ? '#' + r.rank.rank + ' / ' + r.rank.size : 'Under review',
-      'Recent daily move · 20d': dailyMove(valid(safe?.vol_20d) ? safe.vol_20d / Math.sqrt(252) : null),
+      'Recent 20-Day Swing': dailyMove(valid(safe?.vol_20d) ? safe.vol_20d / Math.sqrt(252) : null),
       'Volume vs usual': valid(row?.volume_ratio) ? fixed(row.volume_ratio) + '×' : null,
-      'Traded value (₹ Cr)': valid(row?.turnover_value)
-        ? (row.turnover_value / 1e7).toLocaleString('en-IN', {
+      'Daily Traded Value (₹ Crore)': valid(row?.turnover_value)
+        ? '₹' +
+          (row.turnover_value / 1e7).toLocaleString('en-IN', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
-          })
+          }) +
+          ' Crore'
         : null,
-      'Observed beta · 60d': valid(r.beta_60) ? fixed(r.beta_60) + '×' : null,
-      Promoter: share(r.ownership.promoter_pct),
-      FII: share(r.ownership.fii_pct),
-      DII: share(r.ownership.dii_pct),
+      'Market Sensitivity (60-Day Beta)': valid(r.beta_60) ? fixed(r.beta_60) + '×' : null,
+      Promoters: share(r.ownership.promoter_pct),
+      'Foreign Institutional Investors': share(r.ownership.fii_pct),
+      'Domestic Institutional Investors': share(r.ownership.dii_pct),
     }
   })
   const bestNum = (vals: (number | null | undefined)[], high = false) => {
@@ -342,20 +203,22 @@ function Scorecard({
   }
   const best1M = bestNum(safes.map((s) => s?.ret_21d), true)
   const bestRank = bestNum(rows.map((r) => r.rank?.rank))
+  const bestBeta = bestNum(rows.map((r) => r.beta_60))
   const renderExtraRow = (k: keyof (typeof extra)[number]) => (
     <tr key={k}>
       <th scope="row">{k}</th>
       {extra.map((v, i) => {
         const isBest =
-          (k === '1M return' && best1M !== null && safes[i]?.ret_21d === best1M) ||
-          (k === 'Model rank' && bestRank !== null && rows[i].rank?.rank === bestRank)
+          (k === '1-Month Return' && best1M !== null && safes[i]?.ret_21d === best1M) ||
+          (k === 'Model rank' && bestRank !== null && rows[i].rank?.rank === bestRank) ||
+          (k === 'Market Sensitivity (60-Day Beta)' && bestBeta !== null && rows[i].beta_60 === bestBeta)
         const toneClass =
-          k === '1M return' ? tone(safes[i]?.ret_21d) : k === '3M return' ? tone(safes[i]?.ret_63d) : ''
+          k === '1-Month Return' ? tone(safes[i]?.ret_21d) : k === '3-Month Return' ? tone(safes[i]?.ret_63d) : ''
         const cls = [toneClass, isBest ? 'compare-best' : ''].filter(Boolean).join(' ') || undefined
         return (
           <td key={rows[i].symbol} className={cls}>
             {v[k] ??
-              (k === 'Promoter' ? (
+              (k === 'Promoters' ? (
                 <span
                   title="Professionally managed / no promoter group reported"
                   style={{ borderBottom: '1px dotted var(--text-3)', cursor: 'help' }}
@@ -426,14 +289,21 @@ function Scorecard({
           {ids === primary ? (
             <>
               {renderGroup('Price & Momentum')}
-              {(['Latest close', '1M return', '3M return', 'Model rank'] as const).map(renderExtraRow)}
+              {(['Latest close', '1-Month Return', '3-Month Return', 'Model rank'] as const).map(renderExtraRow)}
               {renderGroup('21-Day Risk Estimates')}
               {ids.map(renderEstimatorRow)}
-              {(['Recent daily move · 20d', 'Volume vs usual', 'Traded value (₹ Cr)'] as const).map(
+              {(['Recent 20-Day Swing', 'Volume vs usual', 'Daily Traded Value (₹ Crore)'] as const).map(
                 renderExtraRow,
               )}
               {renderGroup('Exposure & Ownership')}
-              {(['Observed beta · 60d', 'Promoter', 'FII', 'DII'] as const).map(renderExtraRow)}
+              {(
+                [
+                  'Market Sensitivity (60-Day Beta)',
+                  'Promoters',
+                  'Foreign Institutional Investors',
+                  'Domestic Institutional Investors',
+                ] as const
+              ).map(renderExtraRow)}
             </>
           ) : (
             ids.map(renderEstimatorRow)
@@ -455,17 +325,22 @@ export default function Compare() {
   const d = resource.value?.data
   const lookup = new Map(useRows('full').rows?.map((r) => [r.symbol, r]))
   const safes = d ? d.map((r) => (r.anomaly_date ? undefined : lookup.get(r.symbol))) : []
-  const verdict = d ? headToHeadVerdict(d) : ''
   return (
     <>
       <div className="line">
         <h1>Compare stocks</h1>
       </div>
       <p>Pin up to four listings from search, My Stocks or the screener.</p>
-      <div className="actions">
-        <button onClick={() => search()}>Find a stock</button>
-        <Link href="/stocks">Browse stocks</Link>
-        <Link href="/watchlist">My Stocks</Link>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+        <button type="button" className="bento-pill neu" style={{ padding: '8px 16px', cursor: 'pointer', border: '1px solid var(--border-control)' }} onClick={() => search()}>
+          + Find a stock
+        </button>
+        <Link href="/stocks" className="bento-pill neu" style={{ padding: '8px 16px', border: '1px solid var(--border-control)' }}>
+          Browse stocks →
+        </Link>
+        <Link href="/watchlist" className="bento-pill neu" style={{ padding: '8px 16px', border: '1px solid var(--border-control)' }}>
+          My Stocks →
+        </Link>
       </div>
       {!compare.length && watch.length > 0 && (
         <div className="chips">
@@ -486,7 +361,19 @@ export default function Compare() {
                 <article key={r.symbol} style={{ borderTop: '3px solid ' + hues[i], minWidth: 0 }}>
                   <div className="line">
                     <h2>{r.symbol}</h2>
-                    <StockActions compact symbol={r.symbol} />
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <StockActions compact symbol={r.symbol} />
+                      <button
+                        type="button"
+                        className="icon"
+                        aria-label={`Remove ${r.symbol} from compare`}
+                        title="Remove from compare"
+                        onClick={() => toggleCompare(r.symbol)}
+                        style={{ minHeight: 28, width: 28, padding: 0, borderRadius: 9999 }}
+                      >
+                        ×
+                      </button>
+                    </div>
                   </div>
                   <p title={cleanName(r.name ?? '')}>{cleanName(r.name ?? '')}</p>
                   <small style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -499,9 +386,78 @@ export default function Compare() {
                   </small>
                 </article>
               ))}
+              {d.length < 4 && (
+                <button
+                  type="button"
+                  onClick={() => search()}
+                  style={{
+                    border: '2px dashed var(--border-control)',
+                    borderRadius: 20,
+                    background: 'transparent',
+                    minHeight: 110,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'var(--text-secondary)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Add {d.length === 2 ? '3rd' : '4th'} stock to compare
+                </button>
+              )}
             </section>
-            <SideBySideDifferentiation rows={d} safes={safes} />
-            <section className="quant-panel">
+            <section className="bento-kpi-grid" aria-label="Head-to-head leaders">
+              {(() => {
+                const pick = (fn: (r: Compared) => number | null | undefined, high = false) => {
+                  const vRows = d.flatMap((r) => {
+                    const val = fn(r)
+                    return valid(val) ? [{ r, val }] : []
+                  })
+                  if (!vRows.length) return null
+                  return vRows.reduce((b, c) => (high ? c.val > b.val : c.val < b.val) ? c : b)
+                }
+                const calmest = pick((r) => r.modules.pairwise_risk_ranking.prediction)
+                const tightest = pick((r) => r.modules.raw_downside_floor.prediction, true)
+                const lowestCost = pick((r) => r.modules.liquidity_regime.prediction)
+                const bestRank = pick((r) => r.rank?.rank)
+                const leader = calmest?.r.symbol ?? bestRank?.r.symbol ?? d[0]?.symbol
+                return (
+                  <>
+                    <article className="bento-kpi-card hero-accent" style={{ minHeight: 120 }}>
+                      <div className="bento-kpi-foot"><strong>Overall Risk Leader</strong></div>
+                      <div className="bento-kpi-value" style={{ fontSize: 26 }}>{leader ?? '—'}</div>
+                      <div className="bento-kpi-foot">
+                        <span>Lowest expected swings{calmest ? ` (${dailyMove(calmest.val)})` : ''}</span>
+                      </div>
+                    </article>
+                    <article className="bento-kpi-card" style={{ minHeight: 120 }}>
+                      <div className="bento-kpi-foot"><strong>Tightest 1-Month Floor</strong></div>
+                      <div className="bento-kpi-value" style={{ fontSize: 26 }}>{tightest?.r.symbol ?? '—'}</div>
+                      <div className="bento-kpi-foot">
+                        <span>{tightest ? signed(tightest.val) : '—'}</span>
+                      </div>
+                    </article>
+                    <article className="bento-kpi-card" style={{ minHeight: 120 }}>
+                      <div className="bento-kpi-foot"><strong>Lowest Trading Cost</strong></div>
+                      <div className="bento-kpi-value" style={{ fontSize: 26 }}>{lowestCost?.r.symbol ?? '—'}</div>
+                      <div className="bento-kpi-foot">
+                        <span>{lowestCost ? pct(lowestCost.val) : '—'}</span>
+                      </div>
+                    </article>
+                    <article className="bento-kpi-card" style={{ minHeight: 120 }}>
+                      <div className="bento-kpi-foot"><strong>Highest Model Rank</strong></div>
+                      <div className="bento-kpi-value" style={{ fontSize: 26 }}>{bestRank?.r.symbol ?? '—'}</div>
+                      <div className="bento-kpi-foot">
+                        <span>{bestRank ? `Rank #${bestRank.val}` : '—'}</span>
+                      </div>
+                    </article>
+                  </>
+                )
+              })()}
+            </section>
+            <section className="bento-card">
               <div className="line">
                 <h2>Adjusted prices · base 100</h2>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -531,17 +487,12 @@ export default function Compare() {
               </p>
               <Trajectories rows={d} months={months} rank />
             </section>
-            <section>
+            <section className="bento-card">
               <h2>Head-to-head comparison</h2>
               <p>
                 Highlights mark the lower risk reading or milder ending-return estimate among the selected
                 listings.
               </p>
-              {verdict && (
-                <p className="compare-verdict" style={{ gridColumn: '1 / -1', width: '100%', maxWidth: 'none' }}>
-                  {verdict}
-                </p>
-              )}
               <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} />
             </section>
             <details className="prediction-tier">

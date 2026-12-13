@@ -72,7 +72,7 @@ export function Columns({
               dataKey={key}
               name={name}
               fill={series[i].color ?? palette[i % palette.length]}
-              radius={[3, 3, 0, 0]}
+              radius={[10, 10, 4, 4]}
               isAnimationActive={false}
             >
               {direct && (

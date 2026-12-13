@@ -38,7 +38,7 @@ export function StockActions({
           onClick={() => toggleCompare(symbol)}
         >
           <GitCompareArrows size={17} />
-          {!compact && (pinned ? 'Pinned' : 'Compare')}
+          {!compact && (pinned ? 'In Compare' : 'Compare')}
         </button>
       )}
     </span>

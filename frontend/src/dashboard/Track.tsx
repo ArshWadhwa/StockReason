@@ -20,7 +20,7 @@ import { useDashboard } from './context'
 import type { Evidence } from './types'
 import type { RiskProof } from './risk_first_data'
 import { beforeCosts, limits, universe } from './copy'
-import { change, count, valid } from './format'
+import { count, signed, valid } from './format'
 import { State } from './shared'
 import { span } from './metrics'
 import { Columns } from './QuantCharts'
@@ -58,36 +58,51 @@ export default function Track() {
         These historical results measure different outcomes over their stated periods. Past test results do
         not guarantee future results. {beforeCosts}
       </p>
-      <div className="tldr-strip">
-        <div>
-          <strong>Strongest edge</strong>
-          <div>Delivery &amp; Cost Risk</div>
-          <small>ROC-AUC 0.92 &amp; 0.87</small>
-        </div>
-        <div>
-          <strong>Calibrated sizing</strong>
-          <div>Swings &amp; Bad-Case</div>
-          <small>89.6% vs 90% target</small>
-        </div>
-        <div>
-          <strong>Supporting signal</strong>
-          <div>Return Ranking</div>
-          <small>52/82 top vs bottom</small>
-        </div>
+      <div className="bento-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginBottom: 16 }}>
+        <article className="bento-kpi-card hero-accent" style={{ minHeight: 132 }}>
+          <div className="bento-kpi-foot"><strong>Strongest Edge</strong></div>
+          <div className="bento-kpi-value" style={{ fontSize: 22 }}>Delivery &amp; Trading Cost</div>
+          <div className="bento-kpi-foot">
+            <span>86% &amp; 85% historical accuracy · ROC-AUC 0.92 &amp; 0.87</span>
+          </div>
+        </article>
+        <article className="bento-kpi-card" style={{ minHeight: 132 }}>
+          <div className="bento-kpi-foot"><strong style={{ color: 'var(--text-primary)' }}>Calibrated Sizing</strong></div>
+          <div className="bento-kpi-value" style={{ fontSize: 22 }}>Swings &amp; Bad-Case</div>
+          <div className="bento-kpi-foot">
+            <span>89.6% historical coverage vs 90% target</span>
+          </div>
+        </article>
+        <article className="bento-kpi-card" style={{ minHeight: 132 }}>
+          <div className="bento-kpi-foot"><strong style={{ color: 'var(--text-primary)' }}>Supporting Signal</strong></div>
+          <div className="bento-kpi-value" style={{ fontSize: 22 }}>Return Ranking</div>
+          <div className="bento-kpi-foot">
+            <span>52 of 82 periods: Top 10% beat Bottom 10%</span>
+          </div>
+        </article>
       </div>
       <section id="forward" className="forward-band">
+        <div style={{ marginBottom: 8 }}>
+          <span className="bento-pill warn">PROSPECTIVE LIVE TEST</span>
+        </div>
         <LiveTestCard small />
         <p>Expected first settlement: ~12 Jan 2027.</p>
       </section>
       <section>
-        <h2>NSE risk model benchmarks</h2>
+        <div className="line">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h2>NSE risk model benchmarks</h2>
+            <span className="bento-pill pos">HISTORICAL OUT-OF-SAMPLE PROOF</span>
+          </div>
+          <span className="bento-pill neu">Universe-Wide: All NSE Stocks</span>
+        </div>
         <p>These tests use the universe-wide risk research population.</p>
         {d && f && v ? (
           <div className="quant-grid">
-            <article id="ordering">
-              <h3>Expected swings versus return ordering</h3>
+            <article id="ordering" className="bento-card">
+              <h3>How accurately did the model order daily swings?</h3>
               <p>
-                {span(v.first, v.last)} · Kendall’s τ {decimal(v.data.tau)}. Fifty percent is chance ordering.
+                {span(v.first, v.last)} · 50% is chance ordering (Kendall’s τ {decimal(v.data.tau)}).
               </p>
               <Columns
                 direct
@@ -301,6 +316,7 @@ export default function Track() {
       <section>
         <div className="line">
           <h2>Return ranking evidence</h2>
+          <span className="bento-pill neu">Filtered to {universe[cohort]}</span>
         </div>
         <p>
           {universe[cohort]} · {beforeCosts}
@@ -369,10 +385,11 @@ export default function Track() {
                 </div>
               </div>
               <p>
-                {span(bins.start, bins.end)} · Top–bottom spread {change(bins.spread) ?? '—'}
+                {span(bins.start, bins.end)} · Top–bottom spread {signed(bins.spread)}
               </p>
               <Columns
                 direct
+                format={(v) => v.toFixed(2) + '%'}
                 label="Average 21-session return"
                 data={bins.bins.map((v) => ({
                   label: size === '5' ? groups[v.bin - 1] : String(v.bin),

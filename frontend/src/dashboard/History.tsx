@@ -148,18 +148,58 @@ export default function History({
       {valid(first) && valid(last) && valid(low) && valid(high) && (
         <dl className="historyStats">
           {[
-            [datedSlice ? 'Available slice return' : 'Period return', change(last / first - 1)],
-            [datedSlice ? 'Available slice high' : 'Period high', money(high)],
-            [datedSlice ? 'Available slice low' : 'Period low', money(low)],
-            ['From high', change(last / high - 1)],
-            ['Latest adjusted close', money(last)],
-          ].map(([k, v]) => (
-            <div key={k}>
+            [datedSlice ? 'Post-Split Return' : 'Period return', change(last / first - 1), last / first - 1],
+            [datedSlice ? 'Post-Split High' : 'Period high', money(high), null],
+            [datedSlice ? 'Post-Split Low' : 'Period low', money(low), null],
+            ['From high', change(last / high - 1), last / high - 1],
+            ['Sessions shown', `${prices.length} days`, null],
+          ].map(([k, v, num]) => (
+            <div key={String(k)}>
               <dt>{k}</dt>
-              <dd>{v}</dd>
+              <dd style={{ color: typeof num === 'number' ? (num >= 0 ? 'var(--positive)' : 'var(--danger)') : undefined }}>
+                {v}
+              </dd>
             </div>
           ))}
         </dl>
+      )}
+      {valid(low) && valid(high) && high > low && valid(last) && (
+        <div
+          style={{
+            margin: '10px 0 14px',
+            padding: '10px 14px',
+            borderRadius: 12,
+            background: 'var(--bg-surface-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            fontSize: 12,
+          }}
+        >
+          <span style={{ fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+            {money(low)}
+          </span>
+          <div style={{ flex: 1, height: 6, borderRadius: 9999, background: 'var(--border-control)', position: 'relative' }}>
+            <span
+              style={{
+                position: 'absolute',
+                left: `calc(${Math.max(0, Math.min(100, ((last - low) / (high - low)) * 100))}% - 6px)`,
+                top: -3,
+                width: 12,
+                height: 12,
+                borderRadius: 9999,
+                background: 'var(--brand-indigo)',
+                border: '2px solid var(--bg-surface)',
+              }}
+            />
+          </div>
+          <span style={{ fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+            {money(high)}
+          </span>
+          <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+            ({Math.abs((last / high - 1) * 100).toFixed(1)}% off high)
+          </span>
+        </div>
       )}
       <article
         className="quant-panel quant-history"

@@ -3,8 +3,9 @@ import { useRows } from './useRows'
 import { usePersonal, seedWatch, setHolding, toggleWatch } from './personalStore'
 import { saved, save } from './preferences'
 import { StockActions } from './PersonalActions'
+import { Sparkline, useSparklines } from './Sparkline'
 import { useData } from './client'
-import { fixed, money, valid } from './format'
+import { fixed, money, priceInr, wholeInr, valid } from './format'
 import { Link } from './ui'
 import { stockPath } from './context'
 import { State } from './shared'
@@ -150,7 +151,7 @@ export function OnboardingCard({ onDone }: { onDone: () => void }) {
     <section className="onboarding-card snapshot" aria-label="Choose stocks to follow">
       <h2>Which stocks do you want to keep in mind?</h2>
       <p>
-        Pick a few NSE stocks you follow or hold. We&apos;ll track their daily swings, 1-month bad-case risk,
+        Pick a few NSE stocks you follow or own. We&apos;ll track their daily swings, 1-month bad-case risk,
         and rank changes here.
       </p>
       <div className="picker" style={{ position: 'relative' }}>
@@ -249,6 +250,7 @@ export function WatchPreview() {
 }
 export default function Watchlist({ preview = false }: { preview?: boolean }) {
   const { watch, compare } = usePersonal()
+  const sparklines = useSparklines(watch.map((h) => h.symbol), 21)
   const [onboarding, setOnboarding] = useState(() => watch.length === 0 && saved(ONBOARD_KEY) !== '1')
   const { cohort, navigate } = useDashboard()
   const active = useRows()
@@ -330,10 +332,29 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
     return valid(b) ? { n: a.n + 1, w: a.w + p.amount!, v: a.v + p.amount! * b } : a
   }, { n: 0, w: 0, v: 0 })
   const portfolioBeta = betaAcc.w > 0 ? betaAcc.v / betaAcc.w : null
-  const attributed = positions.map((p) => ({
+  const rawRiskShares = positions.map((p) =>
+    tail.value !== 0 && p.loss !== null ? Math.abs(p.loss) / Math.abs(tail.value) : null,
+  )
+  const riskSumTenths = 1000
+  const validRiskIndices = rawRiskShares.flatMap((v, idx) => (v !== null ? [idx] : []))
+  const riskTenths = rawRiskShares.map((v) => (v !== null ? Math.floor(v * 1000) : null))
+  if (validRiskIndices.length > 0) {
+    const used = validRiskIndices.reduce((s, idx) => s + (riskTenths[idx] ?? 0), 0)
+    const rem = riskSumTenths - used
+    if (rem > 0) {
+      validRiskIndices
+        .map((idx) => ({ idx, frac: rawRiskShares[idx]! * 1000 - (riskTenths[idx] ?? 0) }))
+        .sort((a, b) => b.frac - a.frac)
+        .slice(0, rem)
+        .forEach(({ idx }) => {
+          riskTenths[idx] = (riskTenths[idx] ?? 0) + 1
+        })
+    }
+  }
+  const attributed = positions.map((p, idx) => ({
     ...p,
     weight: value > 0 && p.amount !== null ? p.amount / value : null,
-    riskShare: tail.value !== 0 && p.loss !== null ? Math.abs(p.loss) / Math.abs(tail.value) : null,
+    riskShare: riskTenths[idx] !== null ? riskTenths[idx]! / 1000 : null,
   }))
   const pct1 = (v: number | null) => (valid(v) ? fixed(v * 100, 1) + '%' : '—')
   const floors = positions.flatMap((p) => (valid(p.floor) ? [p.floor * 100] : []))
@@ -425,15 +446,33 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
             <h1>My Stocks</h1>
             <Picker
               action={
-                <button
-                  disabled={!watch.length || (!chosen.length && watch.length > 4)}
-                  onClick={() => {
-                    setCompare(chosen.length ? chosen : watch.map((x) => x.symbol))
-                    navigate('/compare')
-                  }}
-                >
-                  Compare selected →
-                </button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    disabled={!watch.length || (!chosen.length && watch.length > 4)}
+                    onClick={() => {
+                      setCompare(chosen.length ? chosen : watch.map((x) => x.symbol))
+                      navigate('/compare')
+                    }}
+                  >
+                    Compare selected ({chosen.length}) →
+                  </button>
+                  {watch.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const blob = new Blob([JSON.stringify(watch, null, 2)], { type: 'application/json' })
+                        const url = URL.createObjectURL(blob)
+                        const a = document.createElement('a')
+                        a.href = url
+                        a.download = 'stockreason-my-stocks.json'
+                        a.click()
+                        URL.revokeObjectURL(url)
+                      }}
+                    >
+                      Export JSON
+                    </button>
+                  )}
+                </div>
               }
             />
           </div>
@@ -449,45 +488,46 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
             <BetaFetcher key={h.symbol} symbol={h.symbol} onLoad={onBeta} />
           ))}
           {!rows && <State request={state} />}
-          <section className="personal-stats">
-            <div>
-              <small>Tracked value</small>
-              <strong>{valued.length ? total(value) : '—'}</strong>
-              <small>
-                {valued.length}/{watch.length} sized
-              </small>
-            </div>
-            <div>
-              <small>Weighted 1M Return</small>
-              <strong className={tone(weightedRet1m)}>{change(weightedRet1m) ?? '—'}</strong>
-              <small>
-                {ret1m.n}/{valued.length} sized stocks covered
-              </small>
-            </div>
-            <div>
-              <small>Portfolio Beta (vs NIFTY 50)</small>
-              <strong>{valid(portfolioBeta) ? fixed(portfolioBeta) + '×' : '—'}</strong>
-              <small>
-                {betaAcc.n}/{valued.length} sized stocks covered
-              </small>
-            </div>
-            <div>
-              <small>Weighted daily move</small>
-              <strong>{swing.n ? '±' + total(swing.value) : '—'}</strong>
-              <small>
-                {swing.n}/{valued.length} sized stocks covered
-              </small>
-            </div>
-            <div>
-              <small>Unhedged bad-case change</small>
-              <strong>
-                {tail.n
-                  ? (tail.value < 0 ? '−' : tail.value > 0 ? '+' : '') + total(Math.abs(tail.value))
-                  : '—'}
-              </strong>
-              <small>
-                {tail.n}/{valued.length} sized stocks covered
-              </small>
+          <section className="bento-card-compact" aria-label="Portfolio summary">
+            <div className="bento-tiles-3">
+              <div className="bento-tile lime">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 600 }}>
+                  <span>Tracked Value</span>
+                  <span className="bento-pill" style={{ background: '#111315', color: '#ffffff' }}>
+                    {valued.length}/{watch.length} sized
+                  </span>
+                </div>
+                <div className="bento-tile-val">{valued.length ? wholeInr(value) : '—'}</div>
+                <div style={{ fontSize: 12, fontWeight: 600 }}>
+                  1M Return: {change(weightedRet1m) ?? '—'}
+                </div>
+              </div>
+              <div className="bento-tile charcoal">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 600 }}>
+                  <span>Weighted Daily Move</span>
+                  <span className="bento-pill" style={{ background: '#ffffff', color: '#111315' }}>
+                    Beta {valid(portfolioBeta) ? fixed(portfolioBeta) + '×' : '—'}
+                  </span>
+                </div>
+                <div className="bento-tile-val">{swing.n ? '±' + wholeInr(swing.value) : '—'}</div>
+                <div style={{ fontSize: 12, opacity: 0.85 }}>
+                  {swing.n}/{valued.length} sized stocks covered
+                </div>
+              </div>
+              <div className="bento-tile soft">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 600 }}>
+                  <span>Unhedged Bad-Case</span>
+                  <span className="bento-pill neg">21 sessions</span>
+                </div>
+                <div className="bento-tile-val" style={{ color: 'var(--danger)' }}>
+                  {tail.n
+                    ? (tail.value < 0 ? '−' : tail.value > 0 ? '+' : '') + wholeInr(Math.abs(tail.value))
+                    : '—'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  {tail.n}/{valued.length} sized stocks covered
+                </div>
+              </div>
             </div>
           </section>
           <small>
@@ -513,11 +553,14 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
                         <h3>
                           <Link href={stockPath(h.symbol)}>{h.symbol}</Link>
                         </h3>
-                        <StockActions compact symbol={h.symbol} />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <Sparkline series={sparklines[h.symbol]} width={60} height={24} />
+                          <StockActions compact symbol={h.symbol} />
+                        </div>
                       </div>
                       <small>{cleanName(r?.name ?? '')}</small>
                       <div className="line">
-                        <b>{money(r?.close) ?? '—'}</b>
+                        <b>{priceInr(r?.close)}</b>
                         <b className={tone(safe?.ret_21d)}>1M {change(safe?.ret_21d) ?? '—'}</b>
                       </div>
                       <dl>

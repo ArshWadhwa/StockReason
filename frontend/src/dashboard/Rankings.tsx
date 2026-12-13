@@ -3,7 +3,7 @@ import { estimatorLabels, shadow } from './predictionTypes'
 import { MarketMap } from './QuantCharts'
 import { swing, cost } from './selectors'
 import { useEffect, useRef, useState } from 'react'
-import { Download, Eye, SlidersHorizontal, Search } from 'lucide-react'
+import { Download, PanelRightOpen, SlidersHorizontal, Search } from 'lucide-react'
 import { display } from './display'
 import { useDashboard, stockPath } from './context'
 import { Table } from './list'
@@ -252,8 +252,16 @@ export default function Stocks() {
           }
         >
           <Download size={17} />
-          {copy.downloadCSV}
+          Export {count(result.length)} rows (CSV)
         </button>
+        {(active.length > 0 || q.has('q') || q.has('preset') || q.has('funds')) && (
+          <button
+            type="button"
+            onClick={() => change({ q: '', preset: '', swing: '', cost: '', group: '', floorBand: '', delivery: '', funds: '' }, true)}
+          >
+            Clear all filters
+          </button>
+        )}
         <DevOnly>
           <button onClick={() => download(result, fields, asOf, prior, true)}>{copy.rawCSV}</button>
         </DevOnly>
@@ -409,13 +417,24 @@ export default function Stocks() {
         <>
           {shadowView ? (
             <>
-              <p>
-                <b className="shadow-tag">Shadow · Research</b> · Experimental estimates{' '}
-                <small className="caption">
-                  Amber: Liquidity challenger &gt;5% or 21d gap regime &gt;35%
-                </small>
-              </p>
-              <div className="structuredTable matrix experimental">
+              <div className="line" style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <b className="shadow-tag">Shadow · Research</b>
+                  <span style={{ fontWeight: 600 }}>Experimental Estimates</span>
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label="About Experimental Estimates"
+                    popoverTarget="exp-cutoffs-pop"
+                  >
+                    ⓘ
+                  </button>
+                  <span popover="auto" className="pop" id="exp-cutoffs-pop">
+                    Highlighted amber cells indicate Liquidity challenger &gt; 5% or 21-Day gap regime &gt; 35%.
+                  </span>
+                </div>
+              </div>
+              <div className="bento-card bento-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -471,8 +490,8 @@ export default function Stocks() {
                   <tbody>
                     {result.slice(offset, offset + pageSize).map((r) => (
                       <tr key={r.symbol}>
-                        <td className="num">{r.rank != null ? count(r.rank) : '—'}</td>
-                        <th scope="row">
+                        <td className="num">{r.rank != null ? '#' + count(r.rank) : '—'}</td>
+                        <th scope="row" className="companyCell">
                           <Link href={stockPath(r.symbol)}>{r.symbol}</Link>
                           <small>{cleanName(r.name ?? '')}</small>
                           <StockActions compact symbol={r.symbol} />
@@ -483,7 +502,7 @@ export default function Stocks() {
                             title="Quick peek"
                             onClick={() => setPeek(r.symbol)}
                           >
-                            <Eye size={17} />
+                            <PanelRightOpen size={16} />
                           </button>
                         </th>
                         {shadow.map((id) => (
@@ -523,7 +542,17 @@ export default function Stocks() {
               {copy.showing} {count(offset + 1)}–{count(Math.min(result.length, offset + pageSize))}{' '}
               {copy.outOf} {count(result.length)}
             </span>
-            <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                disabled={page === 1}
+                aria-label="First page"
+                onClick={() => {
+                  change({ page: '1' })
+                  scrollTo(0, 0)
+                }}
+              >
+                «
+              </button>
               <button
                 disabled={page === 1}
                 onClick={() => {
@@ -533,7 +562,9 @@ export default function Stocks() {
               >
                 {copy.previous}
               </button>{' '}
-              {page} / {total}{' '}
+              <span>
+                {page} / {total}
+              </span>{' '}
               <button
                 disabled={page >= total}
                 onClick={() => {
@@ -542,6 +573,16 @@ export default function Stocks() {
                 }}
               >
                 {copy.next}
+              </button>
+              <button
+                disabled={page >= total}
+                aria-label="Last page"
+                onClick={() => {
+                  change({ page: String(total) })
+                  scrollTo(0, 0)
+                }}
+              >
+                »
               </button>
             </div>
           </div>

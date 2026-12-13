@@ -1,100 +1,47 @@
-import { useEffect, useState } from 'react'
-import { MacroStrip, Movers } from './Trends'
-import { WatchPreview, OnboardingCard, ONBOARD_KEY } from './Watchlist'
-import { usePersonal } from './personalStore'
-import { QuickPeekDrawer } from './QuickPeekDrawer'
+import { useState } from 'react'
+import {
+  Activity,
+  ArrowUpRight,
+  ArrowUpDown,
+  Award,
+  ChevronDown,
+  ChevronUp,
+  Layers,
+  Plus,
+  ShieldAlert,
+  Sparkles,
+  TrendingDown,
+} from 'lucide-react'
+import { toggleWatch, usePersonal } from './personalStore'
+import { HeroPriceChart } from './HeroPriceChart'
+import { Sparkline, useSparklines } from './Sparkline'
+import { LollipopGlowChart, OverlappingBubbles } from './BentoVisuals'
 import type { Pulse } from './predictionTypes'
 import { median, percent } from './quantMetrics'
-import { MarketMap, Histogram } from './QuantCharts'
+import { MarketMap } from './QuantCharts'
 import { useData } from './client'
 import type { RiskProof } from './risk_first_data'
-import { saved, save } from './preferences'
-import { useDashboard } from './context'
+import { useDashboard, stockPath } from './context'
 import { Link } from './ui'
-import { State, InfoPopover } from './shared'
-import { swings, costs, type Field } from './copy'
-import { swing, cost, filterRows, type Row } from './selectors'
-import { Table } from './list'
+import { InfoPopover, State } from './shared'
+import { cost, filterRows, swing, type Row } from './selectors'
 import { useRows } from './useRows'
-import { count, change, valid } from './format'
-import { ProofTeaser } from './Results'
+import { change, cleanName, count, fixed, priceInr, tickerStyle, valid } from './format'
 import { href } from './paths'
 
-function Distribution({
-  rows,
-  title,
-  term,
-  bands,
-  metric,
-}: {
-  rows: Row[]
-  title: string
-  term: Field
-  metric?: string
-  bands: { label: string; params: Record<string, string>; test: (r: Row) => boolean }[]
-}) {
-  const { cohort } = useDashboard()
-  const totals = bands.map((b) => rows.filter(b.test).length)
-  const scaled = totals.map((n) => (rows.length ? (n * 1000) / rows.length : 0))
-  const units = scaled.map(Math.floor)
-  if (rows.length)
-    scaled
-      .map((v, i) => ({ i, part: v - units[i] }))
-      .sort((a, b) => b.part - a.part)
-      .slice(0, 1000 - units.reduce((a, b) => a + b, 0))
-      .forEach(({ i }) => units[i]++)
-  const path = (p: Record<string, string>) => href('/stocks', { universe: cohort, ...p })
-  const space = title.lastIndexOf(' ')
-  const head = space === -1 ? '' : title.slice(0, space + 1)
-  const tail = space === -1 ? title : title.slice(space + 1)
-  return (
-    <article>
-      <h3>
-        {head}
-        <span className="header-tail">
-          {tail}
-          <InfoPopover term={term} />
-        </span>
-      </h3>
-      {metric && <strong className="metric">{metric}</strong>}
-      <div className="stack" aria-hidden="true">
-        {bands.map(
-          (b, i) =>
-            totals[i] > 0 && (
-              <Link
-                key={b.label}
-                tabIndex={-1}
-                href={path(b.params)}
-                className={'b' + i}
-                style={{ flex: totals[i], minWidth: 6 }}
-              />
-            ),
-        )}
-      </div>
-      <div className="legend kpi-legend">
-        {bands.map((b, i) => (
-          <Link key={b.label} href={path(b.params)} data-expected={totals[i]}>
-            <span>
-              <i className={'b' + i} />
-              {b.label}
-            </span>
-            <b>
-              {count(totals[i])}
-              {rows.length > 0 && <small> ({(units[i] / 10).toFixed(1)}%)</small>}
-            </b>
-          </Link>
-        ))}
-      </div>
-    </article>
-  )
-}
 export default function Home() {
   const { cohort } = useDashboard()
   const { rows, state, summary } = useRows()
-  const [selected, setSelected] = useState('calmer')
-  const [peek, setPeek] = useState<string | null>(null)
+  const [heroMode, setHeroMode] = useState<'chart' | 'map'>('chart')
+  const [activeSymbol, setActiveSymbol] = useState<string | null>(null)
+  const [expandedAlert, setExpandedAlert] = useState<string | null | undefined>(undefined)
+  const [compareA, setCompareA] = useState<string>('')
+  const [compareB, setCompareB] = useState<string>('')
+
   const pulse = useData<Pulse>('/market-pulse?cohort=' + cohort)
   const proof = useData<RiskProof>('/risk-evidence')
+  const { watch: savedWatch } = usePersonal()
+
   const list = rows && filterRows(rows, new URLSearchParams())
   const params = (preset: string) => ({
     universe: cohort,
@@ -102,297 +49,814 @@ export default function Home() {
     ...(preset === 'volume' ? { view: 'Activity' } : {}),
   })
   const table = (k: string) => (rows ? filterRows(rows, new URLSearchParams(params(k))) : [])
-  const calm = table('calmer'),
-    watch = table('volume'),
-    missing = table('missing')
-  const reliable = list?.filter((r) => !r.volatility_warning) ?? []
+  const calm = table('calmer')
+  const watchBreakout = table('volume')
+  const missing = table('missing')
+
+  calm.sort((a, b) => a.rank - b.rank)
+  watchBreakout.sort(
+    (a, b) =>
+      (a.settlement_delivery_probability ?? Infinity) - (b.settlement_delivery_probability ?? Infinity),
+  )
+
+  const reliable = list?.filter((r) => !r.volatility_warning && valid(r.daily_rms_return)) ?? []
   const moves =
     summary?.median_daily_rms ??
     median(reliable.flatMap((r) => (valid(r.daily_rms_return) ? [r.daily_rms_return] : [])))
   const downside =
     summary?.median_raw_return_floor ??
     median(reliable.flatMap((r) => (valid(r.raw_return_floor) ? [r.raw_return_floor] : [])))
-  const [intro, dismiss] = useState(!saved('intro-hidden'))
-  const { watch: savedWatch } = usePersonal()
-  const [onboarding, setOnboarding] = useState(
-    () => savedWatch.length === 0 && saved(ONBOARD_KEY) !== '1',
-  )
+
+  const calmCount = list ? list.filter((r) => swing(r) === 0).length : 0
+  const normalCount = list ? list.filter((r) => swing(r) === 1).length : 0
+  const turbCount = list ? list.filter((r) => swing(r) === 2).length : 0
+  const scoredRegimeCount = calmCount + normalCount + turbCount
+  const severeFloorCount =
+    summary?.severe_floor_count_lt_15pct ??
+    reliable.filter((r) => valid(r.raw_return_floor) && r.raw_return_floor < -0.15).length
+  const lowCostCount = list ? list.filter((r) => cost(r) === 0).length : 0
+  const midCostCount = list ? list.filter((r) => cost(r) === 1).length : 0
+  const highCostCount = list ? list.filter((r) => cost(r) === 2).length : 0
   const coverage = proof.value?.data.floor.data.coverage
-  const floors = reliable.filter((r) => valid(r.raw_return_floor))
-  useEffect(() => {
-    const sync = () => {
-      document.querySelectorAll<HTMLDetailsElement>('.forwardCompact details').forEach((d) => {
-        if (!d.dataset.init) {
-          d.open = true
-          d.dataset.init = '1'
-        }
-      })
-      document.querySelectorAll<HTMLElement>('.forwardCompact').forEach((fc) => {
-        if (!fc.querySelector('[data-settlement-note]')) {
-          const note = document.createElement('p')
-          note.setAttribute('data-settlement-note', '1')
-          note.textContent = 'Expected first settlement: ~12 Jan 2027'
-          fc.appendChild(note)
-        }
-      })
-      document.querySelectorAll<HTMLParagraphElement>('.trio.teasers p').forEach((p) => {
-        if (p.hidden || !p.textContent?.startsWith('Pinball loss ')) return
-        const raw = p.textContent.trim()
-        p.hidden = true
-        if (p.nextElementSibling?.hasAttribute('data-pinball-plain')) return
-        const f = proof.value?.data.floor.data
-        let range = '3.0%–3.4%'
-        if (f && f.har_pinball > 0 && f.vol60_pinball > 0) {
-          const a = ((f.har_pinball - f.pinball) / f.har_pinball) * 100
-          const b = ((f.vol60_pinball - f.pinball) / f.vol60_pinball) * 100
-          range = `${Math.min(a, b).toFixed(1)}%–${Math.max(a, b).toFixed(1)}%`
-        }
-        const plain = document.createElement('p')
-        plain.setAttribute('data-pinball-plain', '1')
-        plain.textContent = `Tail calibration beats HAR & Vol60 benchmarks by ${range} `
-        const btn = document.createElement('button')
-        btn.type = 'button'
-        btn.className = 'icon'
-        btn.title = raw
-        btn.setAttribute('aria-label', 'Technical detail: ' + raw)
-        btn.textContent = 'ⓘ'
-        plain.appendChild(btn)
-        p.after(plain)
-      })
-    }
-    sync()
-    const observer = new MutationObserver(sync)
-    observer.observe(document.body, { childList: true, subtree: true })
-    return () => observer.disconnect()
-  }, [proof.value])
-  calm.sort((a, b) => a.rank - b.rank)
-  watch.sort(
-    (a, b) =>
-      (a.settlement_delivery_probability ?? Infinity) - (b.settlement_delivery_probability ?? Infinity),
-  )
+
+  const rowMap = new Map((list ?? []).map((r) => [r.symbol, r]))
+  const watchSet = new Set(savedWatch.map((h) => h.symbol))
+  const watchRows = savedWatch.map((h) => rowMap.get(h.symbol)).filter((r): r is Row => Boolean(r))
+  const stripRows = (watchRows.length > 0 ? watchRows : calm).slice(0, 4)
+  const sparklines = useSparklines(stripRows.map((r) => r.symbol), 21)
+
+  const featuredRow = (activeSymbol && rowMap.get(activeSymbol)) || stripRows[0] || list?.[0] || null
+
+  // Non-redundant Market Movers & Alerts (stocks NOT already in My Stocks)
+  const moverCandidates = [
+    ...watchBreakout.filter((r) => !watchSet.has(r.symbol)),
+    ...calm.filter((r) => !watchSet.has(r.symbol)),
+  ].slice(0, 4)
+  const currentExpanded = expandedAlert === undefined ? moverCandidates[0]?.symbol ?? null : expandedAlert
+
+  const slotA = compareA || stripRows[0]?.symbol || list?.[0]?.symbol || ''
+  const slotB = compareB || stripRows[1]?.symbol || list?.[1]?.symbol || ''
+  const rowA = rowMap.get(slotA)
+  const rowB = rowMap.get(slotB)
+
+  const macro = pulse.value?.data.macro
+  const vix = macro?.india_vix_level
+  const vixRegime = vix == null ? '—' : vix < 14 ? 'Calm' : vix <= 20 ? 'Normal' : 'Elevated'
+  const breadth = macro?.market_breadth_pct_up
+
+  const totalRegime = Math.max(1, scoredRegimeCount)
+  const normPct = Number(((normalCount / totalRegime) * 100).toFixed(1))
+  const calmPct = Number(((calmCount / totalRegime) * 100).toFixed(1))
+  const turbPct = Number(Math.max(0, 100 - normPct - calmPct).toFixed(1))
+
+  // Match QuantCharts.tsx Histogram bin edges: [0.5, 1.0), [1.0, 1.5), [1.5, 2.0), ...
+  const moveBins = [
+    { label: '0.5%', min: 0, max: 0.01 },
+    { label: '1.0%', min: 0.01, max: 0.015 },
+    { label: '1.5%', min: 0.015, max: 0.02 },
+    { label: '2.0%', min: 0.02, max: 0.025 },
+    { label: '2.5%', min: 0.025, max: 0.03 },
+    { label: '3.0%', min: 0.03, max: 0.035 },
+    { label: '3.5%+', min: 0.035, max: Infinity },
+  ].map((b) => ({
+    label: b.label,
+    value: reliable.filter((r) => valid(r.daily_rms_return) && r.daily_rms_return >= b.min && r.daily_rms_return < b.max).length,
+    unit: ' stocks',
+  }))
+
+  const climbers = (pulse.value?.data.movers.rank_up ?? []).slice(0, 3)
+  const heating = (pulse.value?.data.movers.heating ?? []).slice(0, 3)
+
   return (
-    <>
-      <div className="line">
-        <h1>Market overview</h1>
-        <Link href="/stocks">Browse stocks →</Link>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Page Header */}
+      <div className="line" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <h1 style={{ fontSize: 26, letterSpacing: '-0.025em' }}>Market overview</h1>
+          {list && (
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              <span>
+                {count(list.length)} listings ·{' '}
+                <Link href={href('/stocks', { universe: cohort, funds: 'show' })} style={{ color: 'var(--brand-indigo)' }}>
+                  {count(rows!.length - list.length)} funds and exchange-traded funds hidden
+                </Link>
+              </span>
+              {missing.length > 0 && (
+                <Link
+                  href={href('/stocks', { ...params('missing'), view: 'Risk' })}
+                  data-expected={missing.length}
+                  className="bento-pill warn"
+                >
+                  {count(missing.length)} missing or flagged listings →
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-      {onboarding && <OnboardingCard onDone={() => setOnboarding(false)} />}
-      {!onboarding && intro && (
-        <div className="onboard line">
-          <span>
-            Start with a stock or build a list to see your exposure. Estimates update after market close.
-          </span>
-          <button
-            onClick={() => {
-              save('intro-hidden', '1')
-              dismiss(false)
+
+      {/* Row 1: 4 Bento KPI Cards */}
+      {!list ? (
+        <State request={state} />
+      ) : (
+        <>
+          <section aria-label="The market picture">
+            <div className="bento-kpi-grid">
+              <article className="bento-kpi-card hero-accent">
+                <div className="bento-kpi-top">
+                  <span className="bento-kpi-icon" aria-hidden="true">
+                    <Activity size={17} />
+                  </span>
+                  <Link
+                    href={href('/stocks', { universe: cohort, view: 'Risk' })}
+                    className="bento-kpi-jump"
+                    aria-label="Open Expected Swings in Screener"
+                  >
+                    <ArrowUpRight size={16} />
+                  </Link>
+                </div>
+                <div className="bento-kpi-mid">
+                  <span className="bento-kpi-value">
+                    {moves === null ? '—' : `±${percent(moves * 100)}`}
+                  </span>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>per day</span>
+                </div>
+                <div className="bento-kpi-foot">
+                  <span>
+                    {count(calmCount)} Calm · {count(normalCount)} Normal · {count(turbCount)} Turbulent
+                  </span>
+                  <div className="bento-seg-bar" aria-hidden="true">
+                    <span style={{ flex: calmCount || 1, background: 'currentColor' }} />
+                    <span style={{ flex: normalCount || 1, background: 'currentColor', opacity: 0.45 }} />
+                    <span style={{ flex: turbCount || 1, background: 'currentColor', opacity: 0.2 }} />
+                  </div>
+                </div>
+              </article>
+
+              <article className="bento-kpi-card">
+                <div className="bento-kpi-top">
+                  <span className="bento-kpi-icon" aria-hidden="true">
+                    <TrendingDown size={17} />
+                  </span>
+                  <Link
+                    href={href('/stocks', { universe: cohort, floorBand: 'tail' })}
+                    className="bento-kpi-jump"
+                    aria-label="Open Bad-Case Floor in Screener"
+                  >
+                    <ArrowUpRight size={16} />
+                  </Link>
+                </div>
+                <div className="bento-kpi-mid">
+                  <span className="bento-kpi-value">{change(downside) ?? '—'}</span>
+                  <InfoPopover term="raw_return_floor" />
+                </div>
+                <div className="bento-kpi-foot">
+                  <strong style={{ color: 'var(--text-primary)', fontSize: 12.5 }}>
+                    Median 1-Month Downside Estimate
+                  </strong>
+                  <span>
+                    {count(severeFloorCount)} stocks worse than −15%
+                    {valid(coverage) ? ` · ${percent(coverage * 100)} historical coverage` : ''}
+                  </span>
+                </div>
+              </article>
+
+              <article className="bento-kpi-card">
+                <div className="bento-kpi-top">
+                  <span className="bento-kpi-icon" aria-hidden="true">
+                    <Layers size={17} />
+                  </span>
+                  <Link
+                    href={href('/stocks', { universe: cohort, cost: '0', view: 'Risk' })}
+                    className="bento-kpi-jump"
+                    aria-label="Open Trading Cost Risk in Screener"
+                  >
+                    <ArrowUpRight size={16} />
+                  </Link>
+                </div>
+                <div className="bento-kpi-mid">
+                  <span className="bento-kpi-value">
+                    {list.length ? percent((lowCostCount / list.length) * 100) : '—'}
+                  </span>
+                  <InfoPopover term="liquidity_probability" />
+                </div>
+                <div className="bento-kpi-foot">
+                  <strong style={{ color: 'var(--positive)', fontSize: 12.5 }}>
+                    {count(lowCostCount)} of {count(list.length)} stocks are low cost
+                  </strong>
+                  <span>
+                    {count(midCostCount)} Medium · {count(highCostCount)} High cost risk
+                  </span>
+                </div>
+              </article>
+
+              <article className="bento-kpi-card">
+                <div className="bento-kpi-top">
+                  <span className="bento-kpi-icon" aria-hidden="true">
+                    <ShieldAlert size={17} />
+                  </span>
+                  <Link
+                    href={href('/stocks', { universe: cohort, preset: 'volume', view: 'Activity' })}
+                    className="bento-kpi-jump"
+                    aria-label="Open Delivery Breakout Watch in Screener"
+                  >
+                    <ArrowUpRight size={16} />
+                  </Link>
+                </div>
+                <div className="bento-kpi-mid">
+                  <span className="bento-kpi-value">{count(watchBreakout.length)}</span>
+                  <span className="bento-pill warn">Flagged</span>
+                  <InfoPopover term="settlement_delivery_probability" />
+                </div>
+                <div className="bento-kpi-foot">
+                  <strong style={{ color: 'var(--text-primary)', fontSize: 12.5 }}>
+                    Delivery Breakout Watch
+                  </strong>
+                  <span>High trading volume with low expected delivery</span>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          {/* Row 2: My Stocks Horizontal Portfolio Strip */}
+          <section className="bento-card-compact" aria-label="My Stocks strip">
+            <div className="line" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: 17, fontWeight: 600 }}>
+                  {watchRows.length > 0 ? 'My Stocks' : 'Top-Ranked & Calmer Leaders'}
+                </h2>
+                {watchRows.length === 0 && calm.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {calm.slice(0, 5).map((r) => (
+                      <button
+                        key={r.symbol}
+                        type="button"
+                        className="bento-pill neu"
+                        style={{ border: '1px solid var(--border-control)', cursor: 'pointer', minHeight: 26 }}
+                        onClick={() => toggleWatch(r.symbol)}
+                      >
+                        <Plus size={11} /> {r.symbol}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <Link href="/watchlist" style={{ fontSize: 13 }}>
+                Open workspace →
+              </Link>
+            </div>
+            <div className="bento-strip-grid">
+              {stripRows.map((r) => {
+                const isActive = featuredRow?.symbol === r.symbol
+                return (
+                  <button
+                    key={r.symbol}
+                    type="button"
+                    className={`bento-stock-mini${isActive ? ' active' : ''}`}
+                    onClick={() => {
+                      setActiveSymbol(r.symbol)
+                      setHeroMode('chart')
+                    }}
+                  >
+                    <div className="bento-stock-mini-head">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        <span className="bento-monogram" style={tickerStyle(r.symbol)}>
+                          {r.symbol.slice(0, 2)}
+                        </span>
+                        <div style={{ textAlign: 'left', minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>
+                              {r.symbol}
+                            </strong>
+                            {isActive && (
+                              <span
+                                style={{
+                                  fontSize: 9.5,
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: 9999,
+                                  background: 'var(--brand-indigo)',
+                                  color: '#ffffff',
+                                }}
+                              >
+                                Viewing
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              color: 'var(--text-muted)',
+                              display: 'block',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              maxWidth: 90,
+                            }}
+                          >
+                            {r.name ? cleanName(r.name) : r.symbol}
+                          </span>
+                        </div>
+                      </div>
+                      <Sparkline series={sparklines[r.symbol]} width={64} height={26} />
+                    </div>
+                    <div className="bento-stock-mini-row">
+                      <span>Close</span>
+                      <strong>{priceInr(r.close)}</strong>
+                    </div>
+                    <div className="bento-stock-mini-row">
+                      <span>1-Month / Bad-case</span>
+                      <span style={{ display: 'inline-flex', gap: 6, fontWeight: 600 }}>
+                        <span style={{ color: (r.ret_21d ?? 0) >= 0 ? 'var(--positive)' : 'var(--danger)' }}>
+                          {change(r.ret_21d) ?? '—'}
+                        </span>
+                        <span style={{ color: 'var(--danger)' }}>{change(r.raw_return_floor) ?? '—'}</span>
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          {/* Row 3: Asymmetric 2-Column Bento Workspace */}
+          <section className="bento-home-split" aria-label="Featured chart and market alerts">
+            <div className="bento-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+                <div className="bento-seg-pill" role="tablist" aria-label="Workspace visual mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={heroMode === 'chart'}
+                    className={heroMode === 'chart' ? 'active' : ''}
+                    onClick={() => setHeroMode('chart')}
+                  >
+                    Selected Stock Chart
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={heroMode === 'map'}
+                    className={heroMode === 'map' ? 'active' : ''}
+                    onClick={() => setHeroMode('map')}
+                  >
+                    NSE Risk–Return Map
+                  </button>
+                </div>
+                {featuredRow && heroMode === 'chart' && (
+                  <Link href={stockPath(featuredRow.symbol)} style={{ fontSize: 12.5 }}>
+                    Open Full Stock View →
+                  </Link>
+                )}
+              </div>
+              {heroMode === 'chart' && featuredRow ? (
+                <HeroPriceChart row={featuredRow} />
+              ) : (
+                <div className="bento-embedded-map">
+                  <MarketMap rows={list} />
+                </div>
+              )}
+            </div>
+
+            <div className="bento-home-side">
+              {/* Top Card: Non-redundant Market Movers & Alerts Accordion */}
+              <article className="bento-card-compact">
+                <div className="line" style={{ marginBottom: 10 }}>
+                  <div>
+                    <h2 style={{ fontSize: 16, fontWeight: 600 }}>Market Movers &amp; Alerts</h2>
+                    <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      Notable stocks outside My Stocks
+                    </span>
+                  </div>
+                  <Link
+                    href={href('/stocks', { universe: cohort, preset: 'volume', view: 'Activity' })}
+                    className="bento-kpi-jump"
+                    style={{ width: 32, height: 32 }}
+                    aria-label="Open Breakout Watch in Screener"
+                  >
+                    <ArrowUpRight size={15} />
+                  </Link>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {moverCandidates.map((r) => {
+                    const isOpen = currentExpanded === r.symbol
+                    return (
+                      <div key={r.symbol} className="bento-acc-row">
+                        <button
+                          type="button"
+                          className="bento-acc-trigger"
+                          aria-expanded={isOpen}
+                          onClick={() => setExpandedAlert(isOpen ? null : r.symbol)}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <span className="bento-monogram" style={{ width: 28, height: 28, fontSize: 10 }}>
+                              {r.symbol.slice(0, 3)}
+                            </span>
+                            <div>
+                              <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>{r.symbol}</strong>
+                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginLeft: 6 }}>
+                                {priceInr(r.close)}
+                              </span>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span className={`bento-pill ${r.breakout_watch ? 'warn' : 'pos'}`}>
+                              {r.breakout_watch ? 'Volume Spike' : change(r.ret_21d) ?? '—'}
+                            </span>
+                            {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                          </div>
+                        </button>
+                        {isOpen && (
+                          <div className="bento-acc-well">
+                            <div className="bento-acc-kv">
+                              <span style={{ color: 'var(--text-secondary)' }}>Expected swings</span>
+                              <strong>
+                                {valid(r.daily_rms_return) ? `±${(r.daily_rms_return * 100).toFixed(2)}% per day` : '—'}
+                              </strong>
+                            </div>
+                            <div className="bento-acc-kv">
+                              <span style={{ color: 'var(--text-secondary)' }}>1-Month bad-case</span>
+                              <strong style={{ color: 'var(--danger)' }}>
+                                {change(r.raw_return_floor) ?? '—'}
+                              </strong>
+                            </div>
+                            <div className="bento-acc-kv">
+                              <span style={{ color: 'var(--text-secondary)' }}>Trading cost risk</span>
+                              <strong>
+                                {valid(r.liquidity_probability)
+                                  ? `${(r.liquidity_probability * 100).toFixed(1)}%`
+                                  : '—'}
+                              </strong>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                              <Link href={stockPath(r.symbol)} style={{ fontSize: 12.5, fontWeight: 600 }}>
+                                Open Stock View ↗
+                              </Link>
+                              <button
+                                type="button"
+                                className="bento-pill neu"
+                                style={{ border: '1px solid var(--border-control)', cursor: 'pointer', minHeight: 26 }}
+                                onClick={() => toggleWatch(r.symbol)}
+                              >
+                                <Plus size={11} /> Watch
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+                <Link
+                  href={href('/stocks', { universe: cohort })}
+                  style={{
+                    marginTop: 12,
+                    height: 40,
+                    width: '100%',
+                    borderRadius: 9999,
+                    border: '1px solid var(--border-control)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  Browse All {count(list.length)} Stocks →
+                </Link>
+              </article>
+
+              {/* Bottom Card: Dark Obsidian Quick Compare */}
+              <article className="bento-obsidian-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ fontSize: 14, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Sparkles size={14} /> Quick Compare
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Swap comparison stocks"
+                    onClick={() => {
+                      setCompareA(slotB)
+                      setCompareB(slotA)
+                    }}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      minHeight: 28,
+                      padding: 0,
+                      borderRadius: 9999,
+                      background: 'rgba(255,255,255,0.12)',
+                      border: 'none',
+                      color: '#ffffff',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <ArrowUpDown size={13} />
+                  </button>
+                </div>
+                <div className="bento-obsidian-slot">
+                  <select aria-label="Compare Stock A" value={slotA} onChange={(e) => setCompareA(e.target.value)}>
+                    {list.map((r) => (
+                      <option key={r.symbol} value={r.symbol}>
+                        {r.symbol}
+                      </option>
+                    ))}
+                  </select>
+                  <span style={{ fontSize: 11.5, color: '#e5e7eb', fontVariantNumeric: 'tabular-nums' }}>
+                    {rowA && valid(rowA.daily_rms_return) ? `Swing ±${(rowA.daily_rms_return * 100).toFixed(2)}%` : '—'} ·{' '}
+                    {rowA ? `Floor ${change(rowA.raw_return_floor) ?? '—'}` : '—'}
+                  </span>
+                </div>
+                <div className="bento-obsidian-slot">
+                  <select aria-label="Compare Stock B" value={slotB} onChange={(e) => setCompareB(e.target.value)}>
+                    {list.map((r) => (
+                      <option key={r.symbol} value={r.symbol}>
+                        {r.symbol}
+                      </option>
+                    ))}
+                  </select>
+                  <span style={{ fontSize: 11.5, color: '#e5e7eb', fontVariantNumeric: 'tabular-nums' }}>
+                    {rowB && valid(rowB.daily_rms_return) ? `Swing ±${(rowB.daily_rms_return * 100).toFixed(2)}%` : '—'} ·{' '}
+                    {rowB ? `Floor ${change(rowB.raw_return_floor) ?? '—'}` : '—'}
+                  </span>
+                </div>
+                {rowA && rowB && valid(rowA.daily_rms_return) && valid(rowB.daily_rms_return) && (
+                  <div style={{ fontSize: 11.5, color: '#d1d5db', textAlign: 'center' }}>
+                    Difference in daily swings:{' '}
+                    <strong>
+                      {Math.abs((rowA.daily_rms_return - rowB.daily_rms_return) * 100).toFixed(2)} percentage points
+                    </strong>
+                  </div>
+                )}
+                <Link
+                  href={href('/compare', { universe: cohort, symbols: [slotA, slotB].filter(Boolean).join(',') })}
+                  className="bento-white-cta"
+                >
+                  Open Side-by-Side Compare →
+                </Link>
+              </article>
+            </div>
+          </section>
+
+          {/* Row 4: Wide Hero Macro + Lollipop Glow Pillar Chart (65%) & Overlapping Bubbles (35%) */}
+          <section className="bento-home-split" aria-label="Macro pulse and regime analytics">
+            <article className="bento-card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div className="line">
+                <div>
+                  <h2 style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                    Market Pulse &amp; Swing Distribution
+                  </h2>
+                  <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-muted)' }}>
+                    End-of-day regime across {count(scoredRegimeCount)} scored listings
+                  </p>
+                </div>
+                <Link
+                  href="/trends"
+                  style={{
+                    height: 34,
+                    padding: '0 14px',
+                    borderRadius: 9999,
+                    border: '1px solid var(--border-control)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  Explore Trends ↗
+                </Link>
+              </div>
+
+              <div className="bento-tiles-3">
+                <div className="bento-tile" style={{ background: '#f4f94e', color: '#111317' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 600 }}>
+                    <span>NIFTY 50 Index</span>
+                    <span className="bento-pill" style={{ background: '#111317', color: '#ffffff' }}>
+                      {macro?.nifty50_ret_21d != null ? `1-Month ${change(macro.nifty50_ret_21d)}` : 'Close'}
+                    </span>
+                  </div>
+                  <div className="bento-tile-val">
+                    {macro?.nifty_close != null
+                      ? macro.nifty_close.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                      : '—'}
+                  </div>
+                </div>
+
+                <div className="bento-tile" style={{ background: '#555962', color: '#ffffff' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 600 }}>
+                    <span>India Volatility Index</span>
+                    <span className="bento-pill" style={{ background: '#ffffff', color: '#111317' }}>
+                      {vixRegime}
+                    </span>
+                  </div>
+                  <div className="bento-tile-val">
+                    {vix != null ? fixed(vix, 2) : '—'}
+                    {macro?.india_vix_change_5d != null && (
+                      <span style={{ fontSize: 11.5, fontWeight: 500, opacity: 0.85, marginLeft: 8 }}>
+                        {macro.india_vix_change_5d >= 0 ? '+' : '−'}
+                        {fixed(Math.abs(macro.india_vix_change_5d), 2)} (5-Day)
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bento-tile soft">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 600 }}>
+                    <span>Market Breadth (All NSE)</span>
+                    <span className={`bento-pill ${breadth != null && breadth >= 0.5 ? 'pos' : 'neg'}`}>
+                      {breadth == null ? '—' : breadth >= 0.5 ? 'Firm' : 'Weak'}
+                    </span>
+                  </div>
+                  <div className="bento-tile-val">{breadth != null ? percent(breadth * 100) : '—'}</div>
+                  {breadth != null && (
+                    <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      {Math.round(breadth * 100)}% advancing · {100 - Math.round(breadth * 100)}% declining
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '185px minmax(0, 1fr)',
+                  gap: 20,
+                  alignItems: 'end',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
+                    Expected Daily Move
+                  </span>
+                  <strong style={{ fontSize: 36, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.05 }}>
+                    {moves === null ? '—' : `±${percent(moves * 100)}`}
+                  </strong>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                    Median expected daily swing across {count(scoredRegimeCount)} listings. Mode bucket: 1.5%
+                  </span>
+                </div>
+                <LollipopGlowChart bins={moveBins} defaultActive="1.5%" height={205} />
+              </div>
+            </article>
+
+            <article className="bento-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="line">
+                <h2 style={{ fontSize: 17, fontWeight: 600 }}>Swing Regimes</h2>
+                <span className="bento-pill neu">{count(scoredRegimeCount)} scored</span>
+              </div>
+              <OverlappingBubbles
+                items={[
+                  {
+                    label: 'Normal',
+                    value: normalCount,
+                    displayValue: count(normalCount),
+                    pct: normPct,
+                    color: '#ddfb39',
+                  },
+                  {
+                    label: 'Calm',
+                    value: calmCount,
+                    displayValue: count(calmCount),
+                    pct: calmPct,
+                    color: '#9ab8ff',
+                  },
+                  {
+                    label: 'Turbulent',
+                    value: turbCount,
+                    displayValue: count(turbCount),
+                    pct: turbPct,
+                    color: '#eceef3',
+                  },
+                ]}
+              />
+            </article>
+          </section>
+
+          {/* Row 5: 4-Card Curated Highlights Strip (replaces bloated 8-row screener table on Home) */}
+          <section aria-label="Curated highlights">
+            <div className="line" style={{ marginBottom: 12 }}>
+              <h2 style={{ fontSize: 17, fontWeight: 600 }}>Curated Screener Highlights</h2>
+              <Link href={href('/stocks', { universe: cohort })} style={{ fontSize: 13 }}>
+                Open full Screener →
+              </Link>
+            </div>
+            <div className="bento-kpi-grid">
+              {[
+                {
+                  title: 'Top-Ranked & Calmer',
+                  sub: `${count(calm.length)} matching`,
+                  to: href('/stocks', params('calmer')),
+                  items: calm.slice(0, 3).map((r) => ({
+                    symbol: r.symbol,
+                    metric: `Rank #${r.rank}`,
+                  })),
+                },
+                {
+                  title: 'Volume Breakout Watch',
+                  sub: `${count(watchBreakout.length)} flagged`,
+                  to: href('/stocks', params('volume')),
+                  items: watchBreakout.slice(0, 3).map((r) => ({
+                    symbol: r.symbol,
+                    metric: valid(r.volume_ratio) ? `${fixed(r.volume_ratio, 1)}× vol` : '—',
+                  })),
+                },
+                {
+                  title: 'Biggest Rank Climbers',
+                  sub: '21-Day gainers',
+                  to: href('/trends', { universe: cohort }),
+                  items: climbers.map((m) => ({
+                    symbol: m.symbol,
+                    metric: `+${Math.round(m.value)} spots`,
+                  })),
+                },
+                {
+                  title: 'Volatility Heating Up',
+                  sub: 'Swings rising',
+                  to: href('/trends', { universe: cohort }),
+                  items: heating.map((m) => ({
+                    symbol: m.symbol,
+                    metric: `+${(m.value * 100).toFixed(1)}%`,
+                  })),
+                },
+              ].map((card) => (
+                <article key={card.title} className="bento-card-compact" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="line">
+                    <strong style={{ fontSize: 14 }}>{card.title}</strong>
+                    <span className="bento-pill neu">{card.sub}</span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {card.items.map((it) => (
+                      <Link
+                        key={it.symbol}
+                        href={stockPath(it.symbol)}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: 13,
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <strong>{it.symbol}</strong>
+                        <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+                          {it.metric}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                  <Link href={card.to} style={{ marginTop: 'auto', fontSize: 12.5, fontWeight: 600 }}>
+                    View in Screener →
+                  </Link>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          {/* Sleek Single-Row Bento Trust Banner (replaces legacy Has it worked before? 3-card block) */}
+          <section
+            className="bento-card-compact"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 14,
             }}
           >
-            Dismiss ×
-          </button>
-        </div>
-      )}
-      <MacroStrip pulse={pulse.value?.data} date={pulse.value?.as_of} />
-      {!onboarding && <WatchPreview />}
-      <section>
-        <div className="line">
-          <h2>The market picture</h2>
-        </div>
-        {!list ? (
-          <State request={state} />
-        ) : (
-          <>
-            <p>
-              {count(list.length)} listings · {count(rows!.length - list.length)} funds and ETFs hidden
-            </p>
-            <div className="quant-kpis">
-              <Distribution
-                rows={list}
-                title="Expected swings"
-                metric={moves === null ? '—' : '±' + percent(moves * 100) + '/day'}
-                term="volatility_percentile"
-                bands={[
-                  ...swings.map((label, i) => ({
-                    label,
-                    params: { swing: String(i), view: 'Risk' },
-                    test: (r: Row) => swing(r) === i,
-                  })),
-                  {
-                    label: 'Missing / Flagged',
-                    params: { swing: 'missing', view: 'Risk' },
-                    test: (r) => swing(r) === null,
-                  },
-                ]}
-              />
-              <div className="floorKpi">
-                <Distribution
-                  title="Bad-case 1-month return"
-                  rows={floors}
-                  term="raw_return_floor"
-                  metric={change(downside) ?? '—'}
-                  bands={[
-                    {
-                      label: 'Above −10%',
-                      params: { floorBand: 'mild' },
-                      test: (r) => r.raw_return_floor! > -0.1,
-                    },
-                    {
-                      label: '−10% to −15%',
-                      params: { floorBand: 'mid' },
-                      test: (r) => r.raw_return_floor! <= -0.1 && r.raw_return_floor! >= -0.15,
-                    },
-                    {
-                      label: 'Below −15%',
-                      params: { floorBand: 'tail' },
-                      test: (r) => r.raw_return_floor! < -0.15,
-                    },
-                  ]}
-                />
-                <small>
-                  {valid(coverage) ? percent(coverage * 100) + ' historical coverage · ' : ''}Forward
-                  validation · First settlement ~12 Jan 2027
-                </small>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span className="bento-kpi-icon" aria-hidden="true">
+                <Award size={18} />
+              </span>
+              <div>
+                <strong style={{ fontSize: 14.5 }}>Model Track Record</strong>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  Verified across 7.95 lakh historical stock-sessions · Active forward test tracking 4 risk models
+                </div>
               </div>
-              <Distribution
-                rows={list}
-                title="Trading cost risk"
-                metric={
-                  list.length
-                    ? percent((list.filter((r) => cost(r) === 0).length / list.length) * 100) + ' low'
-                    : '—'
-                }
-                term="liquidity_probability"
-                bands={[
-                  ...costs.map((label, i) => ({
-                    label,
-                    params: { cost: String(i), view: 'Risk' },
-                    test: (r: Row) => cost(r) === i,
-                  })),
-                  {
-                    label: 'Missing / Flagged',
-                    params: { cost: 'missing', view: 'Risk' },
-                    test: (r) => cost(r) === null,
-                  },
-                ]}
-              />
-              <Distribution
-                rows={list}
-                title="Settlement delivery watch"
-                metric={count(watch.length) + ' flagged'}
-                term="settlement_delivery_probability"
-                bands={[
-                  {
-                    label: 'No breakout flag',
-                    params: { delivery: 'normal', view: 'Activity' },
-                    test: (r) => r.breakout_watch === false,
-                  },
-                  {
-                    label: 'High volume, low delivery',
-                    params: { preset: 'volume', view: 'Activity' },
-                    test: (r) => r.breakout_watch === true,
-                  },
-                  {
-                    label: 'Missing estimates',
-                    params: { delivery: 'missing', view: 'Activity' },
-                    test: (r) => r.breakout_watch == null,
-                  },
-                ]}
-              />
             </div>
-            <p className="caption">
-              <Link
-                href={href('/stocks', { ...params('missing'), view: 'Risk' })}
-                data-expected={missing.length}
-              >
-                {count(missing.length)} missing or flagged listings
-              </Link>
-            </p>
-          </>
-        )}
-      </section>
-      {list && (
-        <>
-          <section>
-            <MarketMap rows={list} onSelectStock={setPeek} />
-          </section>
-          <section className="quant-grid">
-            <Histogram rows={list} kind="move" />
-            <Histogram rows={list} kind="tail" />
-          </section>
-          <section>
-            <h2>Stock shortlists</h2>
-            <article className="shortlist-panel full-shortlist">
-              <div className="switch" role="group" aria-label="Shortlists">
-                {Object.entries({
-                  calmer: 'Top-ranked and calmer',
-                  volume: 'High volume, low delivery',
-                  rank_up: 'Rank climbers',
-                  heating: 'Volatility heating up',
-                }).map(([k, label]) => (
-                  <button key={k} aria-pressed={selected === k} onClick={() => setSelected(k)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {selected === 'calmer' || selected === 'volume' ? (
-                <>
-                  <p>
-                    {selected === 'calmer'
-                      ? 'Top 20%, lower-half swings and low cost risk. This filter has no strategy backtest.'
-                      : 'Volume at least twice its usual level and low expected delivery.'}
-                  </p>
-                  <Link
-                    href={href('/stocks', params(selected))}
-                    data-expected={selected === 'calmer' ? calm.length : watch.length}
-                  >
-                    See all matching ({count(selected === 'calmer' ? calm.length : watch.length)}) →
-                  </Link>
-                  {selected === 'calmer' &&
-                    (() => {
-                      const shown = calm.slice(0, 8)
-                      const present = new Set(shown.map((r) => r.rank))
-                      const maxRank = shown.length ? Math.max(...present) : 0
-                      const missing: number[] = []
-                      for (let i = 1; i < maxRank; i++) if (!present.has(i)) missing.push(i)
-                      if (!missing.length) return null
-                      const ranges: string[] = []
-                      for (let i = 0; i < missing.length; i++) {
-                        const start = missing[i]
-                        while (missing[i + 1] === missing[i] + 1) i++
-                        ranges.push(start === missing[i] ? `#${start}` : `#${start}–#${missing[i]}`)
-                      }
-                      const text =
-                        ranges.length > 1
-                          ? ranges.slice(0, -1).join(', ') + ' & ' + ranges.at(-1)
-                          : ranges[0]
-                      return <p className="caption">{text} excluded by shortlist rules</p>
-                    })()}
-                  <Table
-                    rows={(selected === 'calmer' ? calm : watch).slice(0, 8)}
-                    onPeek={setPeek}
-                    columns={
-                      selected === 'calmer'
-                        ? ['rank', 'close', 'daily_rms_return', 'raw_return_floor', 'liquidity_probability']
-                        : [
-                            'volume_ratio',
-                            'settlement_delivery_probability',
-                            'raw_return_floor',
-                            'liquidity_probability',
-                          ]
-                    }
-                  />
-                </>
-              ) : pulse.value ? (
-                <Movers rows={pulse.value.data.movers[selected] ?? []} kind={selected} onPeek={setPeek} />
-              ) : (
-                <State request={pulse} />
-              )}
-            </article>
+            <Link
+              href="/track-record"
+              style={{
+                height: 38,
+                padding: '0 16px',
+                borderRadius: 9999,
+                background: 'var(--bg-obsidian)',
+                color: '#ffffff',
+                fontSize: 13,
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              View Full Track Record →
+            </Link>
           </section>
         </>
       )}
-      <ProofTeaser />
-      <QuickPeekDrawer symbol={peek} onClose={() => setPeek(null)} />
-    </>
+    </div>
   )
 }

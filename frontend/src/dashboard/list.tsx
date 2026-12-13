@@ -1,4 +1,4 @@
-import { Eye } from 'lucide-react'
+import { PanelRightOpen } from 'lucide-react'
 import { StockActions } from './PersonalActions'
 import { useDashboard, stockPath } from './context'
 import { Link } from './ui'
@@ -42,39 +42,44 @@ export function Table({
                 className={k === 'company' ? 'companyCell' : 'num'}
                 aria-sort={sort === k ? (desc ? 'descending' : 'ascending') : undefined}
               >
-                <div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: k === 'company' ? 'flex-start' : 'flex-end', gap: 4, width: '100%' }}>
                   {(() => {
-                    const parts = labels[k].trim().split(/\s+/)
-                    const tail = parts.pop() ?? ''
-                    const head = parts.join(' ')
-                    const arrow = sort === k && <span aria-hidden="true">{desc ? '▼' : '▲'}</span>
+                    const label = k === 'rank' ? 'Rank' : labels[k]
+                    const arrow =
+                      sort === k ? (
+                        <span aria-hidden="true">{desc ? '▼' : '▲'}</span>
+                      ) : (
+                        <span aria-hidden="true" style={{ opacity: 0.35 }}>
+                          ↕
+                        </span>
+                      )
                     return onSort ? (
-                      <span style={{ overflowWrap: 'normal' }}>
-                        {head && (
-                          <>
-                            <button onClick={() => onSort(k)} style={{ display: 'inline', minWidth: 0 }}>
-                              {head}
-                            </button>{' '}
-                          </>
-                        )}
-                        <span className="header-tail">
-                          <button onClick={() => onSort(k)}>
-                            {tail} {arrow}
-                          </button>
-                          <InfoPopover term={k} />
-                        </span>
-                      </span>
+                      <>
+                        <button
+                          onClick={() => onSort(k)}
+                          style={{
+                            display: 'inline',
+                            minWidth: 0,
+                            minHeight: 0,
+                            border: 'none',
+                            background: 'transparent',
+                            padding: 0,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {label} {arrow}
+                        </button>
+                        <InfoPopover term={k} />
+                      </>
                     ) : (
-                      <span style={{ overflowWrap: 'normal' }}>
-                        {head && <>{head} </>}
-                        <span className="header-tail">
-                          {tail}
-                          <InfoPopover term={k} />
-                        </span>
-                      </span>
+                      <>
+                        <span>{label}</span>
+                        <InfoPopover term={k} />
+                      </>
                     )
                   })()}
-                  {k === 'raw_return_floor' && <small className="forwardBadge">Forward validation</small>}
+                  {k === 'raw_return_floor' && <small className="forwardBadge">Live test</small>}
                 </div>
               </th>
             ))}
@@ -104,7 +109,7 @@ export function Table({
                         title="Quick peek"
                         onClick={() => onPeek(r.symbol)}
                       >
-                        <Eye size={17} />
+                        <PanelRightOpen size={16} />
                       </button>
                     )}
                   </th>
@@ -114,7 +119,7 @@ export function Table({
                     <Value r={r} k={k} prior={prior} />
                     {combined && k === 'close' && (
                       <small>
-                        1M <Value r={r} k="ret_21d" />
+                        1-Month <Value r={r} k="ret_21d" />
                       </small>
                     )}
                     {combined && k === 'volatility_percentile' && (

@@ -41,6 +41,7 @@ DEFINITIONS = {
     'limits':'Measured feature coverage, source decisions and repair status from the saved research and audit.',
     'risk':'Annualized trailing realized volatility ranked within the selected scored cohort, plus offline pilot interval results.',
     'source':'Local provenance record. The checksum identifies the exact source bytes used by the build.',
+    'sparklines':'Trailing adjusted daily closing prices from the verified stock_history.sqlite archive.',
 }
 FIELD_DEFINITIONS = {
     'rank': [TAPE,'Sort the selected cohort’s saved score descending; break ties by ticker.'],
@@ -196,6 +197,32 @@ class DashboardStore:
     def series(self, symbol, cohort):
         m=self.verified()
         return self._series(symbol,cohort,m['artifacts']['stock_history.sqlite']['sha256'])
+
+    @lru_cache(maxsize=512)
+    def _sparkline(self, symbol, points, file_hash):
+        path=self.bundle/'stock_history.sqlite'
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro&immutable=1',uri=True)) as conn:
+                rows=conn.execute(
+                    'SELECT date, close FROM price_history WHERE symbol=? ORDER BY date DESC LIMIT ?',
+                    (symbol,points),
+                ).fetchall()
+                ordered=list(reversed(rows))
+                closes=[round(float(r[1]),4) for r in ordered if r[1] is not None]
+                dates=[str(r[0]) for r in ordered if r[1] is not None]
+                return {
+                    'dates':dates,
+                    'closes':closes,
+                    'start_close':closes[0] if closes else None,
+                    'end_close':closes[-1] if closes else None,
+                }
+        except sqlite3.Error:
+            raise DashboardUnavailable('The verified history could not be read.') from None
+
+    def sparklines(self, symbols, points=21):
+        m=self.verified()
+        file_hash=m['artifacts']['stock_history.sqlite']['sha256']
+        return {sym:self._sparkline(sym,points,file_hash) for sym in symbols}
 
 
 router=APIRouter(prefix='/api/v2')
@@ -362,6 +389,25 @@ def risk(request: Request, cohort: Cohort='full'):
         return envelope(store,'risk',data,[describe_fields(store.verified())['vol_20d']['source'],PILOT_PRICES])
     except DashboardUnavailable as error:
         return problem(str(error),'risk')
+
+
+@router.get('/sparklines')
+def sparklines(request: Request, symbols: str='', points: int=21):
+    store=_store(request)
+    try:
+        n=max(2,min(int(points),63))
+        cleaned=[]
+        for raw in symbols.split(','):
+            sym=raw.strip().upper()
+            if sym and SYMBOL.fullmatch(sym) and sym not in cleaned:
+                cleaned.append(sym)
+            if len(cleaned)>=24:
+                break
+        series=store.sparklines(cleaned,n) if cleaned else {}
+        fields=describe_fields(store.verified())
+        return envelope(store,'sparklines',{'points':n,'sparklines':series},[fields['price_history']['source']])
+    except DashboardUnavailable as error:
+        return problem(str(error),'sparklines')
 
 
 @router.get('/source')

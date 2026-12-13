@@ -24,6 +24,9 @@ export const valid = (n: number | null | undefined): n is number =>
 export const count = (n: number | null | undefined) => (valid(n) ? integer.format(n) : dash)
 export const fixed = (n: number | null | undefined, digits = 2) => (valid(n) ? n.toFixed(digits) : dash)
 export const inr = (n: number | null | undefined) => (valid(n) ? rupee.format(n) : dash)
+export const priceInr = (n: number | null | undefined) => (valid(n) ? shareRupee.format(n) : dash)
+export const wholeInr = (n: number | null | undefined) =>
+  valid(n) ? '₹' + integer.format(Math.round(n)) : dash
 export const pct = (n: number | null | undefined, multiplier = 100) =>
   valid(n) ? decimal.format(n * multiplier) + '%' : dash
 export const signed = (n: number | null | undefined, suffix = '%', factor = 100) =>
@@ -69,7 +72,7 @@ export const chance = (v?: number | null) =>
 export const traded = (v?: number | null) =>
   valid(v)
     ? v >= 1e7
-      ? '₹' + count(v / 1e7) + ' Cr'
+      ? '₹' + decimal.format(v / 1e7) + ' Cr'
       : v >= 1e5
         ? '₹' + count(v / 1e5) + ' lakh'
         : money(v)
@@ -90,11 +93,42 @@ export function dateText(v?: string | null, short = false) {
 export const probability = (v?: number | null) => (valid(v) ? (v * 100).toFixed(2) + '%' : null)
 export const dailyMove = (v?: number | null) => (valid(v) ? '±' + (v * 100).toFixed(2) + '%/day' : null)
 export const scale = (v: number) => Math.round(1 + 0.99 * v)
+export function ordinal(n: number) {
+  const v = Math.abs(Math.round(n))
+  const mod100 = v % 100
+  const suffix =
+    mod100 >= 11 && mod100 <= 13
+      ? 'th'
+      : v % 10 === 1
+        ? 'st'
+        : v % 10 === 2
+          ? 'nd'
+          : v % 10 === 3
+            ? 'rd'
+            : 'th'
+  return `${integer.format(v)}${suffix}`
+}
 const nameAcronyms = new Set(
   'ICICI HDFC IDFC SBI GAIL TCS NMDC OIL SRF IDBI NSE BSE ITC NTPC ONGC IOC BPCL HPCL HUDCO JSW IIFL JIO PVR INOX MRF LIC ABB IRCTC NBCC SJVN NHPC BHEL SAIL HAL BEL LT LTI L&T FII DII PNB BOB BOI PFC REC BEML BDL CONCOR RVNL IRFC KIOCL MOIL NALCO HCL HBL PI PB TVS BLW LNG SEZ'.split(
     ' ',
   ),
 )
+const MONOGRAM_TINTS: [string, string][] = [
+  ['rgba(91, 124, 255, 0.14)', '#4361ee'],
+  ['rgba(16, 185, 129, 0.14)', '#059669'],
+  ['rgba(245, 158, 11, 0.15)', '#b45309'],
+  ['rgba(139, 92, 246, 0.14)', '#7c3aed'],
+  ['rgba(236, 72, 153, 0.13)', '#db2777'],
+  ['rgba(14, 165, 233, 0.14)', '#0284c7'],
+]
+
+export function tickerStyle(symbol: string) {
+  let h = 0
+  for (let i = 0; i < symbol.length; i++) h = (h * 31 + symbol.charCodeAt(i)) >>> 0
+  const [background, color] = MONOGRAM_TINTS[h % MONOGRAM_TINTS.length]
+  return { background, color }
+}
+
 export const cleanName = (name: string) =>
   name
     .replace(/life insura(?:nce)? corp\.? of india/i, 'Life Insurance Corp. of India')
@@ -113,6 +147,12 @@ export const cleanName = (name: string) =>
       if (word !== upper) return word
       return word[0] + word.slice(1).toLowerCase()
     })
+    .replace(/\bDivi S\b/g, "Divi's")
+    .replace(/\bSpecl\b/g, 'Speciality')
+    .replace(/\bDef\b/g, 'Defence')
+    .replace(/\bSpce\b/g, 'Space')
+    .replace(/\bFrgs\b/g, 'Forgings')
+    .replace(/\bEng\b/g, 'Engineering')
 
 export const tone = (v?: number | null) => (!v ? '' : v > 0 ? 'gain' : 'loss')
 export const total = (n?: number | null) => (valid(n) ? (n < 0 ? '−' : '') + '₹' + count(Math.abs(n)) : '—')

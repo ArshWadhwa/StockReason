@@ -328,7 +328,7 @@ export const copy = {
   listings: 'listings ·',
   withRiskData: 'with risk data ·',
   withAllEstimates: 'with all estimates ·',
-  searchInThisList: 'Search in this list',
+  searchInThisList: 'Filter current list...',
   filters: 'Filters (',
   downloadCSV: 'Download CSV',
   rawCSV: 'Raw CSV',

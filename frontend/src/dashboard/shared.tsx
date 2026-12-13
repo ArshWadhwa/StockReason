@@ -148,13 +148,13 @@ export function PositionRuler({
   const { cohort } = useDashboard()
   const model = type === 'model',
     bad = type === 'bad'
-  const point = bad ? Math.max(0, Math.min(100, (100 * (value + 0.35)) / 0.35)) : value
-  const mid = valid(median) ? Math.max(0, Math.min(100, (100 * (median + 0.35)) / 0.35)) : null
+  const point = bad ? Math.max(0, Math.min(100, (100 * (value + 0.3)) / 0.3)) : value
+  const mid = valid(median) ? Math.max(0, Math.min(100, (100 * (median + 0.3)) / 0.3)) : null
   const ticks = bad
-    ? ['−35%', '−20%', '−10%', '0%']
+    ? ['−30%', '−20%', '−10%', '0%']
     : type === 'cost'
       ? ['0%', '30%', '60%', '100%']
-      : ['1', '25', '75', '100']
+      : ['0', '25', '50', '75', '100']
   if (model)
     return (
       <span className={'modelSteps g' + value} role="img" aria-label={groups[value - 1]}>
