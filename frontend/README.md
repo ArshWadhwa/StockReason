@@ -1,32 +1,24 @@
-# React + TypeScript + Vite
+# StockReason Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite + Recharts decision-support dashboard for StockReason (`frontend/src/dashboard/`).
 
-Currently, two official plugins are available:
+## Scripts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # Start Vite dev server at http://localhost:5173 (proxies /api to :8000)
+npm run lint     # Run oxlint across frontend/src
+npm run build    # Typecheck (tsc -b) and build production bundle
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Workspace Structure
+
+- `src/dashboard/Dashboard.tsx` — Top navbar, collapsible workspace sidebar, search modal (`⌘K`), and floating Compare pill.
+- `src/dashboard/Overview.tsx` — Home market overview, new-user onboarding, shortlist table, and validation summary.
+- `src/dashboard/Watchlist.tsx` — My Stocks workspace with position sizing, portfolio attribution, and risk charts.
+- `src/dashboard/Rankings.tsx` — Stocks screener (`Summary`, `Risk`, `Price & rank`, `Activity`, `Scatter Map`, `Experimental`).
+- `src/dashboard/Trends.tsx` — Market pulse and mover cards.
+- `src/dashboard/Compare.tsx` — Side-by-side differentiation, winner tallies, and NIFTY 50 base-100 overlay.
+- `src/dashboard/Stock.tsx`, `History.tsx`, `PredictionDossier.tsx` — Stock detail dossier, price/rank charts, and challenger panel.
+- `src/dashboard/QuickPeekDrawer.tsx` — Slide-over stock inspection drawer.
+- `src/dashboard/Track.tsx` & `How.tsx` — Historical benchmarks, calibration evidence, and searchable glossary.

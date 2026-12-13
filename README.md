@@ -224,6 +224,15 @@ npm run dev
 # Dashboard launches on http://localhost:5173
 ```
 
+The React/TypeScript workspace (`frontend/src/dashboard/`) uses a **Top Navbar** (global `Top 400 by trading value | All stocks` cohort switcher, `Search ⌘K`, market date badge, theme toggle, Developer mode) paired with a **Left Sidebar** (`Workspace`: `Home`, `My Stocks`, `Stocks`, `Trends`, `Compare`; `Methodology`: `Track record`, `How it works`):
+- **Home (`/`)**: New-user *"Which stocks do you want to keep in mind?"* onboarding, personalized `My Stocks` snapshot, macro pulse, `NSE risk–return landscape` scatter plot (`Highlight My Stocks`), distribution histograms, and `Stock shortlists`.
+- **My Stocks (`/watchlist`)**: Multi-stock position sizer, portfolio weight & risk contribution attribution, weighted 1M return & portfolio beta, dual-panel risk comparison, and historical diversification benchmark.
+- **Stocks (`/stocks`)**: Filterable screener (`Summary`, `Risk`, `Price & rank`, `Activity`, `Scatter Map`, `Experimental`), volatility-shift cues, and a slide-over `QuickPeekDrawer`.
+- **Trends (`/trends`)**: Macro regime cards, rank climbers/fallers, daily swing movers, return momentum, and volume/gap research.
+- **Compare (`/compare`)**: Side-by-side winner differentiation (`Best` badges & lead tallies), base-100 price trajectories with optional **NIFTY 50 benchmark overlay**, saved rank percentiles, and grouped head-to-head comparison.
+- **Stock Detail (`/stocks/:symbol`)**: 3-signal *In short* synthesis, 21-day risk grid with inline position sizer, adjusted price + 21d bad-case floor + **NIFTY 50 overlay**, challenger & gap panel, QoQ ownership deltas, and split-boundary quarantine handling.
+- **API v2 (`api/risk_first.py`, `api/dashboard.py`, `api/prediction_context.py`)**: Serves `/api/v2/rankings`, `/api/v2/stocks/{symbol}`, `/api/v2/stocks/{symbol}/predictions`, `/api/v2/market-pulse`, `/api/v2/compare`, `/api/v2/risk-screener`, `/api/v2/risk-forward`, `/api/v2/benchmark/nifty50`, and `/api/v2/search-index`.
+
 ---
 
 ## 10. Repository Structure
