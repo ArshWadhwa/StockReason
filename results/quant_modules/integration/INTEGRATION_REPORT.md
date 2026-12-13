@@ -4,10 +4,10 @@
 
 The offline prototype uses the verified **11 Dec 2026** snapshot. It combines 1,273 tickers from the frozen delivery and liquidity models, with volatility ranks and raw downside floors for 1,236 eligible tickers. It shows the settlement delivery probability, the volatility rank, and the continuous high-impact liquidity probability. The downside column carries a **Forward validation** label. The supporting portfolio chart reports descriptive volatility forecast error at the individual-stock and portfolio scales.
 
-- [Open the private risk prototype](StockReason-Risk-Prototype.html)
 - [Filing holdout metrics](filing_materiality.json)
-- [Filing benchmark protocol](FILING_MATERIALITY_PREREGISTRATION.md)
-- [Initial downside outcome status](maturity/20261212T141208Z-7c99a61c.json)
+- [Filing benchmark protocol](../../../docs/quant_modules/FILING_MATERIALITY_PREREGISTRATION.md)
+
+The HTML view and downside receipts are generated in the private output directory.
 
 ## Frozen downside model
 
