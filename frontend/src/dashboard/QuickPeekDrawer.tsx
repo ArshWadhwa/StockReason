@@ -111,6 +111,9 @@ export function QuickPeekDrawer({ symbol, onClose }: { symbol: string | null; on
               {change(row?.ret_21d) ?? dash} (1-Month)
             </span>
           </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)' }}>
+            <span>1-Month Price Trend</span>
+          </div>
           <Sparkline
             series={sparklines[symbol]}
             width={340}
@@ -173,6 +176,9 @@ export function QuickPeekDrawer({ symbol, onClose }: { symbol: string | null; on
         </div>
 
         <footer style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'stretch', width: '100%' }}>
+            <StockActions symbol={symbol} />
+          </div>
           <Link
             className="bento-obsidian-cta"
             style={{ textDecoration: 'none' }}
@@ -181,9 +187,6 @@ export function QuickPeekDrawer({ symbol, onClose }: { symbol: string | null; on
           >
             Open Full Stock View ↗
           </Link>
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <StockActions symbol={symbol} />
-          </div>
         </footer>
       </aside>
     </>

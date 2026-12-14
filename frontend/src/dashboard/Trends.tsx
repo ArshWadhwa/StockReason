@@ -152,24 +152,23 @@ export function Movers({
     const v = r.value
     const full = rowMap.get(r.symbol)
     if (kind.startsWith('rank')) {
-      const action = v >= 0 ? `Climbed ${count(Math.abs(v))}` : `Fell ${count(Math.abs(v))}`
-      const ret1m = valid(full?.ret_21d) ? ` · ${change(full!.ret_21d)} (1-Month)` : ''
-      return valid(full?.rank) ? `${action} spots · Rank #${count(full.rank)}${ret1m}` : `${action} spots${ret1m}`
+      const action = v >= 0 ? `▲${count(Math.abs(v))}` : `▼${count(Math.abs(v))}`
+      const ret1m = valid(full?.ret_21d) ? ` · ${change(full!.ret_21d)}` : ''
+      return valid(full?.rank) ? `${action} · #${count(full.rank)}${ret1m}` : `${action}${ret1m}`
     }
     if (kind === 'volume') {
       const del = valid(full?.settlement_delivery_probability)
-        ? ` · ${(full.settlement_delivery_probability * 100).toFixed(1)}% delivery`
+        ? ` · ${(full.settlement_delivery_probability * 100).toFixed(1)}% del`
         : ''
-      return `${v.toFixed(2)}× normal volume${del}`
+      return `${v.toFixed(2)}× vol${del}`
     }
-    if (kind.startsWith('gap')) return `${(v * 100).toFixed(2)}% probability`
+    if (kind.startsWith('gap')) return `${(v * 100).toFixed(2)}% prob`
     if (kind === 'heating' || kind === 'cooling') {
       if (valid(full?.vol_20d) && valid(full?.daily_rms_return))
-        return `Recent ±${((full.vol_20d / Math.sqrt(252)) * 100).toFixed(2)}% → Expected ±${(full.daily_rms_return * 100).toFixed(2)}% per day`
-      return (v > 0 ? '+' : '') + (v * 100).toFixed(2) + ' percentage points / day'
+        return `±${((full.vol_20d / Math.sqrt(252)) * 100).toFixed(2)}% → ±${(full.daily_rms_return * 100).toFixed(2)}%/d`
+      return (v > 0 ? '+' : '−') + Math.abs(v * 100).toFixed(2) + ' pp/d'
     }
-    const horizon = kind.includes('3_') ? '3-Month' : '1-Month'
-    return `${change(v)} (${horizon})`
+    return change(v)
   }
   return rows.length ? (
     <ul className="mover-list">
@@ -268,9 +267,9 @@ function MoverCard({
         <h2 style={{ fontSize: 17, fontWeight: 600 }}>{title}</h2>
         <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>{subtitle}</p>
       </div>
-      <div className="bento-seg-pill" style={{ flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 4, overflowX: 'auto' }} className="bento-seg-pill">
         {Object.entries(tabs).map(([k, v]) => (
-          <button key={k} type="button" aria-pressed={k === tab} onClick={() => setTab(k)}>
+          <button key={k} type="button" style={{ whiteSpace: 'nowrap' }} aria-pressed={k === tab} onClick={() => setTab(k)}>
             {v}
           </button>
         ))}

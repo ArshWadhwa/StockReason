@@ -10,7 +10,6 @@ import { Link } from './ui'
 import { stockPath } from './context'
 import { State } from './shared'
 import type { Prediction } from './predictionTypes'
-import type { RiskProof } from './risk_first_data'
 const starters = 'TCS RELIANCE HDFCBANK ICICIBANK INFY LT SBIN ITC'.split(' ')
 const ONBOARDING_STARTERS = [
   'TCS',
@@ -29,7 +28,6 @@ import { useDashboard } from './context'
 import { swing as tier } from './selectors'
 import { swings } from './copy'
 import { change, total, cleanName, pct, signed, tone, dailyMove } from './format'
-import { Columns } from './QuantCharts'
 import { BarChart, Bar, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { setCompare } from './personalStore'
 
@@ -94,37 +92,6 @@ function Picker({ action }: { action?: React.ReactNode }) {
         </div>
       )}
     </div>
-  )
-}
-function Diversification() {
-  const request = useData<RiskProof>('/risk-evidence')
-  const groups = request.value?.data.portfolio.data.filter((x) =>
-    /^random_equal_weight_(10|15|25)$/.test(x.group),
-  )
-  return (
-    <article>
-      <h2>Historical diversification</h2>
-      <p>Mean absolute daily error · equal-weight groups</p>
-      {groups ? (
-        <Columns
-          data={groups.map((r) => ({
-            label: r.group.split('_').at(-1) + ' stocks',
-            single: 100 * r.single_mae,
-            group: 100 * r.model_mae,
-          }))}
-          label="Historical estimation error"
-          format={(x) => `${x.toFixed(2)}%`}
-          series={[
-            { key: 'single', name: '1 stock' },
-            { key: 'group', name: 'Group', color: '#059669' },
-          ]}
-          direct
-        />
-      ) : (
-        <State request={request} />
-      )}
-      <small>Historical samples only. These results do not measure this list’s risk.</small>
-    </article>
   )
 }
 export function OnboardingCard({ onDone }: { onDone: () => void }) {
@@ -611,79 +578,88 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
                   ),
                 )}
               </section>
-              <section className="quant-grid">
-                <article>
-                  <h2>Risk comparison</h2>
-                  <p>One-month bad-case floor vs expected daily move</p>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                      gap: 14,
-                    }}
-                  >
-                    <div className="quant-chart">
-                      <small style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-                        Bad-case 1M Floor (%)
-                      </small>
-                      <ResponsiveContainer width="100%" height={Math.max(200, watch.length * 44 + 48)}>
-                        <BarChart
-                          layout="vertical"
-                          margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
-                          data={positions.map((p) => ({
-                            symbol: p.holding.symbol,
-                            floor: valid(p.floor) ? p.floor * 100 : null,
-                          }))}
-                        >
-                          <CartesianGrid horizontal={false} stroke="var(--border)" />
-                          <XAxis
-                            type="number"
-                            domain={[Math.floor(Math.min(...floors, -10) - 2), 0]}
-                            tickFormatter={(n) => n + '%'}
-                          />
-                          <YAxis dataKey="symbol" type="category" width={82} interval={0} />
-                          <ReferenceLine x={0} stroke="var(--chart-slate)" />
-                          <Tooltip formatter={(v) => (typeof v === 'number' ? v.toFixed(2) + '%' : '—')} />
-                          <Bar
-                            dataKey="floor"
-                            name="Bad-case 1M Floor (%)"
-                            fill="#d97706"
-                            isAnimationActive={false}
-                          />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                    <div className="quant-chart">
-                      <small style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-                        Expected Daily Move (±%/day)
-                      </small>
-                      <ResponsiveContainer width="100%" height={Math.max(200, watch.length * 44 + 48)}>
-                        <BarChart
-                          layout="vertical"
-                          margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
-                          data={positions.map((p) => ({
-                            symbol: p.holding.symbol,
-                            move: valid(p.move) ? p.move * 100 : null,
-                          }))}
-                        >
-                          <CartesianGrid horizontal={false} stroke="var(--border)" />
-                          <XAxis type="number" domain={[0, 'auto']} tickFormatter={(n) => '±' + n + '%'} />
-                          <YAxis dataKey="symbol" type="category" width={82} interval={0} />
-                          <Tooltip
-                            formatter={(v) => (typeof v === 'number' ? '±' + v.toFixed(2) + '%' : '—')}
-                          />
-                          <Bar
-                            dataKey="move"
-                            name="Expected Daily Move (±%/day)"
-                            fill="#4f46e5"
-                            isAnimationActive={false}
-                          />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
+              <section className="bento-card" style={{ marginTop: 16 }}>
+                <div className="line" style={{ marginBottom: 12 }}>
+                  <div>
+                    <h2 style={{ fontSize: 17, fontWeight: 600 }}>Portfolio Risk Comparison</h2>
+                    <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                      1-Month bad-case estimate vs. expected daily move across your tracked stocks
+                    </p>
                   </div>
-                </article>
-                <Diversification />
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                    gap: 18,
+                  }}
+                >
+                  <div className="quant-chart">
+                    <small style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
+                      1-Month Bad-Case Estimate (%)
+                    </small>
+                    <ResponsiveContainer width="100%" height={Math.max(200, watch.length * 44 + 48)}>
+                      <BarChart
+                        layout="vertical"
+                        margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
+                        data={positions.map((p) => ({
+                          symbol: p.holding.symbol,
+                          floor: valid(p.floor) ? p.floor * 100 : null,
+                        }))}
+                      >
+                        <CartesianGrid horizontal={false} stroke="var(--border-subtle)" />
+                        <XAxis
+                          type="number"
+                          domain={[Math.floor(Math.min(...floors, -10) - 2), 0]}
+                          tickFormatter={(n) => n + '%'}
+                        />
+                        <YAxis dataKey="symbol" type="category" width={82} interval={0} />
+                        <ReferenceLine x={0} stroke="var(--chart-slate)" />
+                        <Tooltip formatter={(v) => (typeof v === 'number' ? v.toFixed(2) + '%' : '—')} />
+                        <Bar
+                          dataKey="floor"
+                          name="1-Month Bad-Case Estimate (%)"
+                          fill="#d97706"
+                          radius={[8, 0, 0, 8]}
+                          isAnimationActive={false}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="quant-chart">
+                    <small style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
+                      Expected Daily Move (±%/day)
+                    </small>
+                    <ResponsiveContainer width="100%" height={Math.max(200, watch.length * 44 + 48)}>
+                      <BarChart
+                        layout="vertical"
+                        margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
+                        data={positions.map((p) => ({
+                          symbol: p.holding.symbol,
+                          move: valid(p.move) ? p.move * 100 : null,
+                        }))}
+                      >
+                        <CartesianGrid horizontal={false} stroke="var(--border-subtle)" />
+                        <XAxis
+                          type="number"
+                          domain={[0, 'auto']}
+                          tickFormatter={(n) => (n === 0 ? '0%' : '±' + n + '%')}
+                        />
+                        <YAxis dataKey="symbol" type="category" width={82} interval={0} />
+                        <Tooltip
+                          formatter={(v) => (typeof v === 'number' ? '±' + v.toFixed(2) + '%' : '—')}
+                        />
+                        <Bar
+                          dataKey="move"
+                          name="Expected Daily Move (±%/day)"
+                          fill="#5b7cff"
+                          radius={[0, 8, 8, 0]}
+                          isAnimationActive={false}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
               </section>
             </>
           )}

@@ -86,3 +86,6 @@ frontend/dist-ssr/
 
 # Local virtual environments can also be symlinks.
 .venv
+
+# Runtime & refresh logs
+logs/

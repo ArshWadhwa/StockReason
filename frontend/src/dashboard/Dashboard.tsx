@@ -62,14 +62,6 @@ const sidebarSections = [
     ],
   },
 ]
-const screenerSubLinks = [
-  { view: 'Summary', label: 'Summary' },
-  { view: 'Risk', label: 'Risk' },
-  { view: 'Price & rank', label: 'Price & rank' },
-  { view: 'Activity', label: 'Activity' },
-  { view: 'Scatter Map', label: 'Scatter Map' },
-  { view: 'Experimental', label: 'Experimental' },
-]
 const productLinks: Record<string, string> = Object.fromEntries(
   sidebarSections.flatMap((s) => s.items.map((item) => [item.to, item.label])),
 )
@@ -226,18 +218,10 @@ function SearchCommand({ close, seed }: { close: () => void; seed: string }) {
   )
 }
 function Controls({ dark, toggle }: { dark: boolean; toggle: () => void }) {
-  const dev = useDevMode()
   return (
-    <>
-      <button className="bento-circle-btn" onClick={toggle} aria-label={copy.switchColorTheme}>
-        {dark ? <Sun size={17} /> : <Moon size={17} />}
-      </button>
-      {import.meta.env.VITE_SHOW_DEV_TOGGLE !== 'false' && (
-        <button className="bento-dev-pill" role="switch" aria-checked={dev.active} onClick={dev.toggle}>
-          <CodeXml size={15} /> <span>{copy.developer}</span>
-        </button>
-      )}
-    </>
+    <button className="bento-circle-btn" onClick={toggle} aria-label={copy.switchColorTheme}>
+      {dark ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
   )
 }
 function SidebarHeroCard({ cohort }: { cohort: Cohort }) {
@@ -546,7 +530,7 @@ export default function Dashboard() {
   }
   const controls = <Controls dark={dark} toggle={toggle} />
   const { watch, compare } = usePersonal()
-  const activeView = url.searchParams.get('view') || 'Summary'
+  const dev = useDevMode()
   const sidebarNav = (
     <nav aria-label="Workspace navigation" className="bento-nav">
       {sidebarSections.map((section, sIdx) => (
@@ -570,27 +554,32 @@ export default function Dashboard() {
                     </b>
                   )}
                 </Link>
-                {to === '/stocks' && path === '/stocks' && (
-                  <div className="bento-nav-sub">
-                    {screenerSubLinks.map((sub) => (
-                      <Link
-                        key={sub.view}
-                        href={`/stocks?universe=${cohort}&view=${sub.view}`}
-                        className={activeView === sub.view ? 'active' : undefined}
-                      >
-                        {sub.label}
-                      </Link>
-                    ))}
-                  </div>
-                )}
               </div>
             )
           })}
         </div>
       ))}
       <AuditWarningsLink cohort={cohort} />
+      {import.meta.env.VITE_SHOW_DEV_TOGGLE !== 'false' && (
+        <div>
+          <div className="bento-nav-divider" />
+          <div className="bento-nav-section-label">Tools</div>
+          <button
+            type="button"
+            className="bento-nav-link"
+            role="switch"
+            aria-checked={dev.active}
+            onClick={dev.toggle}
+            title="Show API source links and raw inspection panels"
+            style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer' }}
+          >
+            <CodeXml size={17} aria-hidden="true" />
+            <span>Developer mode</span>
+            <b className="bento-nav-count">{dev.active ? 'On' : 'Off'}</b>
+          </button>
+        </div>
+      )}
       <DevOnly>
-        <div className="bento-nav-divider" />
         <Link
           href="/developer"
           className="bento-nav-link"

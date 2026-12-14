@@ -195,7 +195,7 @@ export function OverlappingBubbles({ items }: { items: BubbleItem[] }) {
         )}
       </svg>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {sorted.map((item) => (
+        {items.slice(0, 3).map((item) => (
           <div key={item.label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
               <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{item.label}</span>

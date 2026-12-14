@@ -2,14 +2,12 @@ import { useState } from 'react'
 import {
   Activity,
   ArrowUpRight,
-  ArrowUpDown,
   Award,
   ChevronDown,
   ChevronUp,
   Layers,
   Plus,
   ShieldAlert,
-  Sparkles,
   TrendingDown,
 } from 'lucide-react'
 import { toggleWatch, usePersonal } from './personalStore'
@@ -35,8 +33,6 @@ export default function Home() {
   const [heroMode, setHeroMode] = useState<'chart' | 'map'>('chart')
   const [activeSymbol, setActiveSymbol] = useState<string | null>(null)
   const [expandedAlert, setExpandedAlert] = useState<string | null | undefined>(undefined)
-  const [compareA, setCompareA] = useState<string>('')
-  const [compareB, setCompareB] = useState<string>('')
 
   const pulse = useData<Pulse>('/market-pulse?cohort=' + cohort)
   const proof = useData<RiskProof>('/risk-evidence')
@@ -94,22 +90,11 @@ export default function Home() {
   ].slice(0, 4)
   const currentExpanded = expandedAlert === undefined ? moverCandidates[0]?.symbol ?? null : expandedAlert
 
-  const slotA = compareA || stripRows[0]?.symbol || list?.[0]?.symbol || ''
-  const slotB = compareB || stripRows[1]?.symbol || list?.[1]?.symbol || ''
-  const rowA = rowMap.get(slotA)
-  const rowB = rowMap.get(slotB)
-
-  const macro = pulse.value?.data.macro
-  const vix = macro?.india_vix_level
-  const vixRegime = vix == null ? '—' : vix < 14 ? 'Calm' : vix <= 20 ? 'Normal' : 'Elevated'
-  const breadth = macro?.market_breadth_pct_up
-
   const totalRegime = Math.max(1, scoredRegimeCount)
   const normPct = Number(((normalCount / totalRegime) * 100).toFixed(1))
   const calmPct = Number(((calmCount / totalRegime) * 100).toFixed(1))
   const turbPct = Number(Math.max(0, 100 - normPct - calmPct).toFixed(1))
 
-  // Match QuantCharts.tsx Histogram bin edges: [0.5, 1.0), [1.0, 1.5), [1.5, 2.0), ...
   const moveBins = [
     { label: '0.5%', min: 0, max: 0.01 },
     { label: '1.0%', min: 0.01, max: 0.015 },
@@ -125,7 +110,6 @@ export default function Home() {
   }))
 
   const climbers = (pulse.value?.data.movers.rank_up ?? []).slice(0, 3)
-  const heating = (pulse.value?.data.movers.heating ?? []).slice(0, 3)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -175,6 +159,7 @@ export default function Home() {
                     <ArrowUpRight size={16} />
                   </Link>
                 </div>
+                <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.85 }}>Expected Daily Move</div>
                 <div className="bento-kpi-mid">
                   <span className="bento-kpi-value">
                     {moves === null ? '—' : `±${percent(moves * 100)}`}
@@ -234,6 +219,7 @@ export default function Home() {
                     <ArrowUpRight size={16} />
                   </Link>
                 </div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>Low-Cost-to-Trade</div>
                 <div className="bento-kpi-mid">
                   <span className="bento-kpi-value">
                     {list.length ? percent((lowCostCount / list.length) * 100) : '—'}
@@ -365,13 +351,14 @@ export default function Home() {
                       <strong>{priceInr(r.close)}</strong>
                     </div>
                     <div className="bento-stock-mini-row">
-                      <span>1-Month / Bad-case</span>
-                      <span style={{ display: 'inline-flex', gap: 6, fontWeight: 600 }}>
-                        <span style={{ color: (r.ret_21d ?? 0) >= 0 ? 'var(--positive)' : 'var(--danger)' }}>
-                          {change(r.ret_21d) ?? '—'}
-                        </span>
-                        <span style={{ color: 'var(--danger)' }}>{change(r.raw_return_floor) ?? '—'}</span>
-                      </span>
+                      <span>1-Month</span>
+                      <strong style={{ color: (r.ret_21d ?? 0) >= 0 ? 'var(--positive)' : 'var(--danger)' }}>
+                        {change(r.ret_21d) ?? '—'}
+                      </strong>
+                    </div>
+                    <div className="bento-stock-mini-row">
+                      <span>Bad case (1M)</span>
+                      <strong style={{ color: 'var(--danger)' }}>{change(r.raw_return_floor) ?? '—'}</strong>
                     </div>
                   </button>
                 )
@@ -419,13 +406,13 @@ export default function Home() {
             </div>
 
             <div className="bento-home-side">
-              {/* Top Card: Non-redundant Market Movers & Alerts Accordion */}
+              {/* Top Card: Non-redundant Needs attention Accordion */}
               <article className="bento-card-compact">
                 <div className="line" style={{ marginBottom: 10 }}>
                   <div>
-                    <h2 style={{ fontSize: 16, fontWeight: 600 }}>Market Movers &amp; Alerts</h2>
+                    <h2 style={{ fontSize: 16, fontWeight: 600 }}>Needs attention</h2>
                     <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                      Notable stocks outside My Stocks
+                      Volume spikes outside My Stocks
                     </span>
                   </div>
                   <Link
@@ -449,19 +436,21 @@ export default function Home() {
                           onClick={() => setExpandedAlert(isOpen ? null : r.symbol)}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <span className="bento-monogram" style={{ width: 28, height: 28, fontSize: 10 }}>
-                              {r.symbol.slice(0, 3)}
+                            <span className="bento-monogram" style={{ width: 28, height: 28, fontSize: 10, ...tickerStyle(r.symbol) }}>
+                              {r.symbol.slice(0, 2)}
                             </span>
                             <div>
                               <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>{r.symbol}</strong>
-                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginLeft: 6 }}>
+                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginLeft: 6, whiteSpace: 'nowrap' }}>
                                 {priceInr(r.close)}
                               </span>
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span className={`bento-pill ${r.breakout_watch ? 'warn' : 'pos'}`}>
-                              {r.breakout_watch ? 'Volume Spike' : change(r.ret_21d) ?? '—'}
+                            <span style={{ fontSize: 12, fontWeight: 600, color: r.breakout_watch ? 'var(--warning)' : 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                              {r.breakout_watch && valid(r.volume_ratio)
+                                ? `${fixed(r.volume_ratio, 1)}× vol`
+                                : change(r.ret_21d) ?? '—'}
                             </span>
                             {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                           </div>
@@ -526,92 +515,19 @@ export default function Home() {
                   Browse All {count(list.length)} Stocks →
                 </Link>
               </article>
-
-              {/* Bottom Card: Dark Obsidian Quick Compare */}
-              <article className="bento-obsidian-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Sparkles size={14} /> Quick Compare
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Swap comparison stocks"
-                    onClick={() => {
-                      setCompareA(slotB)
-                      setCompareB(slotA)
-                    }}
-                    style={{
-                      width: 28,
-                      height: 28,
-                      minHeight: 28,
-                      padding: 0,
-                      borderRadius: 9999,
-                      background: 'rgba(255,255,255,0.12)',
-                      border: 'none',
-                      color: '#ffffff',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <ArrowUpDown size={13} />
-                  </button>
-                </div>
-                <div className="bento-obsidian-slot">
-                  <select aria-label="Compare Stock A" value={slotA} onChange={(e) => setCompareA(e.target.value)}>
-                    {list.map((r) => (
-                      <option key={r.symbol} value={r.symbol}>
-                        {r.symbol}
-                      </option>
-                    ))}
-                  </select>
-                  <span style={{ fontSize: 11.5, color: '#e5e7eb', fontVariantNumeric: 'tabular-nums' }}>
-                    {rowA && valid(rowA.daily_rms_return) ? `Swing ±${(rowA.daily_rms_return * 100).toFixed(2)}%` : '—'} ·{' '}
-                    {rowA ? `Floor ${change(rowA.raw_return_floor) ?? '—'}` : '—'}
-                  </span>
-                </div>
-                <div className="bento-obsidian-slot">
-                  <select aria-label="Compare Stock B" value={slotB} onChange={(e) => setCompareB(e.target.value)}>
-                    {list.map((r) => (
-                      <option key={r.symbol} value={r.symbol}>
-                        {r.symbol}
-                      </option>
-                    ))}
-                  </select>
-                  <span style={{ fontSize: 11.5, color: '#e5e7eb', fontVariantNumeric: 'tabular-nums' }}>
-                    {rowB && valid(rowB.daily_rms_return) ? `Swing ±${(rowB.daily_rms_return * 100).toFixed(2)}%` : '—'} ·{' '}
-                    {rowB ? `Floor ${change(rowB.raw_return_floor) ?? '—'}` : '—'}
-                  </span>
-                </div>
-                {rowA && rowB && valid(rowA.daily_rms_return) && valid(rowB.daily_rms_return) && (
-                  <div style={{ fontSize: 11.5, color: '#d1d5db', textAlign: 'center' }}>
-                    Difference in daily swings:{' '}
-                    <strong>
-                      {Math.abs((rowA.daily_rms_return - rowB.daily_rms_return) * 100).toFixed(2)} percentage points
-                    </strong>
-                  </div>
-                )}
-                <Link
-                  href={href('/compare', { universe: cohort, symbols: [slotA, slotB].filter(Boolean).join(',') })}
-                  className="bento-white-cta"
-                >
-                  Open Side-by-Side Compare →
-                </Link>
-              </article>
             </div>
           </section>
 
-          {/* Row 4: Wide Hero Macro + Lollipop Glow Pillar Chart (65%) & Overlapping Bubbles (35%) */}
-          <section className="bento-home-split" aria-label="Macro pulse and regime analytics">
+          {/* Row 4: Lollipop Glow Pillar Chart (65%) & Overlapping Bubbles Swing Regimes (35%) */}
+          <section className="bento-home-split" aria-label="Swing distribution and regime analytics">
             <article className="bento-card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div className="line">
                 <div>
                   <h2 style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.02em' }}>
-                    Market Pulse &amp; Swing Distribution
+                    Expected Daily Move Distribution
                   </h2>
                   <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-muted)' }}>
-                    End-of-day regime across {count(scoredRegimeCount)} scored listings
+                    End-of-day swing buckets across {count(scoredRegimeCount)} scored listings
                   </p>
                 </div>
                 <Link
@@ -631,56 +547,6 @@ export default function Home() {
                   Explore Trends ↗
                 </Link>
               </div>
-
-              <div className="bento-tiles-3">
-                <div className="bento-tile" style={{ background: '#f4f94e', color: '#111317' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 600 }}>
-                    <span>NIFTY 50 Index</span>
-                    <span className="bento-pill" style={{ background: '#111317', color: '#ffffff' }}>
-                      {macro?.nifty50_ret_21d != null ? `1-Month ${change(macro.nifty50_ret_21d)}` : 'Close'}
-                    </span>
-                  </div>
-                  <div className="bento-tile-val">
-                    {macro?.nifty_close != null
-                      ? macro.nifty_close.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                      : '—'}
-                  </div>
-                </div>
-
-                <div className="bento-tile" style={{ background: '#555962', color: '#ffffff' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 600 }}>
-                    <span>India Volatility Index</span>
-                    <span className="bento-pill" style={{ background: '#ffffff', color: '#111317' }}>
-                      {vixRegime}
-                    </span>
-                  </div>
-                  <div className="bento-tile-val">
-                    {vix != null ? fixed(vix, 2) : '—'}
-                    {macro?.india_vix_change_5d != null && (
-                      <span style={{ fontSize: 11.5, fontWeight: 500, opacity: 0.85, marginLeft: 8 }}>
-                        {macro.india_vix_change_5d >= 0 ? '+' : '−'}
-                        {fixed(Math.abs(macro.india_vix_change_5d), 2)} (5-Day)
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="bento-tile soft">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 600 }}>
-                    <span>Market Breadth (All NSE)</span>
-                    <span className={`bento-pill ${breadth != null && breadth >= 0.5 ? 'pos' : 'neg'}`}>
-                      {breadth == null ? '—' : breadth >= 0.5 ? 'Firm' : 'Weak'}
-                    </span>
-                  </div>
-                  <div className="bento-tile-val">{breadth != null ? percent(breadth * 100) : '—'}</div>
-                  {breadth != null && (
-                    <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                      {Math.round(breadth * 100)}% advancing · {100 - Math.round(breadth * 100)}% declining
-                    </span>
-                  )}
-                </div>
-              </div>
-
               <div
                 style={{
                   display: 'grid',
@@ -691,39 +557,41 @@ export default function Home() {
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
-                    Expected Daily Move
+                    Median Daily Move
                   </span>
                   <strong style={{ fontSize: 36, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.05 }}>
                     {moves === null ? '—' : `±${percent(moves * 100)}`}
                   </strong>
                   <span style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                    Median expected daily swing across {count(scoredRegimeCount)} listings. Mode bucket: 1.5%
+                    Most common bucket (mode): 1.5% across {count(scoredRegimeCount)} listings
                   </span>
                 </div>
-                <LollipopGlowChart bins={moveBins} defaultActive="1.5%" height={205} />
+                <LollipopGlowChart bins={moveBins} defaultActive="1.5%" height={210} />
               </div>
             </article>
 
             <article className="bento-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="line">
                 <h2 style={{ fontSize: 17, fontWeight: 600 }}>Swing Regimes</h2>
-                <span className="bento-pill neu">{count(scoredRegimeCount)} scored</span>
+                <span className="bento-pill neu" title="2 listings missing estimates">
+                  {count(scoredRegimeCount)} scored
+                </span>
               </div>
               <OverlappingBubbles
                 items={[
-                  {
-                    label: 'Normal',
-                    value: normalCount,
-                    displayValue: count(normalCount),
-                    pct: normPct,
-                    color: '#ddfb39',
-                  },
                   {
                     label: 'Calm',
                     value: calmCount,
                     displayValue: count(calmCount),
                     pct: calmPct,
                     color: '#9ab8ff',
+                  },
+                  {
+                    label: 'Normal',
+                    value: normalCount,
+                    displayValue: count(normalCount),
+                    pct: normPct,
+                    color: '#ddfb39',
                   },
                   {
                     label: 'Turbulent',
@@ -737,32 +605,23 @@ export default function Home() {
             </article>
           </section>
 
-          {/* Row 5: 4-Card Curated Highlights Strip (replaces bloated 8-row screener table on Home) */}
-          <section aria-label="Curated highlights">
+          {/* Row 5: 2-Card Focused Screener Highlights */}
+          <section aria-label="Screener highlights">
             <div className="line" style={{ marginBottom: 12 }}>
-              <h2 style={{ fontSize: 17, fontWeight: 600 }}>Curated Screener Highlights</h2>
-              <Link href={href('/stocks', { universe: cohort })} style={{ fontSize: 13 }}>
-                Open full Screener →
+              <h2 style={{ fontSize: 18, fontWeight: 600 }}>Screener Highlights</h2>
+              <Link href="/trends" style={{ fontSize: 13 }}>
+                More on Market Trends →
               </Link>
             </div>
-            <div className="bento-kpi-grid">
+            <div className="bento-kpi-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
               {[
                 {
                   title: 'Top-Ranked & Calmer',
                   sub: `${count(calm.length)} matching`,
                   to: href('/stocks', params('calmer')),
-                  items: calm.slice(0, 3).map((r) => ({
+                  items: calm.slice(0, 4).map((r) => ({
                     symbol: r.symbol,
                     metric: `Rank #${r.rank}`,
-                  })),
-                },
-                {
-                  title: 'Volume Breakout Watch',
-                  sub: `${count(watchBreakout.length)} flagged`,
-                  to: href('/stocks', params('volume')),
-                  items: watchBreakout.slice(0, 3).map((r) => ({
-                    symbol: r.symbol,
-                    metric: valid(r.volume_ratio) ? `${fixed(r.volume_ratio, 1)}× vol` : '—',
                   })),
                 },
                 {
@@ -771,25 +630,16 @@ export default function Home() {
                   to: href('/trends', { universe: cohort }),
                   items: climbers.map((m) => ({
                     symbol: m.symbol,
-                    metric: `+${Math.round(m.value)} spots`,
-                  })),
-                },
-                {
-                  title: 'Volatility Heating Up',
-                  sub: 'Swings rising',
-                  to: href('/trends', { universe: cohort }),
-                  items: heating.map((m) => ({
-                    symbol: m.symbol,
-                    metric: `+${(m.value * 100).toFixed(1)}%`,
+                    metric: `+${Math.round(m.value)} places`,
                   })),
                 },
               ].map((card) => (
                 <article key={card.title} className="bento-card-compact" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div className="line">
-                    <strong style={{ fontSize: 14 }}>{card.title}</strong>
+                    <strong style={{ fontSize: 15 }}>{card.title}</strong>
                     <span className="bento-pill neu">{card.sub}</span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {card.items.map((it) => (
                       <Link
                         key={it.symbol}
@@ -797,7 +647,7 @@ export default function Home() {
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
-                          fontSize: 13,
+                          fontSize: 13.5,
                           color: 'var(--text-primary)',
                         }}
                       >

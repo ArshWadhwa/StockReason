@@ -12,7 +12,7 @@ import pandas as pd
 from api.dashboard import Cohort, ROOT, DashboardUnavailable, _store, current_ranking
 from api.risk_anomalies import ANOMALIES
 from api.prediction_context import (
-    OWNERSHIP_DELTAS, SHADOW, accepted_features, coverage_note, market_metrics, market_series,
+    OWNERSHIP_DELTAS, SHADOW, STOCK_EXTRAS, accepted_features, coverage_note, market_metrics, market_series,
     normalize_prices, number, prediction_rows, verified_predictions,
 )
 from api.risk_modules import DEFINITION, local_scores
@@ -189,6 +189,17 @@ def stock_predictions(rank, manifest, day, features, index, unavailable):
     ownership["other_pct"] = max(0, 100-sum(parts)) if all(p is not None and 0 <= p <= 100 for p in parts) and sum(parts) <= 100.01 else None
     for key in OWNERSHIP_DELTAS:
         ownership[key] = feature.get(key)
+    split_sensitive = (
+        "ret_1d", "ret_5d", "ret_10d", "ret_126d",
+        "excess_ret_market_1d", "excess_ret_market_21d",
+        "risk_momentum_21", "risk_momentum_63",
+        "rsi_14", "macd_pct", "atr_pct", "hl_spread",
+        "dist_ma20", "dist_ma50", "dist_ma200", "proximity_high_252",
+    )
+    extras = {
+        key: None if (warning and key in split_sensitive) else feature.get(key)
+        for key in STOCK_EXTRAS
+    }
     return {
         "symbol": symbol,
         "modules": values,
@@ -196,6 +207,7 @@ def stock_predictions(rank, manifest, day, features, index, unavailable):
         "beta_60": None if warning else feature.get("beta_60"),
         "beta_reason": warning["reason"] if warning else None,
         "ownership": ownership,
+        "extras": extras,
         "volatility_warning": warning,
         "anomaly_date": warning["date"] if warning else None,
         "rank": None if warning else {k: rank[k] for k in ("rank", "size", "quintile", "percentile")},

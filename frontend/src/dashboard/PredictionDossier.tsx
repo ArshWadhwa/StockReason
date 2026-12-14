@@ -174,6 +174,8 @@ function ModelBars({ rows, prob = false }: { rows: [string, number | null, numbe
             gap: 8,
             whiteSpace: 'nowrap',
             width: '100%',
+            paddingRight: 10,
+            overflow: 'visible',
           }}
         >
           {ticks.map((t) => (

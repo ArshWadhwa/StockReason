@@ -22,6 +22,16 @@ FEATURES = ("beta_60", "dii_pct", "institutional_pct", "nifty50_ret_1d", "nifty5
             "nifty50_ret_21d", "nifty50_vol_20d", "india_vix_level", "india_vix_change_5d",
             "market_breadth_pct_up")
 OWNERSHIP_DELTAS = ("promoter_change_qoq", "fii_change_qoq", "dii_change_qoq")
+STOCK_EXTRAS = (
+    "ret_1d", "ret_5d", "ret_10d", "ret_126d",
+    "excess_ret_market_1d", "excess_ret_market_21d",
+    "risk_momentum_21", "risk_momentum_63",
+    "rsi_14", "macd_pct", "atr_pct", "hl_spread",
+    "dist_ma20", "dist_ma50", "dist_ma200", "proximity_high_252",
+    "amihud_illiquidity", "abnormal_delivery_ratio", "delivery_pct_spread", "turnover_ratio_20d",
+    "is_trading_resumption", "is_prolonged_suspension",
+    "promoter_change_yoy", "institutional_change_qoq", "public_pct", "public_change_qoq", "smart_money_delta",
+)
 
 
 def number(value):
@@ -105,7 +115,7 @@ def prediction_rows(symbol, day, index, unavailable):
 def feature_rows(path, checksum, day):
     file = check(path, checksum)
     schema = set(pq.ParquetFile(file).schema_arrow.names)
-    requested = FEATURES + OWNERSHIP_DELTAS
+    requested = FEATURES + OWNERSHIP_DELTAS + STOCK_EXTRAS
     cols = [key for key in requested if key in schema]
     records = pd.read_parquet(file, columns=["symbol", *cols],
                               filters=[("date", "==", pd.Timestamp(day))]).to_dict("records")

@@ -50,7 +50,9 @@ export default function History({
   )
   const anomaly = data.rank_history_warning_from
   const datedSlice = anomaly && prices.length > 0 && prices[0].date >= anomaly
-  const dates = [...new Set([...prices, ...ranks].map((r) => r.date))].sort()
+  const dates = datedSlice
+    ? prices.map((p) => p.date)
+    : [...new Set([...prices, ...ranks].map((r) => r.date))].sort()
   if (!dates.length)
     return (
       <section>
@@ -88,6 +90,10 @@ export default function History({
   const domain = [Date.parse(dates[0]), Date.parse(end)]
   const tickCount = months <= 6 ? 4 : months <= 12 ? 6 : 7
   const selectedRank = selected.rank
+  const selectedActivity = data.price_activity?.[selected.date]
+  const visibleActions = (data.corporate_actions ?? []).filter(
+    (a) => a.date >= dates[0] && a.date <= end,
+  )
   const axis = (
     <XAxis
       type="number"
@@ -218,7 +224,11 @@ export default function History({
         }}
       >
         <output>
-          {dateText(selected.date)} · {money(selected.close) ?? 'Price unavailable'} ·{' '}
+          {dateText(selected.date)} · {money(selected.close) ?? 'Price unavailable'}
+          {selectedActivity
+            ? ` (O ${money(selectedActivity.open) ?? '—'} · H ${money(selectedActivity.high) ?? '—'} · L ${money(selectedActivity.low) ?? '—'} · Vol ${valid(selectedActivity.volume) ? count(selectedActivity.volume) : '—'})`
+            : ''}{' '}
+          ·{' '}
           {selectedRank
             ? 'Saved rank #' + count(selectedRank.rank) + ' of ' + count(selectedRank.size)
             : 'No saved rank on this date'}
@@ -395,6 +405,16 @@ export default function History({
           <p>No verified ranks available in this period.</p>
         )}
       </article>
+      {visibleActions.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center', fontSize: 12 }}>
+          <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Corporate actions in window:</span>
+          {visibleActions.map((a) => (
+            <span key={a.date + a.type} className="bento-pill neu">
+              {dateText(a.date)} · {a.type}
+            </span>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

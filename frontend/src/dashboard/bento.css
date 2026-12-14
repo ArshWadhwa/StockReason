@@ -318,11 +318,11 @@
   gap: 16px;
 }
 
-/* Top Utility Bar (Frosted Glass) */
+/* Top Utility Bar (Opaque Frosted Glass — zero bleed-through) */
 .bento-topbar {
   position: sticky;
   top: 12px;
-  z-index: 30;
+  z-index: 40;
   height: 60px;
   display: flex;
   align-items: center;
@@ -330,14 +330,14 @@
   gap: 14px;
   padding: 0 16px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(18px);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
 }
 
 :root[data-theme='dark'] .bento-topbar {
-  background: rgba(19, 23, 32, 0.82);
+  background: rgba(19, 23, 32, 0.96);
 }
 
 .bento-top-macro {
@@ -501,6 +501,10 @@ dialog,
 dialog::backdrop,
 .modal-backdrop {
   z-index: 80 !important;
+}
+
+dialog::backdrop {
+  backdrop-filter: blur(8px);
 }
 
 .bento-circle-btn {
@@ -1309,6 +1313,41 @@ td.companyCell {
 .glossary dt,
 dl.glossary dt {
   max-width: 240px;
+}
+
+/* Fix Market Trends mover-list row overflow/truncation */
+.mover-list li {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.3fr) auto auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.mover-list li > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mover-list li .spark {
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap !important;
+  overflow: visible !important;
+}
+
+.mover-list li .spark i {
+  display: none !important;
+}
+
+/* Remove unstyled white box and sticky overlap behind Watchlist header */
+main > header {
+  position: static !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  z-index: 1 !important;
 }
 
 .quick-peek,

@@ -52,6 +52,7 @@ export type Prediction = {
     fii_change_qoq?: number | null
     dii_change_qoq?: number | null
   }
+  extras?: Record<string, number | null>
   anomaly_date: string | null
   rank: { rank: number; size: number; quintile: number; percentile: number } | null
   research_status: Record<string, string>

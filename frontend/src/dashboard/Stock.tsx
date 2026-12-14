@@ -2,7 +2,7 @@ import { estimatorLabels, type Estimator } from './predictionTypes'
 import { Suspense, lazy, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Sparkline, useSparklines } from './Sparkline'
-import { CalibratedRulerGauge, OverlappingBubbles } from './BentoVisuals'
+import { CalibratedRulerGauge } from './BentoVisuals'
 import { display } from './display'
 import { useDashboard } from './context'
 import { useData } from './client'
@@ -26,6 +26,8 @@ import {
   traded,
   tickerStyle,
   valid,
+  fixed,
+  money,
 } from './format'
 import { swings, costs, groups, copy, universe, compare, labels, missing, mismatch } from './copy'
 import { StockActions } from './PersonalActions'
@@ -120,7 +122,7 @@ export default function Stock({ symbol }: { symbol: string }) {
   const detail = outside ? all : initial,
     d = detail.value?.data
   const back = (
-    <div className="line">
+    <div className="line" style={{ fontSize: 13 }}>
       <Link
         href="/stocks"
         onClick={(e) => {
@@ -132,6 +134,12 @@ export default function Stock({ symbol }: { symbol: string }) {
       >
         <ArrowLeft size={16} /> {copy.backToStocks}
       </Link>
+      <span style={{ color: 'var(--text-muted)' }}>
+        <Link href="/stocks" style={{ color: 'var(--text-muted)' }}>
+          Stocks
+        </Link>{' '}
+        › <strong style={{ color: 'var(--text-primary)' }}>{symbol}</strong>
+      </span>
     </div>
   )
   if (!symbol)
@@ -198,6 +206,8 @@ export default function Stock({ symbol }: { symbol: string }) {
       : []
   const o = predictions.value?.data.ownership
   const b60 = predictions.value?.data.beta_60
+  const ext = predictions.value?.data.extras ?? {}
+  const sessionActivity = r.close_date ? d.price_activity?.[r.close_date] : undefined
   const recent20d = valid(r.vol_20d) ? r.vol_20d / Math.sqrt(252) : null
   const swingSummary =
     valid(r.daily_rms_return) && valid(recent20d) && recent20d > 0
@@ -229,10 +239,10 @@ export default function Stock({ symbol }: { symbol: string }) {
         : ` (${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)} percentage points vs last quarter)`
       : ''
   const holders = [
-    ['Promoters', promoterPct, o?.promoter_change_qoq ?? r.promoter_change_qoq],
-    ['Foreign Institutional Investors', fiiPct, o?.fii_change_qoq ?? r.fii_change_qoq],
-    ['Domestic Institutional Investors', diiPct, o?.dii_change_qoq ?? r.dii_change_qoq],
-    ['Public & Other Holders', otherPct, null],
+    ['Promoters', promoterPct, o?.promoter_change_qoq ?? r.promoter_change_qoq, 'Promoters'],
+    ['Foreign inst.', fiiPct, o?.fii_change_qoq ?? r.fii_change_qoq, 'Foreign Institutional Investors'],
+    ['Domestic inst.', diiPct, o?.dii_change_qoq ?? r.dii_change_qoq, 'Domestic Institutional Investors'],
+    ['Public & other', otherPct, null, 'Public and other holders'],
   ] as const
   const similar = similarSymbols
   const reviewed = (
@@ -277,6 +287,16 @@ export default function Stock({ symbol }: { symbol: string }) {
                       </span>
                     )}
                     {r.is_fund && copy.fund}
+                    {ext.is_prolonged_suspension === 1 && (
+                      <span className="bento-pill warn" style={{ marginLeft: 8 }}>
+                        Prolonged suspension
+                      </span>
+                    )}
+                    {ext.is_trading_resumption === 1 && (
+                      <span className="bento-pill warn" style={{ marginLeft: 8 }}>
+                        Trading resumption
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -365,7 +385,9 @@ export default function Stock({ symbol }: { symbol: string }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                 {!!similar.length && <SimilarPeersStrip similar={similar} />}
                 <div>
-                  <h2 style={{ fontSize: 16, fontWeight: 600 }}>Compared with Top 400 peers</h2>
+                  <h2 style={{ fontSize: 16, fontWeight: 600 }}>
+                    Compared with {outside || cohort === 'full' ? 'All stocks' : 'Top 400'} peers
+                  </h2>
                   <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
                     {copy.percentilesUseTheSavedComparisonGroupFor}
                   </p>
@@ -417,76 +439,173 @@ export default function Stock({ symbol }: { symbol: string }) {
                     })}
                   </div>
                 </div>
+                {Object.values(ext).some((v) => valid(v)) && (
+                  <div style={{ paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
+                    <h3 style={{ fontSize: 15, fontWeight: 600 }}>Price, Momentum &amp; Technical Signals</h3>
+                    <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                      Computed point-in-time session features from the accepted feature snapshot.
+                    </p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px 18px', marginTop: 12 }}>
+                      {(
+                        [
+                          ['1-Day Return', change(ext.ret_1d)],
+                          ['5-Day Return', change(ext.ret_5d)],
+                          ['10-Day Return', change(ext.ret_10d)],
+                          ['6-Month Return (126d)', change(ext.ret_126d)],
+                          ['1-Day Excess vs NIFTY', change(ext.excess_ret_market_1d)],
+                          ['21-Day Excess vs NIFTY', change(ext.excess_ret_market_21d)],
+                          ['14-Day RSI', valid(ext.rsi_14) ? fixed(ext.rsi_14, 1) : null],
+                          ['MACD (%)', valid(ext.macd_pct) ? `${fixed(ext.macd_pct * 100, 2)}%` : null],
+                          ['ATR (%)', valid(ext.atr_pct) ? `${fixed(ext.atr_pct * 100, 2)}%` : null],
+                          ['High-Low Spread', valid(ext.hl_spread) ? `${fixed(ext.hl_spread * 100, 2)}%` : null],
+                          ['Distance to 20d MA', change(ext.dist_ma20)],
+                          ['Distance to 50d MA', change(ext.dist_ma50)],
+                          ['Distance to 200d MA', change(ext.dist_ma200)],
+                          ['52W High Proximity', valid(ext.proximity_high_252) ? `${fixed(ext.proximity_high_252 * 100, 1)}%` : null],
+                          ['Risk Momentum (21d)', valid(ext.risk_momentum_21) ? fixed(ext.risk_momentum_21, 2) : null],
+                          ['Risk Momentum (63d)', valid(ext.risk_momentum_63) ? fixed(ext.risk_momentum_63, 2) : null],
+                          ['Turnover Ratio (20d)', valid(ext.turnover_ratio_20d) ? `${fixed(ext.turnover_ratio_20d, 2)}×` : null],
+                          ['Amihud Illiquidity', valid(ext.amihud_illiquidity) ? ext.amihud_illiquidity.toExponential(2) : null],
+                        ] as [string, string | null][]
+                      ).map(([label, val]) => (
+                        <div className="peer" key={label}>
+                          <b>{label}</b> <span>{val ?? '—'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {lowerTab === 'ownership' && (
-              <div className="riskDossier peersGrid" style={{ gap: 24 }}>
-                <section>
-                  <h2 style={{ fontSize: 16, fontWeight: 600 }}>Ownership Breakdown</h2>
-                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div>
+                  <h2 style={{ fontSize: 16, fontWeight: 600 }}>Ownership &amp; Trading Activity</h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
                     Latest eligible quarterly filing for this session.
                   </p>
-                  {valid(promoterPct) && (
-                    <OverlappingBubbles
-                      items={[
-                        { label: 'Promoters', value: promoterPct ?? 0, displayValue: `${(promoterPct ?? 0).toFixed(1)}%`, pct: promoterPct ?? 0, color: '#ddfb39' },
-                        { label: 'Public & Other', value: otherPct ?? 0, displayValue: `${(otherPct ?? 0).toFixed(1)}%`, pct: otherPct ?? 0, color: '#9ab8ff' },
-                        { label: 'Domestic Inst.', value: diiPct ?? 0, displayValue: `${(diiPct ?? 0).toFixed(1)}%`, pct: diiPct ?? 0, color: '#cbd5e1' },
-                        { label: 'Foreign Inst.', value: fiiPct ?? 0, displayValue: `${(fiiPct ?? 0).toFixed(1)}%`, pct: fiiPct ?? 0, color: '#eceef3' },
-                      ]
-                        .filter((x) => x.value > 0)
-                        .sort((a, b) => b.value - a.value)
-                        .slice(0, 3)
-                        .map((item, idx) => ({
-                          ...item,
-                          color: ['#ddfb39', '#9ab8ff', '#eceef3'][idx] ?? item.color,
-                        }))}
-                    />
-                  )}
-                </section>
-                <section>
-                  <h2 style={{ fontSize: 16, fontWeight: 600 }}>Shareholding &amp; Trading Activity</h2>
-                  <dl className="ownership-legend" style={{ marginTop: 12 }}>
-                    {holders.map(([label, value, qoq], i) => (
-                      <div key={label}>
-                        <dt>
-                          <i className={'owner-' + i} />
-                          {label}
-                        </dt>
-                        <dd>
-                          <strong>{share(value) ?? '—'}</strong>
-                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{qoqText(qoq)}</span>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
-                    <h3 style={{ fontSize: 14, fontWeight: 600 }}>Recent Trading Volume</h3>
-                    <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>
-                      Volume vs 20-Day average · <Value r={r} k="volume_ratio" />
-                    </p>
-                    {valid(r.volume_ratio) && (
-                      <meter
-                        min={0}
-                        max={Math.max(2, r.volume_ratio)}
-                        value={r.volume_ratio}
-                        aria-label="Volume multiple"
-                      />
+                </div>
+                {holders.some(([, v]) => valid(v)) && (
+                  <div className="bento-seg-bar" style={{ height: 14, borderRadius: 9999 }}>
+                    {holders.map(([label, value], i) =>
+                      valid(value) && value > 0 ? (
+                        <span
+                          key={label}
+                          title={`${label}: ${share(value)}`}
+                          style={{
+                            flex: value,
+                            background: ['#5b7cff', '#10b981', '#f59e0b', '#94a3b8'][i],
+                          }}
+                        />
+                      ) : null,
                     )}
                   </div>
-                </section>
+                )}
+                <dl className="ownership-legend" style={{ marginTop: 4 }}>
+                  {holders.map(([label, value, qoq, fullTitle], i) => (
+                    <div key={label} style={{ alignItems: 'flex-start' }}>
+                      <dt title={fullTitle}>
+                        <i className={'owner-' + i} />
+                        {label}
+                      </dt>
+                      <dd>
+                        <strong>{share(value) ?? '—'}</strong>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{qoqText(qoq)}</span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {(valid(d.institutional_pct) ||
+                  valid(ext.institutional_change_qoq) ||
+                  valid(ext.promoter_change_yoy) ||
+                  valid(ext.public_change_qoq) ||
+                  valid(ext.smart_money_delta)) && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px 18px', paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
+                    {[
+                      ['Total Institutional', share(d.institutional_pct ?? null)],
+                      ['Institutional QoQ', valid(ext.institutional_change_qoq) ? `${ext.institutional_change_qoq >= 0 ? '+' : '−'}${fixed(Math.abs(ext.institutional_change_qoq), 2)} pp` : null],
+                      ['Promoter YoY', valid(ext.promoter_change_yoy) ? `${ext.promoter_change_yoy >= 0 ? '+' : '−'}${fixed(Math.abs(ext.promoter_change_yoy), 2)} pp` : null],
+                      ['Public QoQ', valid(ext.public_change_qoq) ? `${ext.public_change_qoq >= 0 ? '+' : '−'}${fixed(Math.abs(ext.public_change_qoq), 2)} pp` : null],
+                      ['Smart Money Delta', valid(ext.smart_money_delta) ? `${ext.smart_money_delta >= 0 ? '+' : '−'}${fixed(Math.abs(ext.smart_money_delta), 2)} pp` : null],
+                    ].map(([label, val]) => (
+                      <div className="peer" key={String(label)}>
+                        <b>{label}</b> <span>{val ?? '—'}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div style={{ paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+                  <h3 style={{ fontSize: 14, fontWeight: 600 }}>Recent Trading &amp; Delivery Activity</h3>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>
+                    Volume vs 20-Day average · <Value r={r} k="volume_ratio" />
+                    {valid(ext.abnormal_delivery_ratio) && ` · Abnormal delivery ${fixed(ext.abnormal_delivery_ratio, 2)}×`}
+                    {valid(ext.delivery_pct_spread) && ` · Delivery spread ${ext.delivery_pct_spread >= 0 ? '+' : '−'}${fixed(Math.abs(ext.delivery_pct_spread), 1)} pp`}
+                  </p>
+                  {valid(r.volume_ratio) && (
+                    <meter
+                      min={0}
+                      max={Math.max(2, r.volume_ratio)}
+                      value={r.volume_ratio}
+                      aria-label="Volume multiple"
+                    />
+                  )}
+                  {sessionActivity && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginTop: 10 }}>
+                      {[
+                        ['Session Open', money(sessionActivity.open)],
+                        ['Session High', money(sessionActivity.high)],
+                        ['Session Low', money(sessionActivity.low)],
+                        ['Session Volume', valid(sessionActivity.volume) ? count(sessionActivity.volume) : null],
+                      ].map(([label, val]) => (
+                        <div className="peer" key={String(label)}>
+                          <b>{label}</b> <span>{val ?? '—'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
             {lowerTab === 'experimental' && (
               <div>
                 <PredictionDossier symbol={symbol} />
-                {d.pilot && (d.pilot.headlines.length > 0 || d.pilot.sentiment.length > 0) && (
+                {d.pilot && (d.pilot.headlines.length > 0 || d.pilot.sentiment.length > 0 || d.pilot.interval) && (
                   <details style={{ marginTop: 14 }}>
                     <summary>
                       Archived 16-stock pilot news &amp; sentiment · ended {dateText(d.pilot_news_end)} · outside model inputs
                     </summary>
+                    {d.pilot.interval && (
+                      <p style={{ fontSize: 12.5, marginTop: 8 }}>
+                        <strong>Archived conformal interval ({dateText(d.pilot.interval.as_of)}, {d.pilot.interval.horizon}d):</strong>{' '}
+                        {change(d.pilot.interval.lower)} to {change(d.pilot.interval.upper)} ·{' '}
+                        Nominal {(d.pilot.interval.nominal_coverage * 100).toFixed(0)}% / Observed{' '}
+                        {(d.pilot.interval.observed_coverage * 100).toFixed(1)}%
+                      </p>
+                    )}
+                    {d.pilot.sentiment.length > 0 && (
+                      <div style={{ marginTop: 8, overflowX: 'auto' }}>
+                        <table style={{ width: '100%', fontSize: 12 }}>
+                          <thead>
+                            <tr>
+                              <th align="left">Date</th>
+                              <th align="right">News count</th>
+                              <th align="right">Mean sentiment</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {d.pilot.sentiment.slice(-10).map((s) => (
+                              <tr key={s.date}>
+                                <td>{dateText(s.date)}</td>
+                                <td align="right">{valid(s.news_count) ? count(s.news_count) : '—'}</td>
+                                <td align="right">{valid(s.sentiment_mean) ? fixed(s.sentiment_mean, 3) : '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                     {d.pilot.headlines.map((item) => (
                       <p key={item.date + item.title}>
                         <b>{item.title}</b>
@@ -577,7 +696,14 @@ export default function Stock({ symbol }: { symbol: string }) {
               </span>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Live test in progress</span>
             </div>
-            <strong style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--danger)' }}>
+            <strong
+              style={{
+                fontSize: 26,
+                fontWeight: 700,
+                letterSpacing: '-0.02em',
+                color: valid(f) ? 'var(--danger)' : 'var(--text-muted)',
+              }}
+            >
               {valid(f) ? signed(f) : '—'}
             </strong>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>

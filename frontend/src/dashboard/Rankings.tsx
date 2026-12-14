@@ -419,8 +419,8 @@ export default function Stocks() {
             <>
               <div className="line" style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <b className="shadow-tag">Shadow · Research</b>
-                  <span style={{ fontWeight: 600 }}>Experimental Estimates</span>
+                  <b className="shadow-tag">Experimental</b>
+                  <span style={{ fontWeight: 600 }}>Experimental: not used for ranking</span>
                   <button
                     type="button"
                     className="icon"
@@ -430,7 +430,7 @@ export default function Stocks() {
                     ⓘ
                   </button>
                   <span popover="auto" className="pop" id="exp-cutoffs-pop">
-                    Highlighted amber cells indicate Liquidity challenger &gt; 5% or 21-Day gap regime &gt; 35%.
+                    Experimental models are not used for ranking. Highlighted amber values indicate Liquidity challenger &gt; 5% or 21-Day gap regime &gt; 35%.
                   </span>
                 </div>
               </div>
@@ -491,33 +491,40 @@ export default function Stocks() {
                     {result.slice(offset, offset + pageSize).map((r) => (
                       <tr key={r.symbol}>
                         <td className="num">{r.rank != null ? '#' + count(r.rank) : '—'}</td>
-                        <th scope="row" className="companyCell">
-                          <Link href={stockPath(r.symbol)}>{r.symbol}</Link>
-                          <small>{cleanName(r.name ?? '')}</small>
-                          <StockActions compact symbol={r.symbol} />
-                          <button
-                            type="button"
-                            className="icon"
-                            aria-label={'Quick peek ' + r.symbol}
-                            title="Quick peek"
-                            onClick={() => setPeek(r.symbol)}
-                          >
-                            <PanelRightOpen size={16} />
-                          </button>
+                        <th scope="row" className="companyCell" style={{ minWidth: 150, whiteSpace: 'nowrap' }}>
+                          <Link href={stockPath(r.symbol)} style={{ whiteSpace: 'nowrap' }}>{r.symbol}</Link>
+                          <small style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {cleanName(r.name ?? '')}
+                          </small>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
+                            <StockActions compact symbol={r.symbol} />
+                            <button
+                              type="button"
+                              className="icon"
+                              aria-label={'Quick peek ' + r.symbol}
+                              title="Quick peek"
+                              onClick={() => setPeek(r.symbol)}
+                            >
+                              <PanelRightOpen size={16} />
+                            </button>
+                          </div>
                         </th>
-                        {shadow.map((id) => (
-                          <td
-                            key={id}
-                            className={
-                              (research?.[r.symbol]?.[id] ?? 0) >
-                              (id === 'gap_21d' ? 0.35 : id === 'liquidity_challenger' ? 0.05 : Infinity)
-                                ? 'tint'
-                                : ''
-                            }
-                          >
-                            {estimateText(id, research?.[r.symbol]?.[id])}
-                          </td>
-                        ))}
+                        {shadow.map((id) => {
+                          const isFlagged =
+                            (research?.[r.symbol]?.[id] ?? 0) >
+                            (id === 'gap_21d' ? 0.35 : id === 'liquidity_challenger' ? 0.05 : Infinity)
+                          return (
+                            <td key={id}>
+                              {isFlagged ? (
+                                <span className="bento-pill warn">
+                                  {estimateText(id, research?.[r.symbol]?.[id])}
+                                </span>
+                              ) : (
+                                estimateText(id, research?.[r.symbol]?.[id])
+                              )}
+                            </td>
+                          )
+                        })}
                       </tr>
                     ))}
                   </tbody>

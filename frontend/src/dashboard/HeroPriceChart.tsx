@@ -11,7 +11,7 @@ import {
 } from 'recharts'
 import { useData } from './client'
 import { useDashboard } from './context'
-import { change, cleanName, dateText, priceInr, tickerStyle, valid } from './format'
+import { change, cleanName, count, dateText, priceInr, tickerStyle, valid } from './format'
 import type { Stock } from './types'
 import type { Row } from './selectors'
 import { Link } from './ui'
@@ -33,6 +33,7 @@ export function HeroPriceChart({ row }: { row: Row }) {
   const gradId = useId().replace(/:/g, '')
   const req = useData<Stock>(`/stocks/${encodeURIComponent(row.symbol)}?cohort=${cohort}`)
   const rawPrices = req.value?.data.prices
+  const activity = req.value?.data.price_activity
 
   const series = useMemo(() => {
     const slice = (rawPrices ?? []).slice(-SPAN_DAYS[span])
@@ -139,6 +140,7 @@ export function HeroPriceChart({ row }: { row: Row }) {
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null
                   const pt = payload[0].payload as { date: string; close: number }
+                  const bar = activity?.[pt.date]
                   return (
                     <div
                       style={{
@@ -152,6 +154,12 @@ export function HeroPriceChart({ row }: { row: Row }) {
                     >
                       <div style={{ color: '#9ca3b2', marginBottom: 4 }}>{dateText(pt.date, true)}</div>
                       <strong style={{ fontSize: 14 }}>{priceInr(pt.close)}</strong>
+                      {bar && (
+                        <div style={{ color: '#d1d5db', marginTop: 4, fontSize: 11 }}>
+                          O {priceInr(bar.open)} · H {priceInr(bar.high)} · L {priceInr(bar.low)}
+                          {valid(bar.volume) ? ` · Vol ${count(bar.volume)}` : ''}
+                        </div>
+                      )}
                     </div>
                   )
                 }}

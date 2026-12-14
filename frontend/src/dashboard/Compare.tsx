@@ -426,28 +426,28 @@ export default function Compare() {
                 return (
                   <>
                     <article className="bento-kpi-card hero-accent" style={{ minHeight: 120 }}>
-                      <div className="bento-kpi-foot"><strong>Overall Risk Leader</strong></div>
+                      <div className="bento-kpi-foot"><strong>Lowest Expected Swings</strong></div>
                       <div className="bento-kpi-value" style={{ fontSize: 26 }}>{leader ?? '—'}</div>
                       <div className="bento-kpi-foot">
-                        <span>Lowest expected swings{calmest ? ` (${dailyMove(calmest.val)})` : ''}</span>
+                        <span>{calmest ? dailyMove(calmest.val) : '—'}</span>
                       </div>
                     </article>
                     <article className="bento-kpi-card" style={{ minHeight: 120 }}>
-                      <div className="bento-kpi-foot"><strong>Tightest 1-Month Floor</strong></div>
+                      <div className="bento-kpi-foot"><strong>Smallest Bad-Case Loss</strong></div>
                       <div className="bento-kpi-value" style={{ fontSize: 26 }}>{tightest?.r.symbol ?? '—'}</div>
                       <div className="bento-kpi-foot">
                         <span>{tightest ? signed(tightest.val) : '—'}</span>
                       </div>
                     </article>
                     <article className="bento-kpi-card" style={{ minHeight: 120 }}>
-                      <div className="bento-kpi-foot"><strong>Lowest Trading Cost</strong></div>
+                      <div className="bento-kpi-foot"><strong>Lowest Cost Risk</strong></div>
                       <div className="bento-kpi-value" style={{ fontSize: 26 }}>{lowestCost?.r.symbol ?? '—'}</div>
                       <div className="bento-kpi-foot">
                         <span>{lowestCost ? pct(lowestCost.val) : '—'}</span>
                       </div>
                     </article>
                     <article className="bento-kpi-card" style={{ minHeight: 120 }}>
-                      <div className="bento-kpi-foot"><strong>Highest Model Rank</strong></div>
+                      <div className="bento-kpi-foot"><strong>Highest Rank</strong></div>
                       <div className="bento-kpi-value" style={{ fontSize: 26 }}>{bestRank?.r.symbol ?? '—'}</div>
                       <div className="bento-kpi-foot">
                         <span>{bestRank ? `Rank #${bestRank.val}` : '—'}</span>
@@ -490,8 +490,7 @@ export default function Compare() {
             <section className="bento-card">
               <h2>Head-to-head comparison</h2>
               <p>
-                Highlights mark the lower risk reading or milder ending-return estimate among the selected
-                listings.
+                Green highlights mark the more favorable reading for that measure. Lower risk reading ≠ a recommendation.
               </p>
               <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} />
             </section>

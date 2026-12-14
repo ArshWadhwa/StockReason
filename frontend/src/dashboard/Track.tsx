@@ -20,7 +20,7 @@ import { useDashboard } from './context'
 import type { Evidence } from './types'
 import type { RiskProof } from './risk_first_data'
 import { beforeCosts, limits, universe } from './copy'
-import { count, signed, valid } from './format'
+import { count, dateText, signed, valid } from './format'
 import { State } from './shared'
 import { span } from './metrics'
 import { Columns } from './QuantCharts'
@@ -57,13 +57,21 @@ export default function Track() {
       <p>
         These historical results measure different outcomes over their stated periods. Past test results do
         not guarantee future results. {beforeCosts}
+        {e?.maturity && (
+          <>
+            {' '}
+            Outcomes observed through {dateText(e.maturity.last_realized_session)} ·{' '}
+            {count(e.maturity.dates_matured)} matured scoring dates ({count(e.maturity.rows_matured)} observed
+            outcomes).
+          </>
+        )}
       </p>
       <div className="bento-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginBottom: 16 }}>
         <article className="bento-kpi-card hero-accent" style={{ minHeight: 132 }}>
-          <div className="bento-kpi-foot"><strong>Strongest Edge</strong></div>
-          <div className="bento-kpi-value" style={{ fontSize: 22 }}>Delivery &amp; Trading Cost</div>
+          <div className="bento-kpi-foot"><strong>Delivery &amp; Trading Cost</strong></div>
+          <div className="bento-kpi-value" style={{ fontSize: 22 }}>86% &amp; 85% Accuracy</div>
           <div className="bento-kpi-foot">
-            <span>86% &amp; 85% historical accuracy · ROC-AUC 0.92 &amp; 0.87</span>
+            <span>Historical test accuracy across NSE listings</span>
           </div>
         </article>
         <article className="bento-kpi-card" style={{ minHeight: 132 }}>
