@@ -20,7 +20,7 @@ export function ReturnRankCard({
   const delta = !quarantined && valid(row.rank_change) ? row.rank_change : null
 
   return (
-    <article className="st-card st-surf-blue" aria-label="Return Rank">
+    <article className="st-card st-surf-blue st-span-4" aria-label="Return Rank">
       <StockHeading
         line1="RETURN"
         line2="RANK"

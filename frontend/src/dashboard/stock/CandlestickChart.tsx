@@ -50,6 +50,8 @@ export function CandlestickChart({
   const [selectedAction, setSelectedAction] = useState<{ date: string; type: string } | null>(null)
   const dragRef = useRef<{ startX: number; startOffset: number } | null>(null)
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const chartWrapRef = useRef<HTMLDivElement | null>(null)
+  const sliderTrackRef = useRef<HTMLDivElement | null>(null)
 
   const nifty = useData<NiftySeries>(showNifty ? '/benchmark/nifty50' : '')
 
@@ -94,16 +96,64 @@ export function CandlestickChart({
   const activeMode: ChartMode = mode === 'candle' && !hasCoherentOhlc ? 'line' : mode
 
   // Apply zoom & pan window cleanly
-  const visibleBars = useMemo(() => {
-    const total = allBars.length
-    if (!total) return []
-    const countShown = zoomCount ? Math.max(15, Math.min(total, zoomCount)) : total
-    const maxOffset = Math.max(0, total - countShown)
-    const clampedOffset = Math.max(0, Math.min(maxOffset, panOffset))
-    const endIdx = total - clampedOffset
-    const startIdx = Math.max(0, endIdx - countShown)
-    return allBars.slice(startIdx, endIdx)
-  }, [allBars, zoomCount, panOffset])
+  const totalBars = allBars.length
+  const minWindow = Math.min(15, totalBars)
+  const countShown = zoomCount ? Math.max(minWindow, Math.min(totalBars, zoomCount)) : totalBars
+  const maxPanOffset = Math.max(0, totalBars - countShown)
+  const clampedPanOffset = Math.max(0, Math.min(maxPanOffset, panOffset))
+  const windowEnd = totalBars - clampedPanOffset
+  const windowStart = Math.max(0, windowEnd - countShown)
+
+  const visibleBars = useMemo(
+    () => (totalBars ? allBars.slice(windowStart, windowEnd) : []),
+    [allBars, totalBars, windowStart, windowEnd],
+  )
+
+  const applyWindow = (nextStart: number, nextEnd: number) => {
+    if (totalBars <= minWindow) return
+    let s = Math.max(0, Math.min(totalBars - minWindow, Math.round(nextStart)))
+    const e = Math.max(s + minWindow, Math.min(totalBars, Math.round(nextEnd)))
+    if (e - s < minWindow) {
+      s = Math.max(0, e - minWindow)
+    }
+    const nextCount = e - s
+    setZoomCount(nextCount >= totalBars ? null : nextCount)
+    setPanOffset(totalBars - e)
+    setHoverIdx(null)
+  }
+
+  const startSliderDrag = (mode: 'left' | 'right' | 'window', clientX: number) => {
+    const rect = sliderTrackRef.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0) return
+    const width = rect.width
+    const initStart = windowStart
+    const initEnd = windowEnd
+
+    const onMove = (ev: PointerEvent) => {
+      const deltaBars = Math.round(((ev.clientX - clientX) / width) * totalBars)
+      if (mode === 'left') {
+        const nextStart = Math.max(0, Math.min(initEnd - minWindow, initStart + deltaBars))
+        applyWindow(nextStart, initEnd)
+      } else if (mode === 'right') {
+        const nextEnd = Math.max(initStart + minWindow, Math.min(totalBars, initEnd + deltaBars))
+        applyWindow(initStart, nextEnd)
+      } else {
+        const span = initEnd - initStart
+        const nextStart = Math.max(0, Math.min(totalBars - span, initStart + deltaBars))
+        applyWindow(nextStart, nextStart + span)
+      }
+    }
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
 
   const handleRangeChange = (next: RangeKey) => {
     setRange(next)
@@ -133,9 +183,27 @@ export function CandlestickChart({
       : Math.max(0, visibleBars.length - 1)
   const inspected: OhlcBar | undefined = visibleBars[activeIdx]
 
+  const navSparkPath = useMemo(() => {
+    if (allBars.length < 2) return ''
+    let lo = Infinity
+    let hi = -Infinity
+    for (const b of allBars) {
+      if (b.close < lo) lo = b.close
+      if (b.close > hi) hi = b.close
+    }
+    const span = Math.max(0.01, hi - lo)
+    return allBars
+      .map((b, i) => {
+        const x = (i / (allBars.length - 1)) * 1000
+        const y = 26 - ((b.close - lo) / span) * 22
+        return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`
+      })
+      .join(' ')
+  }, [allBars])
+
   if (!allBars.length) {
     return (
-      <article className="st-card st-surf-white st-span-8" aria-label="Price Performance">
+      <article className="st-card st-surf-white st-span-12" aria-label="Price Performance">
         <StockHeading line1="PRICE" line2="PERFORMANCE" />
         <p className="st-subline">No verified historical price observations available for this listing.</p>
       </article>
@@ -143,8 +211,8 @@ export function CandlestickChart({
   }
 
   // SVG Layout Geometry
-  const W = expanded ? 1120 : 860
-  const H = expanded ? 430 : 340
+  const W = 1120
+  const H = expanded ? 460 : 330
   const padL = 14
   const padR = 72
   const padT = 18
@@ -213,14 +281,16 @@ export function CandlestickChart({
   }
 
   const handleZoom = (factor: number) => {
-    const cur = zoomCount ?? allBars.length
-    const next = Math.max(15, Math.min(allBars.length, Math.round(cur * factor)))
-    setZoomCount(next >= allBars.length ? null : next)
+    setZoomCount((prev) => {
+      const cur = prev ?? allBars.length
+      const next = Math.max(15, Math.min(allBars.length, Math.round(cur * factor)))
+      return next >= allBars.length ? null : next
+    })
   }
 
   const chartBody = (
     <article
-      className={`st-card st-surf-white ${expanded ? 'st-modal-card' : 'st-span-8'}`}
+      className={`st-card st-surf-white ${expanded ? 'st-modal-card' : 'st-span-12'}`}
       aria-label="Price Performance"
     >
       <StockHeading
@@ -389,6 +459,7 @@ export function CandlestickChart({
 
       {/* Interactive SVG Financial Chart */}
       <div
+        ref={chartWrapRef}
         style={{ width: '100%', overflow: 'hidden', touchAction: 'pan-y' }}
         tabIndex={0}
         aria-label="Interactive price chart. Use Left and Right arrow keys to inspect sessions."
@@ -419,11 +490,6 @@ export function CandlestickChart({
           onMouseLeave={() => {
             dragRef.current = null
             setHoverIdx(null)
-          }}
-          onWheel={(e) => {
-            if (Math.abs(e.deltaY) < 4) return
-            e.preventDefault()
-            handleZoom(e.deltaY > 0 ? 1.18 : 0.85)
           }}
         >
           <defs>
@@ -613,6 +679,115 @@ export function CandlestickChart({
         </svg>
       </div>
 
+      {/* Interactive Timeline & Zoom Slider (dragging only, replaces scroll-wheel zoom) */}
+      {totalBars > minWindow && (
+        <div className="st-chart-nav" aria-label="Chart timeline zoom and pan slider">
+          <div ref={sliderTrackRef} className="st-chart-nav-track">
+            {navSparkPath && (
+              <svg className="st-chart-nav-bg" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
+                <path d={navSparkPath} fill="none" stroke="var(--card-muted)" strokeWidth="1.5" strokeOpacity="0.45" />
+              </svg>
+            )}
+            <div
+              className="st-chart-nav-window"
+              style={{
+                left: `${(windowStart / totalBars) * 100}%`,
+                width: `${((windowEnd - windowStart) / totalBars) * 100}%`,
+                cursor: isZoomed ? 'grab' : 'default',
+              }}
+              title={isZoomed ? 'Drag to pan chart window' : 'Drag side handles to zoom'}
+              onPointerDown={(e) => {
+                if (!isZoomed) return
+                e.preventDefault()
+                e.stopPropagation()
+                startSliderDrag('window', e.clientX)
+              }}
+            />
+            <button
+              type="button"
+              className="st-chart-nav-handle"
+              style={{ left: `${(windowStart / totalBars) * 100}%` }}
+              role="slider"
+              aria-label="Chart start date"
+              aria-valuemin={0}
+              aria-valuemax={windowEnd - minWindow}
+              aria-valuenow={windowStart}
+              aria-valuetext={visibleBars[0] ? (dateText(visibleBars[0].date) ?? undefined) : undefined}
+              onPointerDown={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                startSliderDrag('left', e.clientX)
+              }}
+              onKeyDown={(e) => {
+                const step = e.shiftKey ? 10 : 1
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault()
+                  applyWindow(windowStart - step, windowEnd)
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault()
+                  applyWindow(windowStart + step, windowEnd)
+                } else if (e.key === 'Home') {
+                  e.preventDefault()
+                  applyWindow(0, windowEnd)
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="st-chart-nav-handle"
+              style={{ left: `${(windowEnd / totalBars) * 100}%` }}
+              role="slider"
+              aria-label="Chart end date"
+              aria-valuemin={windowStart + minWindow}
+              aria-valuemax={totalBars}
+              aria-valuenow={windowEnd}
+              aria-valuetext={visibleBars[n - 1] ? (dateText(visibleBars[n - 1].date) ?? undefined) : undefined}
+              onPointerDown={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                startSliderDrag('right', e.clientX)
+              }}
+              onKeyDown={(e) => {
+                const step = e.shiftKey ? 10 : 1
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault()
+                  applyWindow(windowStart, windowEnd - step)
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault()
+                  applyWindow(windowStart, windowEnd + step)
+                } else if (e.key === 'End') {
+                  e.preventDefault()
+                  applyWindow(windowStart, totalBars)
+                }
+              }}
+            />
+          </div>
+          <div className="st-chart-nav-meta">
+            <span>
+              {visibleBars[0] ? dateText(visibleBars[0].date) : '—'} –{' '}
+              {visibleBars[n - 1] ? dateText(visibleBars[n - 1].date) : '—'}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <span>
+                {count(n)} / {count(totalBars)} sessions
+              </span>
+              {isZoomed && (
+                <button
+                  type="button"
+                  className="st-chart-nav-reset"
+                  onClick={() => {
+                    setZoomCount(null)
+                    setPanOffset(0)
+                  }}
+                >
+                  Reset
+                </button>
+              )}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Corporate Action Selected Pill */}
       {(selectedAction || visibleActions.length > 0) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 12 }}>
@@ -675,7 +850,7 @@ export function CandlestickChart({
   if (expanded) {
     return (
       <>
-        <article className="st-card st-surf-white st-span-8">
+        <article className="st-card st-surf-white st-span-12">
           <StockHeading line1="PRICE" line2="PERFORMANCE" />
           <p className="st-subline">Chart expanded in modal view.</p>
         </article>

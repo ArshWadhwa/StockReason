@@ -1,13 +1,11 @@
 import { useState } from 'react'
-import { ArrowLeft, Bookmark, GitCompareArrows, Search } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useData } from './client'
 import { useDashboard } from './context'
-import { copy, missing, mismatch, universe } from './copy'
-import { change, cleanName, dateText, priceInr, tickerStyle, valid } from './format'
-import { DevPanel } from './mode'
-import { toggleCompare, toggleWatch, usePersonal } from './personalStore'
+import { copy, mismatch } from './copy'
+import { usePersonal } from './personalStore'
 import type { Prediction } from './predictionTypes'
-import { useScreener, type RiskProof } from './risk_first_data'
+import { useScreener } from './risk_first_data'
 import { join } from './selectors'
 import { State, Warning } from './shared'
 import type { Stock as Detail } from './types'
@@ -16,17 +14,14 @@ import { useRows } from './useRows'
 import { CandlestickChart } from './stock/CandlestickChart'
 import { GapRiskCard } from './stock/GapRiskCard'
 import { MarketSensitivityCard } from './stock/MarketSensitivityCard'
-import { ModelAgreementCard } from './stock/ModelAgreementCard'
-import { NineEnginesFlowerCard } from './stock/NineEnginesFlowerCard'
 import { OwnershipCard } from './stock/OwnershipCard'
 import { PositionSimulatorCard } from './stock/PositionSimulatorCard'
 import { PredictiveIntelligenceRow } from './stock/PredictiveIntelligenceRow'
 import { RankTrajectoryCard } from './stock/RankTrajectoryCard'
-import { ResearchIntegrityCard } from './stock/ResearchIntegrityCard'
 import { ReturnRankCard } from './stock/ReturnRankCard'
 import { RiskProfileCard } from './stock/RiskProfileCard'
 import { SimilarPeersCard } from './stock/SimilarPeersCard'
-import { TradingActivityCard } from './stock/TradingActivityCard'
+import { StockHeader } from './stock/StockHeader'
 import './stock/stock.css'
 
 export default function Stock({ symbol }: { symbol: string }) {
@@ -39,7 +34,6 @@ export default function Stock({ symbol }: { symbol: string }) {
   const predictions = useData<Prediction>(
     symbol ? '/stocks/' + encodeURIComponent(symbol) + '/predictions' : '',
   )
-  const evidence = useData<RiskProof>('/risk-evidence')
   const peers = useRows('liquid')
   const initial = useData<Detail>(path + cohort)
   const outside = cohort === 'liquid' && initial.value?.data.ranked === null
@@ -132,97 +126,23 @@ export default function Stock({ symbol }: { symbol: string }) {
       {back}
       <Warning row={r} />
 
-      {/* Canvas Stock Identity Header (No White Wrapper Card) */}
-      <header className="st-header-canvas">
-        <div className="st-identity-cluster">
-          <span className="st-monogram" style={tickerStyle(symbol)}>
-            {symbol.slice(0, 2)}
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <h1 className="st-company-title" title={r.name ?? undefined}>
-              {r.name ? cleanName(r.name) : symbol}
-            </h1>
-            <div className="st-identity-meta">
-              <span className="st-ticker-code">{symbol}</span>
-              <span>· {r.liquid ? universe.liquid : universe.full}</span>
-              {outside && (
-                <span className="tag" title={copy.notInTheTop400RankedAgainst}>
-                  Not in the Top 400
-                </span>
-              )}
-              {r.is_fund && <span>· {copy.fund}</span>}
-              {ext.is_prolonged_suspension === 1 && (
-                <span className="bento-pill warn">Prolonged suspension</span>
-              )}
-              {ext.is_trading_resumption === 1 && (
-                <span className="bento-pill warn">Trading resumption</span>
-              )}
-            </div>
-          </div>
-        </div>
+      <StockHeader
+        symbol={symbol}
+        row={r}
+        outside={outside}
+        quarantined={quarantined}
+        isWatched={isWatched}
+        isCompared={isCompared}
+        extras={ext}
+        onSearch={() => search()}
+      />
 
-        <div className="st-price-cluster">
-          <div className="st-price-block">
-            <div className="st-price-row">
-              <strong className="st-hero-price">{priceInr(r.close)}</strong>
-              {quarantined ? (
-                <span className="bento-pill warn">Split review</span>
-              ) : (
-                valid(r.ret_21d) && (
-                  <span className={`bento-pill ${r.ret_21d >= 0 ? 'pos' : 'neg'}`}>
-                    {change(r.ret_21d)} (1M)
-                  </span>
-                )
-              )}
-            </div>
-            <div className="st-price-caption">
-              Verified {copy.close.toLowerCase()} · {dateText(r.close_date) ?? missing}
-            </div>
-          </div>
-
-          <div className="st-action-group" role="group" aria-label="Stock actions">
-            <button
-              type="button"
-              className={`st-action-btn${isWatched ? ' active' : ''}`}
-              aria-pressed={isWatched}
-              onClick={() => toggleWatch(symbol)}
-            >
-              <Bookmark size={14} />
-              {isWatched ? 'Watching' : 'Watch'}
-            </button>
-            <button
-              type="button"
-              className={`st-action-btn${isCompared ? ' active' : ''}`}
-              aria-pressed={isCompared}
-              onClick={() => toggleCompare(symbol)}
-            >
-              <GitCompareArrows size={14} />
-              {isCompared ? 'In Compare' : 'Compare'}
-            </button>
-            <button type="button" className="st-action-btn" onClick={() => search()}>
-              <Search size={14} />
-              Open stock
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* 12-Column Bento Intelligence Terminal */}
+      {/* Clean 12-Column Bento Terminal */}
       <div className="st-bento-grid">
-        {/* Section A: Price Performance (8 cols) + Return Rank & Position Simulator (4 cols stacked) */}
+        {/* Row 1: Full-Width Price Performance Chart (12 cols) */}
         <CandlestickChart key={symbol} data={d} rawFloor={r.raw_return_floor} quarantined={quarantined} />
-        <div className="st-span-4 st-stack-col">
-          <ReturnRankCard row={r} cohort={cohort} outside={outside} priorDate={d.prior_date} />
-          <PositionSimulatorCard
-            row={r}
-            mode={simMode}
-            setMode={setSimMode}
-            rawInput={simInput}
-            setRawInput={setSimInput}
-          />
-        </div>
 
-        {/* Section B: 4-Up Predictive Intelligence */}
+        {/* Row 2: 4-Up Core Predictive Intelligence */}
         <PredictiveIntelligenceRow
           row={r}
           cohortRows={cohortRows.rows ?? []}
@@ -234,9 +154,9 @@ export default function Stock({ symbol }: { symbol: string }) {
           predictions={predData}
         />
 
-        {/* Section C: Risk Profile (4) + Rank Trajectory (4) + Market Sensitivity (4) */}
+        {/* Row 3: Return Rank + Risk Profile + Market Sensitivity (4 + 4 + 4) */}
+        <ReturnRankCard row={r} cohort={cohort} outside={outside} priorDate={d.prior_date} />
         <RiskProfileCard row={r} cohortRows={cohortRows.rows ?? []} cohort={cohort} outside={outside} />
-        <RankTrajectoryCard data={d} />
         <MarketSensitivityCard
           data={d}
           beta60={predData?.beta_60}
@@ -244,39 +164,28 @@ export default function Stock({ symbol }: { symbol: string }) {
           quarantined={quarantined}
         />
 
-        {/* Section D: Ownership Structure (5) + Trading & Delivery Activity (7) */}
+        {/* Row 4: Position Simulator + Ownership Structure (6 + 6) */}
+        <PositionSimulatorCard
+          row={r}
+          mode={simMode}
+          setMode={setSimMode}
+          rawInput={simInput}
+          setRawInput={setSimInput}
+        />
         <OwnershipCard
           row={r}
           ownership={predData?.ownership}
           institutionalPct={d.institutional_pct}
           asOf={detail.value?.as_of ?? d.prior_date}
         />
-        <TradingActivityCard data={d} row={r} />
 
-        {/* Section E: Nine Risk Engines (5) + Model Agreement (4) + Overnight Gap Risk (3) */}
-        <NineEnginesFlowerCard predictions={predData} evidence={evidence.value?.data} />
-        <ModelAgreementCard predictions={predData} quarantined={quarantined} />
+        {/* Row 5: Rank Trajectory + Overnight Gap Risk (6 + 6) */}
+        <RankTrajectoryCard data={d} />
         <GapRiskCard predictions={predData} quarantined={quarantined} />
 
-        {/* Section F: Similar-Risk Peers (8) + Model Evidence & Integrity (4) */}
+        {/* Row 6: Similar-Risk Peers (12 cols) */}
         <SimilarPeersCard row={r} peerRows={peers.rows ?? []} />
-        <ResearchIntegrityCard
-          data={d}
-          predictions={predData}
-          evidence={evidence.value?.data}
-        />
       </div>
-
-      <DevPanel
-        title={copy.stockSourcesRankingRiskPilotNewsSentiment}
-        data={{ ranking: d.ranked, risk: riskRow, pilot: d.pilot }}
-      >
-        {detail.value?.source.map((v) => (
-          <p key={v}>
-            <a href={'/api/v2/source?path=' + encodeURIComponent(v)}>{v}</a>
-          </p>
-        ))}
-      </DevPanel>
     </div>
   )
 }

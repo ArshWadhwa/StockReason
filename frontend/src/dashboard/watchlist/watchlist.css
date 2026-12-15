@@ -215,6 +215,20 @@
   align-items: start;
 }
 
+.wl-bento--even {
+  align-items: stretch;
+}
+
+.wl-bento--even > .wl-card {
+  box-sizing: border-box;
+  height: 100%;
+}
+
+.wl-bento--even > .wl-card > .wl-meta-note:last-child {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
 .wl-col-12 { grid-column: span 12; }
 .wl-col-8 { grid-column: span 8; }
 .wl-col-7 { grid-column: span 7; }

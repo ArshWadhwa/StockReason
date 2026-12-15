@@ -261,7 +261,7 @@ export function PredictiveIntelligenceRow({
             {/* Semicircular Probability Gauge (30% & 60% documented band ticks) */}
             {liqProb !== null && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <svg viewBox="0 0 200 104" style={{ width: '100%', maxWidth: 210, height: 'auto' }} aria-label="Liquidity impact probability gauge">
+                <svg viewBox="0 0 220 122" style={{ width: '100%', maxWidth: 220, height: 'auto' }} aria-label="Liquidity impact probability gauge">
                   <defs>
                     <pattern id={`${uid}-liq`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                       <line x1="0" y1="0" x2="0" y2="5" stroke="var(--card-ink)" strokeWidth="1.5" strokeOpacity="0.22" />
@@ -269,41 +269,51 @@ export function PredictiveIntelligenceRow({
                   </defs>
                   {/* Background full arc */}
                   <path
-                    d="M 22 92 A 78 78 0 0 1 178 92"
+                    d="M 38 102 A 72 72 0 0 1 182 102"
                     fill="none"
                     stroke={`url(#${uid}-liq)`}
-                    strokeWidth="16"
+                    strokeWidth="14"
                     strokeLinecap="round"
                   />
                   {/* Active probability arc */}
                   {(() => {
                     const frac = Math.max(0, Math.min(1, liqProb))
                     const angle = Math.PI * (1 - frac)
-                    const ex = 100 + 78 * Math.cos(angle)
-                    const ey = 92 - 78 * Math.sin(angle)
+                    const ex = 110 + 72 * Math.cos(angle)
+                    const ey = 102 - 72 * Math.sin(angle)
                     return (
                       <path
-                        d={`M 22 92 A 78 78 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`}
+                        d={`M 38 102 A 72 72 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`}
                         fill="none"
                         stroke="var(--card-ink)"
-                        strokeWidth="16"
+                        strokeWidth="14"
                         strokeLinecap="round"
                       />
                     )
                   })()}
-                  {/* 30% & 60% threshold ticks */}
-                  {[0.3, 0.6].map((t) => {
+                  {/* 30% & 60% threshold ticks & outer labels */}
+                  {[
+                    { t: 0.3, label: '30%', anchor: 'end' as const },
+                    { t: 0.6, label: '60%', anchor: 'start' as const },
+                  ].map(({ t, label, anchor }) => {
                     const a = Math.PI * (1 - t)
-                    const x1 = 100 + 66 * Math.cos(a)
-                    const y1 = 92 - 66 * Math.sin(a)
-                    const x2 = 100 + 89 * Math.cos(a)
-                    const y2 = 92 - 89 * Math.sin(a)
-                    return <line key={t} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--card-ink)" strokeWidth="1.8" strokeOpacity={0.55} />
+                    const x1 = 110 + 63 * Math.cos(a)
+                    const y1 = 102 - 63 * Math.sin(a)
+                    const x2 = 110 + 82 * Math.cos(a)
+                    const y2 = 102 - 82 * Math.sin(a)
+                    const lx = 110 + 88 * Math.cos(a)
+                    const ly = 102 - 88 * Math.sin(a)
+                    return (
+                      <g key={t}>
+                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--card-ink)" strokeWidth="1.6" strokeOpacity={0.55} />
+                        <text x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" fontSize="9.5" fontWeight="600" fill="var(--card-muted)">
+                          {label}
+                        </text>
+                      </g>
+                    )
                   })}
-                  <text x="22" y="103" fontSize="9.5" fill="var(--card-muted)">0%</text>
-                  <text x="64" y="24" fontSize="9.5" fill="var(--card-muted)">30%</text>
-                  <text x="128" y="24" fontSize="9.5" fill="var(--card-muted)">60%</text>
-                  <text x="178" y="103" textAnchor="end" fontSize="9.5" fill="var(--card-muted)">100%</text>
+                  <text x="38" y="120" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--card-muted)">0%</text>
+                  <text x="182" y="120" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--card-muted)">100%</text>
                 </svg>
               </div>
             )}

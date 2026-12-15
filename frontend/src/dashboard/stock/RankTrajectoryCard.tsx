@@ -36,7 +36,7 @@ export function RankTrajectoryCard({ data }: { data: Stock }) {
   const linePts = recentRanks.map((r, i) => `${xOf(i).toFixed(1)},${yOf(r.percentile).toFixed(1)}`).join(' ')
 
   return (
-    <article className="st-card st-surf-misty st-span-4" aria-label="Rank Trajectory">
+    <article className="st-card st-surf-misty st-span-6" aria-label="Rank Trajectory">
       <StockHeading
         line1="RANK"
         line2="TRAJECTORY"

@@ -32,7 +32,7 @@ import { cleanName, count, dateText, indiaTime, money } from './format'
 import { Modal, State, UniverseSwitch } from './shared'
 import { Mode, useDevMode, saved, save } from './preferences'
 import { DevOnly } from './mode'
-import { copy, disclaimer, searchLabel, groups } from './copy'
+import { copy, searchLabel, groups } from './copy'
 import { devSetting, devKey } from './constants'
 import type { Meta, Cohort, RankRow } from './types'
 import '@fontsource/ibm-plex-sans/latin-400.css'
@@ -859,26 +859,6 @@ export default function Dashboard() {
                   </Suspense>
                 </Boundary>
               </main>
-              <footer
-                style={{
-                  marginTop: 24,
-                  padding: '14px 20px',
-                  borderRadius: 18,
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-subtle)',
-                  fontSize: 12,
-                  color: 'var(--text-muted)',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
-              >
-                <span>
-                  Accepted Session: {dateText(context.asOf, true) ?? '—'} · Risk Receipt Verified · End-of-day NSE research
-                </span>
-                <span>{disclaimer}</span>
-              </footer>
             </div>
           </div>
         </div>
