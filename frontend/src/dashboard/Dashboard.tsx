@@ -28,7 +28,7 @@ import {
 import { DashboardContext, stockPath } from './context'
 import { Link, Boundary } from './ui'
 import { useData, usePolling } from './client'
-import { cleanName, count, dateText, indiaTime, money } from './format'
+import { cleanName, count, dateText, indiaTime, money, valid } from './format'
 import { Modal, State, UniverseSwitch } from './shared'
 import { Mode, useDevMode, saved, save } from './preferences'
 import { DevOnly } from './mode'
@@ -182,9 +182,13 @@ function SearchCommand({ close, seed }: { close: () => void; seed: string }) {
                   <b>{r.symbol}</b> {r.liquid && <small>{copy.top400}</small>}
                   <small title={r.name ?? undefined}>{r.name && cleanName(r.name)}</small>
                 </span>
-                <small>
-                  {money(r.close) ?? '—'} · {r.has_warning ? 'Under review' : groups[r.quintile - 1]}
-                </small>
+                {(() => {
+                  const meta = [
+                    valid(r.close) ? money(r.close) : null,
+                    r.has_warning ? 'Under review' : r.quintile > 0 ? groups[r.quintile - 1] : null,
+                  ].filter(Boolean)
+                  return meta.length > 0 ? <small>{meta.join(' · ')}</small> : null
+                })()}
                 <ArrowUpRight size={17} />
               </Link>
               <StockActions compact symbol={r.symbol} />
@@ -373,6 +377,7 @@ function HeaderCompareControl() {
               </Link>
               <button
                 type="button"
+                className="sr-icon-hit"
                 aria-label={`Remove ${sym} from comparison`}
                 onClick={() => toggleCompare(sym)}
                 style={{
@@ -380,8 +385,9 @@ function HeaderCompareControl() {
                   background: 'transparent',
                   color: 'var(--text-muted)',
                   cursor: 'pointer',
-                  padding: 2,
-                  minHeight: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <X size={14} />

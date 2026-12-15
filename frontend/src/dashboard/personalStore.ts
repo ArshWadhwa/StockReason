@@ -97,3 +97,33 @@ export function toggleCompare(symbol: string) {
 export function setCompare(compare: string[]) {
   set({ ...state, compare: [...new Set(compare.filter(ticker))].slice(0, 4) })
 }
+
+export function importPersonalWatchlist(
+  holdings: Holding[],
+  compareSymbols: string[] = [],
+  mode: 'merge' | 'replace' = 'merge',
+): number {
+  const validHoldings = holdings.filter(
+    (x) =>
+      x &&
+      ticker(x.symbol) &&
+      (x.mode === 'amount' || x.mode === 'shares') &&
+      (x.quantity === null || (Number.isFinite(x.quantity) && x.quantity > 0)),
+  )
+  const nextWatchMap = new Map<string, Holding>(
+    mode === 'replace' ? [] : state.watch.map((h) => [h.symbol, h]),
+  )
+  for (const h of validHoldings) {
+    nextWatchMap.set(h.symbol, { symbol: h.symbol, mode: h.mode, quantity: h.quantity })
+  }
+  const validCompare = compareSymbols.filter(ticker)
+  const nextCompare =
+    mode === 'replace'
+      ? [...new Set(validCompare)].slice(0, 4)
+      : [...new Set([...state.compare, ...validCompare])].slice(0, 4)
+  set({
+    watch: [...nextWatchMap.values()],
+    compare: nextCompare,
+  })
+  return validHoldings.length
+}

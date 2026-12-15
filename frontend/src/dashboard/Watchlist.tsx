@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Download,
@@ -6,9 +6,10 @@ import {
   MoreHorizontal,
   Plus,
   RotateCcw,
+  Upload,
   X,
 } from 'lucide-react'
-import { usePersonal, seedWatch, setHolding, toggleCompare, toggleWatch, type Holding } from './personalStore'
+import { importPersonalWatchlist, usePersonal, seedWatch, setHolding, toggleCompare, toggleWatch, type Holding } from './personalStore'
 import { useRows } from './useRows'
 import { useData } from './client'
 import { saved, save } from './preferences'
@@ -143,7 +144,7 @@ function AddStockModal({
       .filter((r) => !watchSymbols.has(r.symbol) && [r.symbol, r.name].some((v) => v?.toLowerCase().includes(term)))
       .sort((a, b) => Number(b.symbol.toLowerCase() === term) - Number(a.symbol.toLowerCase() === term))
       .slice(0, 12)
-  }, [index.value, term, watchSymbols])
+  }, [index.value, rows, term, watchSymbols])
 
   return (
     <div className="wl-modal-backdrop" role="presentation" onClick={onClose}>
@@ -233,6 +234,12 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
   const [showMenu, setShowMenu] = useState(false)
   const [showHelpNote, setShowHelpNote] = useState(false)
   const [undoItem, setUndoItem] = useState<Holding | null>(null)
+  const [undoPaused, setUndoPaused] = useState(false)
+  const [importError, setImportError] = useState<string | null>(null)
+  const [pendingImport, setPendingImport] = useState<{ watch: Holding[]; compare: string[] } | null>(null)
+  const menuWrapRef = useRef<HTMLDivElement>(null)
+  const menuBtnRef = useRef<HTMLButtonElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const onPop = () => setTab(readTabFromUrl())
@@ -240,7 +247,37 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
+  useEffect(() => {
+    if (!showMenu) return
+    const onPointerDown = (e: MouseEvent | FocusEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
+        setShowMenu(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMenu(false)
+        menuBtnRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('focusin', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('focusin', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [showMenu])
+
+  useEffect(() => {
+    if (!undoItem || undoPaused) return
+    const timer = window.setTimeout(() => setUndoItem(null), 8000)
+    return () => window.clearTimeout(timer)
+  }, [undoItem, undoPaused])
+
   const switchTab = (next: WorkspaceTab) => {
+    setShowMenu(false)
     setTab(next)
     const url = new URL(location.href)
     if (next === 'overview') url.searchParams.delete('tab')
@@ -289,6 +326,40 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
     a.click()
     URL.revokeObjectURL(url)
     setShowMenu(false)
+  }
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    setShowMenu(false)
+    setImportError(null)
+    if (!file) return
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text)
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.watch)) {
+        setImportError('Invalid watchlist JSON: expected a "watch" array.')
+        return
+      }
+      const validWatch: Holding[] = parsed.watch.filter(
+        (x: Holding) =>
+          x &&
+          typeof x.symbol === 'string' &&
+          /^[A-Z0-9&._-]{1,32}$/.test(x.symbol) &&
+          (x.mode === 'amount' || x.mode === 'shares') &&
+          (x.quantity === null || (Number.isFinite(x.quantity) && x.quantity > 0)),
+      )
+      if (validWatch.length === 0) {
+        setImportError('No valid NSE holdings found in the selected JSON file.')
+        return
+      }
+      const validCompare = Array.isArray(parsed.compare)
+        ? parsed.compare.filter((s: unknown): s is string => typeof s === 'string' && /^[A-Z0-9&._-]{1,32}$/.test(s))
+        : []
+      setPendingImport({ watch: validWatch, compare: validCompare })
+    } catch {
+      setImportError('Could not parse JSON file. Please select a valid StockReason export.')
+    }
   }
 
   if (onboarding) return <OnboardingCard onDone={() => setOnboarding(false)} />
@@ -364,43 +435,66 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
             ))}
           </nav>
 
-          <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
-            <Plus size={15} /> Add Stock
-          </button>
-
-          <div className="wl-popover-wrap">
-            <button
-              type="button"
-              className="wl-icon-btn"
-              aria-label="Secondary actions"
-              aria-expanded={showMenu}
-              onClick={() => setShowMenu((v) => !v)}
-            >
-              <MoreHorizontal size={16} />
+          <div className="wl-primary-actions">
+            <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
+              <Plus size={15} /> Add Stock
             </button>
-            {showMenu && (
-              <div className="wl-popover" role="menu">
-                <button
-                  type="button"
-                  className="wl-btn-secondary"
-                  style={{ width: '100%', justifyContent: 'flex-start' }}
-                  onClick={exportJson}
-                >
-                  <Download size={14} /> Export JSON
-                </button>
-                <button
-                  type="button"
-                  className="wl-btn-secondary"
-                  style={{ width: '100%', justifyContent: 'flex-start' }}
-                  onClick={() => {
-                    setShowHelpNote((v) => !v)
-                    setShowMenu(false)
-                  }}
-                >
-                  Storage &amp; methodology note
-                </button>
-              </div>
-            )}
+
+            <div className="wl-popover-wrap" ref={menuWrapRef}>
+              <button
+                ref={menuBtnRef}
+                type="button"
+                className="wl-icon-btn"
+                aria-label="Secondary actions"
+                aria-expanded={showMenu}
+                aria-haspopup="menu"
+                onClick={() => setShowMenu((v) => !v)}
+              >
+                <MoreHorizontal size={16} />
+              </button>
+              {showMenu && (
+                <div className="wl-popover" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="wl-btn-secondary"
+                    style={{ width: '100%', justifyContent: 'flex-start' }}
+                    onClick={exportJson}
+                  >
+                    <Download size={14} /> Export JSON
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="wl-btn-secondary"
+                    style={{ width: '100%', justifyContent: 'flex-start' }}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload size={14} /> Import JSON
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="wl-btn-secondary"
+                    style={{ width: '100%', justifyContent: 'flex-start' }}
+                    onClick={() => {
+                      setShowHelpNote((v) => !v)
+                      setShowMenu(false)
+                    }}
+                  >
+                    Storage &amp; methodology note
+                  </button>
+                </div>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportFile}
+                style={{ display: 'none' }}
+                aria-hidden="true"
+              />
+            </div>
           </div>
         </div>
       </header>
@@ -419,15 +513,32 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
         </div>
       )}
 
+      {importError && (
+        <div className="wl-card wl-card--peach" role="alert" style={{ padding: '12px 16px', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 13 }}>{importError}</span>
+          <button type="button" className="wl-icon-btn" onClick={() => setImportError(null)} aria-label="Dismiss import error">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {undoItem && (
-        <div className="wl-undo-bar" role="status">
+        <div
+          className="wl-undo-bar"
+          role="status"
+          aria-live="polite"
+          onMouseEnter={() => setUndoPaused(true)}
+          onMouseLeave={() => setUndoPaused(false)}
+          onFocus={() => setUndoPaused(true)}
+          onBlur={() => setUndoPaused(false)}
+        >
           <span>Removed <strong>{undoItem.symbol}</strong> from My Stocks.</span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="wl-btn-secondary" onClick={handleUndo} style={{ padding: '4px 10px', fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button type="button" className="wl-btn-secondary" onClick={handleUndo} style={{ padding: '5px 12px', fontSize: 12 }}>
               <RotateCcw size={12} /> Undo
             </button>
-            <button type="button" className="wl-icon-btn" onClick={() => setUndoItem(null)} aria-label="Dismiss undo" style={{ width: 26, height: 26 }}>
-              <X size={13} />
+            <button type="button" className="wl-icon-btn" onClick={() => setUndoItem(null)} aria-label="Dismiss undo">
+              <X size={14} />
             </button>
           </div>
         </div>
@@ -435,8 +546,8 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
 
       {error && <State request={{ error, retry }} />}
 
-      {/* Shared Selected Stock Context Strip (Section 39) */}
-      {selectedEntry && (
+      {/* Shared Selected Stock Context Strip — shown on Risk Analysis & Positions where Overview table is hidden */}
+      {tab !== 'overview' && selectedEntry && (
         <div className="wl-selected-strip" aria-label="Selected stock context">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
             <div>
@@ -446,9 +557,9 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
             <span className="wl-pill wl-num">Close: {priceInr(selectedEntry.row?.close ?? selectedEntry.analytics?.close)}</span>
             {selectedEntry.row && !selectedEntry.row.volatility_warning && (
               <>
-                <span className="wl-pill wl-num">Daily RMS: {dailyMove(selectedEntry.row.daily_rms_return) ?? '—'}</span>
+                <span className="wl-pill wl-num">Expected daily move: {dailyMove(selectedEntry.row.daily_rms_return) ?? '—'}</span>
                 <span className="wl-pill wl-num">
-                  21D Downside: {valid(selectedEntry.row.raw_return_floor) ? signed(selectedEntry.row.raw_return_floor) : '—'}
+                  21D Downside (10th pct): {valid(selectedEntry.row.raw_return_floor) ? signed(selectedEntry.row.raw_return_floor) : '—'}
                 </span>
               </>
             )}
@@ -500,6 +611,7 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
           exposure={exposure}
           selectedSymbol={activeSelected}
           onSelectSymbol={(sym) => navigate(stockPath(sym))}
+          onRetry={retry}
         />
       ) : (
         <PositionsWorkspace
@@ -516,6 +628,45 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
           watchSymbols={new Set(watch.map((w) => w.symbol))}
           onClose={() => setShowAddModal(false)}
         />
+      )}
+
+      {pendingImport && (
+        <div className="wl-modal-backdrop" role="presentation" onClick={() => setPendingImport(null)}>
+          <div className="wl-modal" role="dialog" aria-label="Import watchlist JSON" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: 18 }}>Import Watchlist JSON</h2>
+              <button type="button" className="wl-icon-btn" aria-label="Close" onClick={() => setPendingImport(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <p className="wl-meta-note" style={{ margin: 0 }}>
+              Found <strong>{pendingImport.watch.length}</strong> valid {pendingImport.watch.length === 1 ? 'stock' : 'stocks'}
+              {pendingImport.compare.length > 0 ? ` and ${pendingImport.compare.length} compare pins` : ''}. Choose whether to merge with or replace your current watchlist:
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="wl-btn-secondary"
+                onClick={() => {
+                  importPersonalWatchlist(pendingImport.watch, pendingImport.compare, 'merge')
+                  setPendingImport(null)
+                }}
+              >
+                Merge with existing
+              </button>
+              <button
+                type="button"
+                className="wl-btn-primary"
+                onClick={() => {
+                  importPersonalWatchlist(pendingImport.watch, pendingImport.compare, 'replace')
+                  setPendingImport(null)
+                }}
+              >
+                Replace watchlist
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

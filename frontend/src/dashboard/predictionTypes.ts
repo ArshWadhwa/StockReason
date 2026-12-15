@@ -7,9 +7,9 @@ export const primary = [
 ] as const
 export type Estimator = (typeof primary)[number]
 export const estimatorLabels: Record<Estimator, string> = {
-  pairwise_risk_ranking: 'Overall Volatility (Yang–Zhang)',
-  raw_downside_floor: 'Downside Floor (10th percentile)',
-  liquidity_regime: 'Liquidity Risk',
+  pairwise_risk_ranking: 'Expected daily move',
+  raw_downside_floor: '21D Downside (10th pct)',
+  liquidity_regime: 'Trading cost risk',
   delivery_churn: 'Settlement Delivery',
   volatility_yz: 'Overnight Swing Volatility',
 }

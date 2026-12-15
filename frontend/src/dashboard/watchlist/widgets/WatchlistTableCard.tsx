@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpRight, GitCompareArrows, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ArrowUpRight, GitCompareArrows, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { WatchlistHeading } from '../WatchlistHeading'
 import type { WatchlistEntry } from '../useWatchlistData'
 import { getPeriodReturn, type PeriodSessions, type PricePoint } from '../watchlistMetrics'
@@ -42,6 +42,7 @@ type Props = {
   posValueBySymbol: Map<string, PortfolioExposure['positions'][number]>
   exposureSizedCount: number
   riskFilter: RiskFilter
+  onChangeRiskFilter: (next: RiskFilter) => void
   period: PeriodSessions
   selectedSymbol: string | null
   onSelectSymbol: (symbol: string) => void
@@ -55,6 +56,7 @@ export function WatchlistTableCard({
   posValueBySymbol,
   exposureSizedCount,
   riskFilter,
+  onChangeRiskFilter,
   period,
   selectedSymbol,
   onSelectSymbol,
@@ -123,6 +125,16 @@ export function WatchlistTableCard({
         line2="WORKSPACE"
         right={
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            {riskFilter !== 'all' && (
+              <button
+                type="button"
+                className="wl-btn-secondary"
+                onClick={() => onChangeRiskFilter('all')}
+                title="Clear regime filter"
+              >
+                <RotateCcw size={13} /> Regime: {riskFilter} ×
+              </button>
+            )}
             <div style={{ position: 'relative' }}>
               <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--wl-ink-muted)' }} />
               <input
@@ -167,7 +179,7 @@ export function WatchlistTableCard({
                   <strong style={{ fontSize: 12.5 }}>Optional columns</strong>
                   {(
                     [
-                      ['liquidity', 'Trading-impact probability'],
+                      ['liquidity', 'Trading cost risk'],
                       ['delivery', 'High-delivery probability'],
                       ['beta', 'Historical 60d beta'],
                       ['position', 'Position value & weight'],
@@ -224,9 +236,9 @@ export function WatchlistTableCard({
               <th className="wl-num-col">{period}D Return</th>
               <th className="wl-num-col" onClick={() => toggleSort('rank')} style={{ cursor: 'pointer' }}>Rank</th>
               <th className="wl-num-col" onClick={() => toggleSort('rank_change')} style={{ cursor: 'pointer' }}>Move</th>
-              <th className="wl-num-col" onClick={() => toggleSort('daily_rms_return')} style={{ cursor: 'pointer' }}>Daily RMS</th>
+              <th className="wl-num-col" onClick={() => toggleSort('daily_rms_return')} style={{ cursor: 'pointer' }}>Expected daily move</th>
               <th className="wl-num-col" onClick={() => toggleSort('raw_return_floor')} style={{ cursor: 'pointer' }}>21D Downside</th>
-              {extraCols.liquidity && <th className="wl-num-col">Impact Prob.</th>}
+              {extraCols.liquidity && <th className="wl-num-col">Cost risk</th>}
               {extraCols.delivery && <th className="wl-num-col">Delivery Prob.</th>}
               {extraCols.beta && <th className="wl-num-col">Beta 60D</th>}
               {extraCols.position && <th className="wl-num-col">Position</th>}
@@ -347,6 +359,88 @@ export function WatchlistTableCard({
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="wl-mobile-cards" aria-label="Watched stocks list">
+        {pagedEntries.map((e) => {
+          const sym = e.holding.symbol
+          const r = e.row
+          const a = e.analytics
+          const ret = getPeriodReturn(r, a, period)
+          const pos = posValueBySymbol.get(sym)
+          const isSel = selectedSymbol === sym
+          const inCompare = compare.includes(sym)
+          const regimeIdx = r ? swing(r) : null
+          const regimeLabel = regimeIdx === 0 ? 'Calm' : regimeIdx === 1 ? 'Normal' : regimeIdx === 2 ? 'Turbulent' : 'Unavailable'
+          return (
+            <div
+              key={sym}
+              className={`wl-mobile-card ${isSel ? 'is-selected' : ''}`}
+              onClick={() => onSelectSymbol(sym)}
+            >
+              <div className="wl-mobile-card-head">
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 15 }}>{sym}</strong>
+                    <span className={`wl-pill ${regimeIdx === 2 ? 'wl-pill--neg' : regimeIdx === 0 ? 'wl-pill--pos' : ''}`}>
+                      {regimeLabel}
+                    </span>
+                    {r?.volatility_warning && <span className="wl-pill wl-pill--warn">Quarantined</span>}
+                  </div>
+                  <div className="wl-meta-note" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {cleanName(r?.name ?? a?.name ?? sym)}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <div className="wl-num" style={{ fontWeight: 700, fontSize: 15 }}>{priceInr(r?.close ?? a?.close)}</div>
+                  <div className="wl-num" style={{ fontSize: 12.5, fontWeight: 600, color: ret === null ? 'var(--wl-ink-muted)' : ret >= 0 ? 'var(--wl-pos)' : 'var(--wl-neg)' }}>
+                    {period}D: {ret !== null ? signed(ret) : '—'}
+                  </div>
+                </div>
+              </div>
+              <div className="wl-mobile-card-metrics wl-num">
+                <div>
+                  <span className="wl-meta-note">Expected daily move</span>
+                  <strong>{r && !r.volatility_warning ? dailyMove(r.daily_rms_return) ?? '—' : '—'}</strong>
+                </div>
+                <div>
+                  <span className="wl-meta-note">21D Downside</span>
+                  <strong>{r && !r.volatility_warning && valid(r.raw_return_floor) ? signed(r.raw_return_floor) : '—'}</strong>
+                </div>
+                {pos && (
+                  <div>
+                    <span className="wl-meta-note">Position</span>
+                    <strong>{wholeInr(pos.value)} ({(pos.weight * 100).toFixed(1)}%)</strong>
+                  </div>
+                )}
+              </div>
+              <div className="wl-mobile-card-actions" onClick={(ev) => ev.stopPropagation()}>
+                <button
+                  type="button"
+                  className="wl-btn-secondary"
+                  style={inCompare ? { borderColor: 'var(--wl-ink)', background: 'var(--wl-blue)' } : undefined}
+                  onClick={() => toggleCompare(sym)}
+                >
+                  <GitCompareArrows size={14} /> {inCompare ? 'In Compare' : 'Compare'}
+                </button>
+                <div style={{ display: 'inline-flex', gap: 6 }}>
+                  <Link href={stockPath(sym)} className="wl-icon-btn" title={`Open ${sym} dossier`} aria-label={`Open ${sym} dossier`}>
+                    <ArrowUpRight size={15} />
+                  </Link>
+                  <button
+                    type="button"
+                    className="wl-icon-btn"
+                    title={`Remove ${sym}`}
+                    aria-label={`Remove ${sym}`}
+                    onClick={() => onRemoveStock(sym)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
+        })}
       </div>
 
       {totalPages > 1 && (

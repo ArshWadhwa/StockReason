@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { WatchlistHeading } from '../WatchlistHeading'
 import type { WatchlistEntry } from '../useWatchlistData'
 import { computeTreemapTiles, getPeriodReturn, type PeriodSessions } from '../watchlistMetrics'
+import type { RiskFilter } from '../OverviewWorkspace'
 import type { PortfolioExposure } from '../../portfolioExposure'
 import { cleanName, signed } from '../../format'
 
@@ -25,6 +26,7 @@ type Props = {
   onSelectSymbol: (symbol: string) => void
   period: PeriodSessions
   onChangePeriod: (p: PeriodSessions) => void
+  riskFilter?: RiskFilter
 }
 
 export function PerformanceTreemapCard({
@@ -36,6 +38,7 @@ export function PerformanceTreemapCard({
   onSelectSymbol,
   period,
   onChangePeriod,
+  riskFilter = 'all',
 }: Props) {
   const [treemapMode, setTreemapMode] = useState<'equal' | 'capital'>('equal')
   const [hoveredTile, setHoveredTile] = useState<string | null>(null)
@@ -134,6 +137,11 @@ export function PerformanceTreemapCard({
       </div>
       <div className="wl-meta-note" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <span>
+          {riskFilter !== 'all' && (
+            <span className="wl-pill" style={{ marginRight: 8 }}>
+              Filtered: {riskFilter} ({entries.length})
+            </span>
+          )}
           Trailing {period} trading {period === 1 ? 'session' : 'sessions'} ·{' '}
           {treemapMode === 'capital' && exposure.sizedCount > 0 ? 'Area weighted by configured capital' : 'Equal tile area'}
         </span>

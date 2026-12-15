@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { WatchlistEntry } from './useWatchlistData'
 import { buildPersonalObservations, getRiskDistribution, type PeriodSessions, type PricePoint } from './watchlistMetrics'
 import type { PortfolioExposure } from '../portfolioExposure'
+import { swing } from '../selectors'
 import { WatchlistOverviewCard } from './widgets/WatchlistOverviewCard'
 import { RiskDistributionCard } from './widgets/RiskDistributionCard'
 import { PerformanceTreemapCard } from './widgets/PerformanceTreemapCard'
@@ -42,7 +43,6 @@ export function OverviewWorkspace({
   onChangePeriod,
   compare,
   onRemoveStock,
-  onOpenAddModal,
   onGoToPositions,
 }: Props) {
   const analyticsBySymbol = useMemo(
@@ -59,6 +59,17 @@ export function OverviewWorkspace({
     () => entries.filter((e) => e.analytics && !e.row?.volatility_warning).length,
     [entries],
   )
+
+  const filteredEntries = useMemo(() => {
+    if (riskFilter === 'all') return entries
+    return entries.filter((e) => {
+      const t = e.row ? swing(e.row) : null
+      if (riskFilter === 'calm') return t === 0
+      if (riskFilter === 'normal') return t === 1
+      if (riskFilter === 'turbulent') return t === 2
+      return t === null
+    })
+  }, [entries, riskFilter])
 
   const observations = useMemo(
     () =>
@@ -79,7 +90,6 @@ export function OverviewWorkspace({
         exposure={exposure}
         selectedSymbol={selectedSymbol}
         onSelectSymbol={onSelectSymbol}
-        onOpenAddModal={onOpenAddModal}
         onGoToPositions={onGoToPositions}
       />
 
@@ -90,7 +100,7 @@ export function OverviewWorkspace({
       />
 
       <PerformanceTreemapCard
-        entries={entries}
+        entries={filteredEntries}
         exposure={exposure}
         posValueBySymbol={posValueBySymbol}
         asOf={asOf}
@@ -98,6 +108,7 @@ export function OverviewWorkspace({
         onSelectSymbol={onSelectSymbol}
         period={period}
         onChangePeriod={onChangePeriod}
+        riskFilter={riskFilter}
       />
 
       <PersonalObservationsCard
@@ -112,6 +123,7 @@ export function OverviewWorkspace({
         posValueBySymbol={posValueBySymbol}
         exposureSizedCount={exposure.sizedCount}
         riskFilter={riskFilter}
+        onChangeRiskFilter={onChangeRiskFilter}
         period={period}
         selectedSymbol={selectedSymbol}
         onSelectSymbol={onSelectSymbol}
@@ -120,10 +132,11 @@ export function OverviewWorkspace({
       />
 
       <RelativePerformanceCard
-        entries={entries}
+        entries={filteredEntries}
         niftySeries={niftySeries}
         exposure={exposure}
         selectedSymbol={selectedSymbol}
+        riskFilter={riskFilter}
       />
 
       <RankMovementCard

@@ -1,5 +1,6 @@
+import { Activity, Award, GitCompareArrows, Plus, ShieldCheck, Zap } from 'lucide-react'
 import { useState } from 'react'
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useData } from './client'
 import { useDashboard, stockPath } from './context'
 import { Link } from './ui'
@@ -20,7 +21,8 @@ type Compared = Prediction & {
   rank_history: { date: string; percentile: number }[]
   peers: Record<string, number | null>
 }
-const hues = ['#4f46e5', '#0d9488', '#d97706', '#e11d48']
+const hues = ['#2563eb', '#0d9488', '#d97706', '#e11d48']
+const dashPatterns = ['', '6 3', '2 3', '8 3 2 3']
 function Trajectories({
   rows,
   months,
@@ -84,10 +86,43 @@ function Trajectories({
     }
     return out
   })()
+  const seriesMeta = rows.map((r, i) => {
+    const firstPt = data.find((pt) => typeof pt[r.symbol] === 'number')?.[r.symbol] as number | undefined
+    const lastPt = [...data].reverse().find((pt) => typeof pt[r.symbol] === 'number')?.[r.symbol] as
+      | number
+      | undefined
+    const netLabel =
+      !rank && firstPt && lastPt
+        ? ` (${lastPt >= firstPt ? '+' : '−'}${Math.abs(((lastPt - firstPt) / firstPt) * 100).toFixed(1)}%)`
+        : ''
+    return { symbol: r.symbol, label: `${r.symbol}${netLabel}`, color: hues[i], dash: dashPatterns[i] }
+  })
   return (
     <div className="quant-chart">
-      <ResponsiveContainer width="100%" height={285}>
-        <LineChart data={data} margin={rank ? { top: 12, right: 12, bottom: 0, left: 0 } : undefined}>
+      <div className="compare-chart-legend" aria-label="Chart series legend">
+        {seriesMeta.map((s) => (
+          <span
+            key={s.symbol}
+            className="compare-legend-item compare-legend-pill"
+            style={{ '--legend-color': s.color } as React.CSSProperties}
+          >
+            <svg width="20" height="8" viewBox="0 0 20 8" aria-hidden="true">
+              <line x1="0" y1="4" x2="20" y2="4" stroke={s.color} strokeWidth="2.5" strokeDasharray={s.dash || undefined} />
+            </svg>
+            <span>{s.label}</span>
+          </span>
+        ))}
+        {!rank && nifty?.length ? (
+          <span className="compare-legend-item compare-legend-pill">
+            <svg width="20" height="8" viewBox="0 0 20 8" aria-hidden="true">
+              <line x1="0" y1="4" x2="20" y2="4" stroke="var(--chart-slate, #64748b)" strokeWidth="2" strokeDasharray="5 4" />
+            </svg>
+            <span>NIFTY 50</span>
+          </span>
+        ) : null}
+      </div>
+      <ResponsiveContainer width="100%" height={275}>
+        <LineChart data={data} margin={{ top: 10, right: 12, bottom: 24, left: 0 }}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis
             dataKey="date"
@@ -96,7 +131,7 @@ function Trajectories({
             tickFormatter={monthLabel}
           />
           <YAxis
-            width={58}
+            width={54}
             domain={rank ? [0, 105] : ['auto', 'auto']}
             ticks={rank ? [0, 25, 50, 75, 100] : undefined}
             tickFormatter={(x) => (rank ? x + '%' : x.toFixed(0))}
@@ -104,30 +139,20 @@ function Trajectories({
           <Tooltip
             formatter={(v) => (typeof v === 'number' ? v.toFixed(2) + (rank ? '%' : '') : String(v))}
           />
-          <Legend itemSorter={null} />
-          {rows.map((r, i) => {
-            const firstPt = data.find((pt) => typeof pt[r.symbol] === 'number')?.[r.symbol] as number | undefined
-            const lastPt = [...data].reverse().find((pt) => typeof pt[r.symbol] === 'number')?.[r.symbol] as
-              | number
-              | undefined
-            const netLabel =
-              !rank && firstPt && lastPt
-                ? ` (${lastPt >= firstPt ? '+' : '−'}${Math.abs(((lastPt - firstPt) / firstPt) * 100).toFixed(1)}%)`
-                : ''
-            return (
-              <Line
-                key={r.symbol}
-                type="linear"
-                dataKey={r.symbol}
-                name={`${r.symbol}${netLabel}`}
-                stroke={hues[i]}
-                strokeWidth={2}
-                dot={rank ? { r: 3 } : false}
-                connectNulls
-                isAnimationActive={false}
-              />
-            )
-          })}
+          {seriesMeta.map((s) => (
+            <Line
+              key={s.symbol}
+              type="linear"
+              dataKey={s.symbol}
+              name={s.label}
+              stroke={s.color}
+              strokeWidth={2.25}
+              strokeDasharray={s.dash || undefined}
+              dot={rank ? { r: 3 } : false}
+              connectNulls
+              isAnimationActive={false}
+            />
+          ))}
           {!rank && nifty?.length ? (
             <Line
               key="NIFTY 50"
@@ -167,11 +192,13 @@ function Scorecard({
   ids,
   lookup,
   safes,
+  diffsOnly = false,
 }: {
   rows: Compared[]
   ids: readonly Estimator[]
   lookup: Map<string, NonNullable<ReturnType<typeof useRows>['rows']>[number]>
   safes: (NonNullable<ReturnType<typeof useRows>['rows']>[number] | undefined)[]
+  diffsOnly?: boolean
 }) {
   const extra = rows.map((r, i) => {
     const row = lookup.get(r.symbol),
@@ -188,8 +215,7 @@ function Scorecard({
           (row.turnover_value / 1e7).toLocaleString('en-IN', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
-          }) +
-          ' Crore'
+          })
         : null,
       Promoters: share(r.ownership.promoter_pct),
       'Foreign Institutional Investors': share(r.ownership.fii_pct),
@@ -201,14 +227,18 @@ function Scorecard({
     return validVals.length > 1 ? (high ? Math.max(...validVals) : Math.min(...validVals)) : null
   }
   const best1M = bestNum(safes.map((s) => s?.ret_21d), true)
+  const best3M = bestNum(safes.map((s) => s?.ret_63d), true)
   const bestRank = bestNum(rows.map((r) => r.rank?.rank))
-  const renderExtraRow = (k: keyof (typeof extra)[number]) => (
-    <tr key={k}>
-      <th scope="row">{k}</th>
-      {extra.map((v, i) => {
-        const isBest =
-          (k === '1-Month Return' && best1M !== null && safes[i]?.ret_21d === best1M) ||
-          (k === 'Model rank' && bestRank !== null && rows[i].rank?.rank === bestRank)
+  const renderExtraRow = (k: keyof (typeof extra)[number]) => {
+    if (diffsOnly && rows.length > 1 && new Set(extra.map((v) => v[k] ?? '—')).size <= 1) return null
+    return (
+      <tr key={k}>
+        <th scope="row">{k}</th>
+        {extra.map((v, i) => {
+          const isBest =
+            (k === '1-Month Return' && best1M !== null && safes[i]?.ret_21d === best1M) ||
+            (k === '3-Month Return' && best3M !== null && safes[i]?.ret_63d === best3M) ||
+            (k === 'Model rank' && bestRank !== null && rows[i].rank?.rank === bestRank)
         const toneClass =
           k === '1-Month Return' ? tone(safes[i]?.ret_21d) : k === '3-Month Return' ? tone(safes[i]?.ret_63d) : ''
         const cls = [toneClass, isBest ? 'compare-best' : ''].filter(Boolean).join(' ') || undefined
@@ -234,8 +264,10 @@ function Scorecard({
         )
       })}
     </tr>
-  )
+    )
+  }
   const renderEstimatorRow = (id: Estimator) => {
+    if (diffsOnly && rows.length > 1 && new Set(rows.map((r) => r.modules[id].prediction ?? '—')).size <= 1) return null
     const values = rows.flatMap((r) => (valid(r.modules[id].prediction) ? [r.modules[id].prediction] : []))
     const best =
       values.length > 1 && id !== 'delivery_churn'
@@ -263,21 +295,31 @@ function Scorecard({
     )
   }
   const renderGroup = (title: string) => (
-    <tr key={title}>
+    <tr key={title} className="compare-group-row">
       <th colSpan={rows.length + 1} scope="colgroup" style={groupHeadStyle}>
         {title}
       </th>
     </tr>
   )
   return (
-    <div className="structuredTable matrix">
+    <div className="structuredTable matrix compare-scorecard-wrap">
       <table>
         <thead>
           <tr>
             <th>Measure</th>
-            {rows.map((r) => (
-              <th key={r.symbol} scope="col">
-                <Link href={stockPath(r.symbol)}>{r.symbol}</Link>
+            {rows.map((r, i) => (
+              <th
+                key={r.symbol}
+                scope="col"
+                style={{
+                  borderBottom: `2.5px solid color-mix(in srgb, ${hues[i]} 65%, var(--surface))`,
+                  background: `linear-gradient(180deg, var(--surface) 0%, color-mix(in srgb, ${hues[i]} 13%, var(--surface)) 100%)`,
+                }}
+              >
+                <Link href={stockPath(r.symbol)} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 700 }}>
+                  <span className="compare-hue-dot" style={{ background: hues[i] }} aria-hidden="true" />
+                  {r.symbol}
+                </Link>
               </th>
             ))}
           </tr>
@@ -314,6 +356,7 @@ export default function Compare() {
     { compare, watch } = usePersonal()
   const [months, setMonths] = useState(12)
   const [showNifty, setShowNifty] = useState(false)
+  const [diffsOnly, setDiffsOnly] = useState(false)
   const resource = useData<Compared[]>(
     compare.length ? '/compare?' + new URLSearchParams({ symbols: compare.join(','), cohort }) : '',
   )
@@ -322,29 +365,44 @@ export default function Compare() {
   const lookup = new Map(useRows('full').rows?.map((r) => [r.symbol, r]))
   const safes = d ? d.map((r) => (r.anomaly_date ? undefined : lookup.get(r.symbol))) : []
   return (
-    <>
-      <div className="line">
-        <h1>Compare stocks</h1>
-      </div>
-      <p>Pin up to four listings from search, My Stocks or the screener.</p>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        <button type="button" className="bento-pill neu" style={{ padding: '8px 16px', cursor: 'pointer', border: '1px solid var(--border-control)' }} onClick={() => search()}>
-          + Find a stock
-        </button>
-        <Link href="/stocks" className="bento-pill neu" style={{ padding: '8px 16px', border: '1px solid var(--border-control)' }}>
-          Browse stocks →
-        </Link>
-        <Link href="/watchlist" className="bento-pill neu" style={{ padding: '8px 16px', border: '1px solid var(--border-control)' }}>
-          My Stocks →
-        </Link>
-      </div>
+    <div className="compare-page">
+      <section className="compare-hero">
+        <div className="compare-hero-top">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span className="compare-hero-icon" aria-hidden="true">
+              <GitCompareArrows size={18} />
+            </span>
+            <h1 style={{ margin: 0 }}>Compare stocks</h1>
+            <span className="compare-slot-badge">{compare.length}/4 pinned</span>
+          </div>
+          <p style={{ margin: '6px 0 0' }}>
+            Pin up to four NSE listings from search, My Stocks or the screener to compare trajectories, risk floors and ownership.
+          </p>
+        </div>
+        <div className="compare-hero-actions">
+          <button type="button" className="bento-pill compare-btn-primary" onClick={() => search()}>
+            + Find a stock
+          </button>
+          <Link href="/stocks" className="bento-pill neu compare-btn-ghost">
+            Browse stocks →
+          </Link>
+          <Link href="/watchlist" className="bento-pill neu compare-btn-ghost">
+            My Stocks →
+          </Link>
+        </div>
+      </section>
       {!compare.length && watch.length > 0 && (
-        <div className="chips">
-          {watch.map((x) => (
-            <button key={x.symbol} onClick={() => toggleCompare(x.symbol)}>
-              {x.symbol}
-            </button>
-          ))}
+        <div className="compare-quick-box">
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-2)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            Quick-add from My Stocks:
+          </span>
+          <div className="chips">
+            {watch.map((x) => (
+              <button key={x.symbol} onClick={() => toggleCompare(x.symbol)}>
+                + {x.symbol}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {compare.length > 0 &&
@@ -352,20 +410,29 @@ export default function Compare() {
           <State request={resource} />
         ) : (
           <>
-            <section className="compareCards" style={{ '--slots': d.length } as React.CSSProperties}>
+            <section
+              className="compareCards"
+              style={{ '--slots': Math.min(4, d.length + (d.length < 4 ? 1 : 0)) } as React.CSSProperties}
+            >
               {d.map((r, i) => (
-                <article key={r.symbol} style={{ borderTop: '3px solid ' + hues[i], minWidth: 0 }}>
+                <article
+                  key={r.symbol}
+                  className="compare-stock-card"
+                  style={{ '--card-hue': hues[i], borderTop: '4px solid ' + hues[i], minWidth: 0 } as React.CSSProperties}
+                >
                   <div className="line">
-                    <h2>{r.symbol}</h2>
+                    <h2 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <span className="compare-hue-dot" style={{ background: hues[i] }} aria-hidden="true" />
+                      {r.symbol}
+                    </h2>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <StockActions compact symbol={r.symbol} />
+                      <StockActions compact symbol={r.symbol} comparison={false} />
                       <button
                         type="button"
-                        className="icon"
+                        className="icon compare-remove-btn"
                         aria-label={`Remove ${r.symbol} from compare`}
                         title="Remove from compare"
                         onClick={() => toggleCompare(r.symbol)}
-                        style={{ minHeight: 28, width: 28, padding: 0, borderRadius: 9999 }}
                       >
                         ×
                       </button>
@@ -385,75 +452,86 @@ export default function Compare() {
               {d.length < 4 && (
                 <button
                   type="button"
+                  className="compare-add-slot"
                   onClick={() => search()}
-                  style={{
-                    border: '2px dashed var(--border-control)',
-                    borderRadius: 20,
-                    background: 'transparent',
-                    minHeight: 110,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'var(--text-secondary)',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
                 >
-                  + Add {d.length === 2 ? '3rd' : '4th'} stock to compare
+                  <span className="compare-add-slot-icon" aria-hidden="true">
+                    <Plus size={16} />
+                  </span>
+                  <span>Add {d.length === 1 ? '2nd' : d.length === 2 ? '3rd' : '4th'} stock to compare</span>
                 </button>
               )}
             </section>
-            <section className="bento-kpi-grid" aria-label="Head-to-head leaders">
-              {(() => {
-                const pick = (fn: (r: Compared) => number | null | undefined, high = false) => {
-                  const vRows = d.flatMap((r) => {
-                    const val = fn(r)
-                    return valid(val) ? [{ r, val }] : []
-                  })
-                  if (!vRows.length) return null
-                  return vRows.reduce((b, c) => (high ? c.val > b.val : c.val < b.val) ? c : b)
-                }
-                const calmest = pick((r) => r.modules.pairwise_risk_ranking.prediction)
-                const tightest = pick((r) => r.modules.raw_downside_floor.prediction, true)
-                const lowestCost = pick((r) => r.modules.liquidity_regime.prediction)
-                const bestRank = pick((r) => r.rank?.rank)
-                const leader = calmest?.r.symbol ?? bestRank?.r.symbol ?? d[0]?.symbol
-                return (
-                  <>
-                    <article className="bento-kpi-card hero-accent" style={{ minHeight: 120 }}>
-                      <div className="bento-kpi-foot"><strong>Lowest Expected Swings</strong></div>
-                      <div className="bento-kpi-value" style={{ fontSize: 26 }}>{leader ?? '—'}</div>
-                      <div className="bento-kpi-foot">
-                        <span>{calmest ? dailyMove(calmest.val) : '—'}</span>
-                      </div>
-                    </article>
-                    <article className="bento-kpi-card" style={{ minHeight: 120 }}>
-                      <div className="bento-kpi-foot"><strong>Smallest Bad-Case Loss</strong></div>
-                      <div className="bento-kpi-value" style={{ fontSize: 26 }}>{tightest?.r.symbol ?? '—'}</div>
-                      <div className="bento-kpi-foot">
-                        <span>{tightest ? signed(tightest.val) : '—'}</span>
-                      </div>
-                    </article>
-                    <article className="bento-kpi-card" style={{ minHeight: 120 }}>
-                      <div className="bento-kpi-foot"><strong>Lowest Cost Risk</strong></div>
-                      <div className="bento-kpi-value" style={{ fontSize: 26 }}>{lowestCost?.r.symbol ?? '—'}</div>
-                      <div className="bento-kpi-foot">
-                        <span>{lowestCost ? pct(lowestCost.val) : '—'}</span>
-                      </div>
-                    </article>
-                    <article className="bento-kpi-card" style={{ minHeight: 120 }}>
-                      <div className="bento-kpi-foot"><strong>Highest Rank</strong></div>
-                      <div className="bento-kpi-value" style={{ fontSize: 26 }}>{bestRank?.r.symbol ?? '—'}</div>
-                      <div className="bento-kpi-foot">
-                        <span>{bestRank ? `Rank #${bestRank.val}` : '—'}</span>
-                      </div>
-                    </article>
-                  </>
-                )
-              })()}
-            </section>
-            <section className="bento-card">
+            {d.length < 2 ? (
+              <p className="compare-hint-banner">
+                Add at least 1 more stock to see head-to-head leaders and differences.
+              </p>
+            ) : (
+              <section className="bento-kpi-grid compare-leaders" aria-label="Head-to-head leaders">
+                {(() => {
+                  const pick = (fn: (r: Compared) => number | null | undefined, high = false) => {
+                    const vRows = d.flatMap((r) => {
+                      const val = fn(r)
+                      return valid(val) ? [{ r, val }] : []
+                    })
+                    if (!vRows.length) return null
+                    const bestVal = high ? Math.max(...vRows.map((x) => x.val)) : Math.min(...vRows.map((x) => x.val))
+                    const tied = vRows.filter((x) => x.val === bestVal)
+                    const label = tied.length > 1 ? `${tied[0].r.symbol} + ${tied.length - 1} tied` : tied[0].r.symbol
+                    return { symbol: label, val: bestVal }
+                  }
+                  const calmest = pick((r) => r.modules.pairwise_risk_ranking.prediction)
+                  const tightest = pick((r) => r.modules.raw_downside_floor.prediction, true)
+                  const lowestCost = pick((r) => r.modules.liquidity_regime.prediction)
+                  const bestRank = pick((r) => r.rank?.rank)
+                  return (
+                    <>
+                      <article className="bento-kpi-card compare-leader-card" style={{ '--leader-accent': '#0d9488', minHeight: 124 } as React.CSSProperties}>
+                        <div className="bento-kpi-foot" style={{ justifyContent: 'space-between', width: '100%' }}>
+                          <strong>Lowest Expected Swings</strong>
+                          <span className="compare-leader-badge" aria-hidden="true"><Activity size={14} /></span>
+                        </div>
+                        <div className="bento-kpi-value" style={{ fontSize: 24 }}>{calmest?.symbol ?? bestRank?.symbol ?? d[0]?.symbol ?? '—'}</div>
+                        <div className="bento-kpi-foot">
+                          <span>{calmest ? dailyMove(calmest.val) : '—'}</span>
+                        </div>
+                      </article>
+                      <article className="bento-kpi-card compare-leader-card" style={{ '--leader-accent': '#2563eb', minHeight: 124 } as React.CSSProperties}>
+                        <div className="bento-kpi-foot" style={{ justifyContent: 'space-between', width: '100%' }}>
+                          <strong>Smallest Bad-Case Loss</strong>
+                          <span className="compare-leader-badge" aria-hidden="true"><ShieldCheck size={14} /></span>
+                        </div>
+                        <div className="bento-kpi-value" style={{ fontSize: 24 }}>{tightest?.symbol ?? '—'}</div>
+                        <div className="bento-kpi-foot">
+                          <span>{tightest ? signed(tightest.val) : '—'}</span>
+                        </div>
+                      </article>
+                      <article className="bento-kpi-card compare-leader-card" style={{ '--leader-accent': '#d97706', minHeight: 124 } as React.CSSProperties}>
+                        <div className="bento-kpi-foot" style={{ justifyContent: 'space-between', width: '100%' }}>
+                          <strong>Lowest Cost Risk</strong>
+                          <span className="compare-leader-badge" aria-hidden="true"><Zap size={14} /></span>
+                        </div>
+                        <div className="bento-kpi-value" style={{ fontSize: 24 }}>{lowestCost?.symbol ?? '—'}</div>
+                        <div className="bento-kpi-foot">
+                          <span>{lowestCost ? pct(lowestCost.val) : '—'}</span>
+                        </div>
+                      </article>
+                      <article className="bento-kpi-card compare-leader-card" style={{ '--leader-accent': '#7c3aed', minHeight: 124 } as React.CSSProperties}>
+                        <div className="bento-kpi-foot" style={{ justifyContent: 'space-between', width: '100%' }}>
+                          <strong>Highest Rank</strong>
+                          <span className="compare-leader-badge" aria-hidden="true"><Award size={14} /></span>
+                        </div>
+                        <div className="bento-kpi-value" style={{ fontSize: 24 }}>{bestRank?.symbol ?? '—'}</div>
+                        <div className="bento-kpi-foot">
+                          <span>{bestRank ? `Rank #${bestRank.val}` : '—'}</span>
+                        </div>
+                      </article>
+                    </>
+                  )
+                })()}
+              </section>
+            )}
+            <section className="bento-card compare-section-card compare-section-charts">
               <div className="line">
                 <h2>Adjusted prices · base 100</h2>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -483,18 +561,30 @@ export default function Compare() {
               </p>
               <Trajectories rows={d} months={months} rank />
             </section>
-            <section className="bento-card">
-              <h2>Head-to-head comparison</h2>
+            <section className="bento-card compare-section-card compare-section-scorecard">
+              <div className="line">
+                <h2>Head-to-head comparison</h2>
+                {d.length > 1 && (
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={diffsOnly}
+                      onChange={(e) => setDiffsOnly(e.target.checked)}
+                    />
+                    Show differences only
+                  </label>
+                )}
+              </div>
               <p>
                 Green highlights mark the more favorable reading for that measure. Lower risk reading ≠ a recommendation.
               </p>
-              <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} />
+              <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} diffsOnly={diffsOnly} />
             </section>
             <details className="prediction-tier">
               <summary>Approved engine details</summary>
               <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} />
             </details>
-            <section>
+            <section className="bento-card compare-section-card compare-section-peer">
               <h2>Peer profile</h2>
               <Columns
                 label="Saved stock peer percentiles"
@@ -507,6 +597,6 @@ export default function Compare() {
             </section>
           </>
         ))}
-    </>
+    </div>
   )
 }

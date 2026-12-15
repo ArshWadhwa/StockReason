@@ -10,6 +10,7 @@ type Props = {
   exposure: PortfolioExposure
   selectedSymbol: string | null
   onSelectSymbol: (symbol: string) => void
+  onRetry?: () => void
 }
 
 type MatrixCellInfo = {
@@ -31,7 +32,7 @@ function corrBg(c: number | null): { bg: string; fg: string } {
   return { bg: '#b42318', fg: '#ffffff' }
 }
 
-export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSelectSymbol }: Props) {
+export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSelectSymbol, onRetry }: Props) {
   const [matrixMode, setMatrixMode] = useState<'primary' | 'research'>('primary')
   const [inspectedCell, setInspectedCell] = useState<MatrixCellInfo | null>(null)
   const [butterflySort, setButterflySort] = useState<'rms' | 'downside'>('rms')
@@ -123,6 +124,13 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
             </div>
           }
         />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 12 }} aria-label="Risk matrix legend">
+          <span className="wl-meta-note" style={{ fontWeight: 600 }}>Status badges:</span>
+          <span className="wl-pill wl-pill--pos">Calm / Mild</span>
+          <span className="wl-pill">Normal</span>
+          <span className="wl-pill wl-pill--warn">Watch</span>
+          <span className="wl-pill wl-pill--neg">Turbulent / Severe</span>
+        </div>
         <div className="wl-table-wrap">
           <table className="wl-matrix-table">
             <thead>
@@ -130,9 +138,9 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
                 <th style={{ textAlign: 'left', padding: '6px 8px' }}>Stock</th>
                 {matrixMode === 'primary' ? (
                   <>
-                    <th>Daily Variability (RMS)</th>
+                    <th>Expected daily move</th>
                     <th>21D Downside (10th pct)</th>
-                    <th>Trading-Impact Prob.</th>
+                    <th>Trading cost risk</th>
                     <th>High-Delivery Prob. (Neutral)</th>
                   </>
                 ) : (
@@ -223,16 +231,23 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
                       const isNeutralCol = matrixMode === 'primary' && idx === 3
                       let bg = 'var(--wl-surface-subtle)'
                       let fg = 'var(--wl-ink)'
+                      let badge: string | null = null
                       if (!w && matrixMode === 'primary') {
                         if (idx === 0 && valid(r?.volatility_percentile)) {
-                          bg = r!.volatility_percentile! >= 75 ? 'var(--wl-neg-bg)' : r!.volatility_percentile! <= 33 ? 'var(--wl-pos-bg)' : 'var(--wl-surface-subtle)'
-                          fg = r!.volatility_percentile! >= 75 ? 'var(--wl-neg)' : r!.volatility_percentile! <= 33 ? 'var(--wl-pos)' : 'var(--wl-ink)'
+                          const p = r!.volatility_percentile!
+                          bg = p >= 75 ? 'var(--wl-neg-bg)' : p <= 33 ? 'var(--wl-pos-bg)' : 'var(--wl-surface-subtle)'
+                          fg = p >= 75 ? 'var(--wl-neg)' : p <= 33 ? 'var(--wl-pos)' : 'var(--wl-ink)'
+                          badge = p >= 75 ? 'Turbulent' : p <= 33 ? 'Calm' : null
                         } else if (idx === 1 && valid(r?.raw_return_floor)) {
-                          bg = r!.raw_return_floor! <= -0.15 ? 'var(--wl-neg-bg)' : r!.raw_return_floor! > -0.08 ? 'var(--wl-pos-bg)' : 'var(--wl-surface-subtle)'
-                          fg = r!.raw_return_floor! <= -0.15 ? 'var(--wl-neg)' : r!.raw_return_floor! > -0.08 ? 'var(--wl-pos)' : 'var(--wl-ink)'
+                          const fl = r!.raw_return_floor!
+                          bg = fl <= -0.15 ? 'var(--wl-neg-bg)' : fl > -0.08 ? 'var(--wl-pos-bg)' : 'var(--wl-surface-subtle)'
+                          fg = fl <= -0.15 ? 'var(--wl-neg)' : fl > -0.08 ? 'var(--wl-pos)' : 'var(--wl-ink)'
+                          badge = fl <= -0.15 ? 'Severe' : fl > -0.08 ? 'Mild' : null
                         } else if (idx === 2 && valid(r?.liquidity_probability)) {
-                          bg = r!.liquidity_probability! > 0.6 ? 'var(--wl-neg-bg)' : r!.liquidity_probability! < 0.3 ? 'var(--wl-pos-bg)' : 'var(--wl-warn-bg)'
-                          fg = r!.liquidity_probability! > 0.6 ? 'var(--wl-neg)' : r!.liquidity_probability! < 0.3 ? 'var(--wl-pos)' : 'var(--wl-warn)'
+                          const lp = r!.liquidity_probability!
+                          bg = lp > 0.6 ? 'var(--wl-neg-bg)' : lp < 0.3 ? 'var(--wl-pos-bg)' : 'var(--wl-warn-bg)'
+                          fg = lp > 0.6 ? 'var(--wl-neg)' : lp < 0.3 ? 'var(--wl-pos)' : 'var(--wl-warn)'
+                          badge = lp > 0.6 ? 'High' : lp < 0.3 ? 'Low' : 'Watch'
                         } else if (isNeutralCol) {
                           bg = 'var(--wl-blue)'
                           fg = 'var(--wl-ink)'
@@ -243,13 +258,18 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
                           <button
                             type="button"
                             className={`wl-matrix-cell wl-num ${inspectedCell?.symbol === sym && inspectedCell?.label === cell.label ? 'is-selected' : ''}`}
-                            style={{ width: '100%', background: bg, color: fg }}
+                            style={{ width: '100%', background: bg, color: fg, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}
                             onClick={() => {
                               onSelectSymbol(sym)
                               setInspectedCell(cell)
                             }}
                           >
-                            {cell.valueText}
+                            <span>{cell.valueText}</span>
+                            {badge && (
+                              <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', opacity: 0.9 }}>
+                                {badge}
+                              </span>
+                            )}
                           </button>
                         </td>
                       )
@@ -282,7 +302,7 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
           right={
             <div className="wl-seg" role="tablist" aria-label="Sort butterfly chart">
               <button type="button" role="tab" aria-selected={butterflySort === 'rms'} onClick={() => setButterflySort('rms')}>
-                Sort: Daily RMS
+                Sort: Expected move
               </button>
               <button type="button" role="tab" aria-selected={butterflySort === 'downside'} onClick={() => setButterflySort('downside')}>
                 Sort: 21D Downside
@@ -293,7 +313,7 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 86px 1fr', fontSize: 11.5, fontWeight: 700, color: 'var(--wl-ink-muted)', textTransform: 'uppercase' }}>
           <span style={{ textAlign: 'right', paddingRight: 8 }}>← 21D Downside (10th pct)</span>
           <span style={{ textAlign: 'center' }}>Stock</span>
-          <span style={{ paddingLeft: 8 }}>Daily Variability (RMS) →</span>
+          <span style={{ paddingLeft: 8 }}>Expected daily move →</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {butterflyRows.map((e) => {
@@ -435,41 +455,64 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
             </div>
           }
         />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {entries.map((e) => {
-            const sym = e.holding.symbol
-            const a = e.analytics
-            const w = Boolean(e.row?.volatility_warning)
-            if (agreementMode === 'volatility') {
-              const p1 = !w ? a?.modules?.pairwise_risk_ranking?.prediction : null
-              const p3 = !w ? a?.modules?.volatility_yz?.prediction : null
-              const base = !w ? a?.modules?.pairwise_risk_ranking?.baselines?.vol60 : null
-              return (
-                <div key={sym} style={{ display: 'grid', gridTemplateColumns: '84px 1fr auto', gap: 10, alignItems: 'center', fontSize: 12.5 }}>
-                  <strong>{sym}</strong>
-                  <div className="wl-num" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    <span>Overall Vol: <strong>{dailyMove(p1) ?? '—'}</strong></span>
-                    <span>Overnight Vol: <strong>{dailyMove(p3) ?? '—'}</strong></span>
-                    <span className="wl-meta-note">Baseline 60d: {dailyMove(base) ?? '—'}</span>
-                  </div>
-                  <span className="wl-pill wl-num">21 sessions</span>
-                </div>
-              )
-            }
-            const l1 = !w ? a?.modules?.liquidity_regime?.prediction : null
-            const lBase = !w ? a?.modules?.liquidity_regime?.baselines?.calibrated_persistence : null
+        {(() => {
+          const hasAnyAgreement = entries.some((e) => {
+            if (e.row?.volatility_warning) return false
+            const m = e.analytics?.modules
+            return agreementMode === 'volatility'
+              ? valid(m?.pairwise_risk_ranking?.prediction) || valid(m?.volatility_yz?.prediction)
+              : valid(m?.liquidity_regime?.prediction)
+          })
+          if (!hasAnyAgreement) {
             return (
-              <div key={sym} style={{ display: 'grid', gridTemplateColumns: '84px 1fr auto', gap: 10, alignItems: 'center', fontSize: 12.5 }}>
-                <strong>{sym}</strong>
-                <div className="wl-num" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <span>Liquidity Risk: <strong>{valid(l1) ? pct(l1!) : '—'}</strong></span>
-                  <span className="wl-meta-note">Calib. persist.: {valid(lBase) ? pct(lBase!) : '—'}</span>
-                </div>
-                <span className="wl-pill wl-num">21 sessions</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 14px', borderRadius: 12, background: 'var(--wl-surface)' }}>
+                <span className="wl-meta-note">Analytics snapshot unavailable for model agreement.</span>
+                {onRetry && (
+                  <button type="button" className="wl-btn-secondary" onClick={onRetry} style={{ padding: '5px 12px', fontSize: 12 }}>
+                    Retry
+                  </button>
+                )}
               </div>
             )
-          })}
-        </div>
+          }
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {entries.map((e) => {
+                const sym = e.holding.symbol
+                const a = e.analytics
+                const w = Boolean(e.row?.volatility_warning)
+                if (agreementMode === 'volatility') {
+                  const p1 = !w ? a?.modules?.pairwise_risk_ranking?.prediction : null
+                  const p3 = !w ? a?.modules?.volatility_yz?.prediction : null
+                  const base = !w ? a?.modules?.pairwise_risk_ranking?.baselines?.vol60 : null
+                  return (
+                    <div key={sym} style={{ display: 'grid', gridTemplateColumns: '84px 1fr auto', gap: 10, alignItems: 'center', fontSize: 12.5 }}>
+                      <strong>{sym}</strong>
+                      <div className="wl-num" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        <span>Expected daily move: <strong>{dailyMove(p1) ?? '—'}</strong></span>
+                        <span>Overnight Vol: <strong>{dailyMove(p3) ?? '—'}</strong></span>
+                        <span className="wl-meta-note">Baseline 60d: {dailyMove(base) ?? '—'}</span>
+                      </div>
+                      <span className="wl-pill wl-num">21 sessions</span>
+                    </div>
+                  )
+                }
+                const l1 = !w ? a?.modules?.liquidity_regime?.prediction : null
+                const lBase = !w ? a?.modules?.liquidity_regime?.baselines?.calibrated_persistence : null
+                return (
+                  <div key={sym} style={{ display: 'grid', gridTemplateColumns: '84px 1fr auto', gap: 10, alignItems: 'center', fontSize: 12.5 }}>
+                    <strong>{sym}</strong>
+                    <div className="wl-num" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      <span>Trading cost risk: <strong>{valid(l1) ? pct(l1!) : '—'}</strong></span>
+                      <span className="wl-meta-note">Calib. persist.: {valid(lBase) ? pct(lBase!) : '—'}</span>
+                    </div>
+                    <span className="wl-pill wl-num">21 sessions</span>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })()}
       </article>
 
       {/* Widget 12 — Market Sensitivity (6 cols) */}
@@ -590,101 +633,127 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
       </article>
 
       {/* Widget 15 — Ownership Composition & Changes (6 cols) */}
-      <article className="wl-card wl-card--mint wl-col-6" aria-label="Ownership Composition">
-        <WatchlistHeading
-          line1="OWNERSHIP"
-          line2="COMPOSITION"
-          right={
-            <div className="wl-seg" role="tablist" aria-label="Ownership mode">
-              <button type="button" role="tab" aria-selected={ownershipMode === 'composition'} onClick={() => setOwnershipMode('composition')}>
-                Composition
-              </button>
-              <button type="button" role="tab" aria-selected={ownershipMode === 'changes'} onClick={() => setOwnershipMode('changes')}>
-                QoQ Changes
-              </button>
-            </div>
-          }
-        />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {entries.map((e) => {
-            const sym = e.holding.symbol
-            const o = e.analytics?.ownership
-            if (!o) return null
-            if (ownershipMode === 'composition') {
-              const segs = [
-                { label: 'Promoter', val: o.promoter_pct, color: '#1e3a8a' },
-                { label: 'FII', val: o.fii_pct, color: '#0f766e' },
-                { label: 'DII', val: o.dii_pct, color: '#d97706' },
-                { label: 'Public/Other', val: o.other_pct, color: '#6b7280' },
-              ]
-              const hasAny = segs.some((s) => valid(s.val))
-              return (
-                <div key={sym} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <strong>{sym}</strong>
-                    <span className="wl-meta-note wl-num">
-                      {hasAny
-                        ? `Prom ${valid(o.promoter_pct) ? `${o.promoter_pct!.toFixed(1)}%` : '—'} · FII ${valid(o.fii_pct) ? `${o.fii_pct!.toFixed(1)}%` : '—'} · DII ${valid(o.dii_pct) ? `${o.dii_pct!.toFixed(1)}%` : '—'}`
-                        : 'Filing unavailable'}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', height: 10, borderRadius: 999, overflow: 'hidden', background: 'rgba(17,19,24,0.08)' }}>
-                    {segs.map((s) =>
-                      valid(s.val) && s.val! > 0 ? (
-                        <div key={s.label} style={{ width: `${Math.min(100, s.val!)}%`, background: s.color }} title={`${s.label}: ${s.val!.toFixed(1)}%`} />
-                      ) : null,
-                    )}
-                  </div>
+      {(() => {
+        const hasOwnership = entries.some((e) => Boolean(e.analytics?.ownership))
+        return (
+          <article className="wl-card wl-card--mint wl-col-6" aria-label="Ownership Composition">
+            <WatchlistHeading
+              line1="OWNERSHIP"
+              line2="COMPOSITION"
+              right={
+                <div className="wl-seg" role="tablist" aria-label="Ownership mode">
+                  <button type="button" role="tab" disabled={!hasOwnership} aria-selected={ownershipMode === 'composition'} onClick={() => setOwnershipMode('composition')}>
+                    Composition
+                  </button>
+                  <button type="button" role="tab" disabled={!hasOwnership} aria-selected={ownershipMode === 'changes'} onClick={() => setOwnershipMode('changes')}>
+                    QoQ Changes
+                  </button>
                 </div>
-              )
-            }
-            return (
-              <div key={sym} style={{ display: 'grid', gridTemplateColumns: '84px 1fr 1fr 1fr', gap: 8, fontSize: 12 }} className="wl-num">
-                <strong>{sym}</strong>
-                <span>Prom: {valid(o.promoter_change_qoq) ? `${o.promoter_change_qoq! >= 0 ? '+' : ''}${o.promoter_change_qoq!.toFixed(2)} pp` : '—'}</span>
-                <span>FII: {valid(o.fii_change_qoq) ? `${o.fii_change_qoq! >= 0 ? '+' : ''}${o.fii_change_qoq!.toFixed(2)} pp` : '—'}</span>
-                <span>DII: {valid(o.dii_change_qoq) ? `${o.dii_change_qoq! >= 0 ? '+' : ''}${o.dii_change_qoq!.toFixed(2)} pp` : '—'}</span>
+              }
+            />
+            {!hasOwnership ? (
+              <div style={{ padding: '14px 16px', borderRadius: 12, background: 'var(--wl-surface)' }}>
+                <span className="wl-meta-note">Ownership filing data is currently unavailable for these stocks.</span>
               </div>
-            )
-          })}
-        </div>
-        <span className="wl-meta-note">Incomplete filings are never forced to sum to 100%. Holding changes reflect quarterly filings, not recent market trades.</span>
-      </article>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {entries.map((e) => {
+                  const sym = e.holding.symbol
+                  const o = e.analytics?.ownership
+                  if (!o) return null
+                  if (ownershipMode === 'composition') {
+                    const segs = [
+                      { label: 'Promoter', val: o.promoter_pct, color: '#1e3a8a' },
+                      { label: 'FII', val: o.fii_pct, color: '#0f766e' },
+                      { label: 'DII', val: o.dii_pct, color: '#d97706' },
+                      { label: 'Public/Other', val: o.other_pct, color: '#6b7280' },
+                    ]
+                    const hasAny = segs.some((s) => valid(s.val))
+                    return (
+                      <div key={sym} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                          <strong>{sym}</strong>
+                          <span className="wl-meta-note wl-num">
+                            {hasAny
+                              ? `Prom ${valid(o.promoter_pct) ? `${o.promoter_pct!.toFixed(1)}%` : '—'} · FII ${valid(o.fii_pct) ? `${o.fii_pct!.toFixed(1)}%` : '—'} · DII ${valid(o.dii_pct) ? `${o.dii_pct!.toFixed(1)}%` : '—'}`
+                              : 'Filing unavailable'}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', height: 10, borderRadius: 999, overflow: 'hidden', background: 'rgba(17,19,24,0.08)' }}>
+                          {segs.map((s) =>
+                            valid(s.val) && s.val! > 0 ? (
+                              <div key={s.label} style={{ width: `${Math.min(100, s.val!)}%`, background: s.color }} title={`${s.label}: ${s.val!.toFixed(1)}%`} />
+                            ) : null,
+                          )}
+                        </div>
+                      </div>
+                    )
+                  }
+                  return (
+                    <div key={sym} style={{ display: 'grid', gridTemplateColumns: '84px 1fr 1fr 1fr', gap: 8, fontSize: 12 }} className="wl-num">
+                      <strong>{sym}</strong>
+                      <span>Prom: {valid(o.promoter_change_qoq) ? `${o.promoter_change_qoq! >= 0 ? '+' : ''}${o.promoter_change_qoq!.toFixed(2)} pp` : '—'}</span>
+                      <span>FII: {valid(o.fii_change_qoq) ? `${o.fii_change_qoq! >= 0 ? '+' : ''}${o.fii_change_qoq!.toFixed(2)} pp` : '—'}</span>
+                      <span>DII: {valid(o.dii_change_qoq) ? `${o.dii_change_qoq! >= 0 ? '+' : ''}${o.dii_change_qoq!.toFixed(2)} pp` : '—'}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            <span className="wl-meta-note">Incomplete filings are never forced to sum to 100%. Holding changes reflect quarterly filings, not recent market trades.</span>
+          </article>
+        )
+      })()}
 
       {/* Widget 16 — Technical Signals (6 cols) */}
       <article className="wl-card wl-card--warm wl-col-6" aria-label="Technical Signals">
         <WatchlistHeading line1="TECHNICAL" line2="SIGNALS" right={<span className="wl-meta-note">Secondary context · No buy/sell signals</span>} />
-        <div className="wl-table-wrap">
-          <table className="wl-table" style={{ fontSize: 12 }}>
-            <thead>
-              <tr>
-                <th>Stock</th>
-                <th className="wl-num-col">RSI 14</th>
-                <th className="wl-num-col">MACD %</th>
-                <th className="wl-num-col">ATR %</th>
-                <th className="wl-num-col">vs MA50</th>
-                <th className="wl-num-col">From 252D High</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => {
-                const sym = e.holding.symbol
-                const ex = e.analytics?.extras
-                const w = Boolean(e.row?.volatility_warning)
-                return (
-                  <tr key={sym} onClick={() => onSelectSymbol(sym)}>
-                    <td><strong>{sym}</strong></td>
-                    <td className="wl-num-col wl-num">{!w && valid(ex?.rsi_14 as number) ? fixed(ex!.rsi_14 as number, 1) : '—'}</td>
-                    <td className="wl-num-col wl-num">{!w && valid(ex?.macd_pct as number) ? signed(ex!.macd_pct as number) : '—'}</td>
-                    <td className="wl-num-col wl-num">{!w && valid(ex?.atr_pct as number) ? pct(ex!.atr_pct as number) : '—'}</td>
-                    <td className="wl-num-col wl-num">{!w && valid(ex?.dist_ma50 as number) ? signed(ex!.dist_ma50 as number) : '—'}</td>
-                    <td className="wl-num-col wl-num">{!w && valid(ex?.proximity_high_252 as number) ? signed(ex!.proximity_high_252 as number) : '—'}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        {entries.some((e) => {
+          if (e.row?.volatility_warning) return false
+          const ex = e.analytics?.extras
+          return valid(ex?.rsi_14 as number) || valid(ex?.macd_pct as number) || valid(ex?.atr_pct as number) || valid(ex?.dist_ma50 as number) || valid(ex?.proximity_high_252 as number)
+        }) ? (
+          <div className="wl-table-wrap">
+            <table className="wl-table" style={{ fontSize: 12 }}>
+              <thead>
+                <tr>
+                  <th>Stock</th>
+                  <th className="wl-num-col">RSI 14</th>
+                  <th className="wl-num-col">MACD %</th>
+                  <th className="wl-num-col">ATR %</th>
+                  <th className="wl-num-col">vs MA50</th>
+                  <th className="wl-num-col">From 252D High</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((e) => {
+                  const sym = e.holding.symbol
+                  const ex = e.analytics?.extras
+                  const w = Boolean(e.row?.volatility_warning)
+                  return (
+                    <tr key={sym} onClick={() => onSelectSymbol(sym)}>
+                      <td><strong>{sym}</strong></td>
+                      <td className="wl-num-col wl-num">{!w && valid(ex?.rsi_14 as number) ? fixed(ex!.rsi_14 as number, 1) : '—'}</td>
+                      <td className="wl-num-col wl-num">{!w && valid(ex?.macd_pct as number) ? signed(ex!.macd_pct as number) : '—'}</td>
+                      <td className="wl-num-col wl-num">{!w && valid(ex?.atr_pct as number) ? pct(ex!.atr_pct as number) : '—'}</td>
+                      <td className="wl-num-col wl-num">{!w && valid(ex?.dist_ma50 as number) ? signed(ex!.dist_ma50 as number) : '—'}</td>
+                      <td className="wl-num-col wl-num">{!w && valid(ex?.proximity_high_252 as number) ? signed(ex!.proximity_high_252 as number) : '—'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 14px', borderRadius: 12, background: 'var(--wl-surface)' }}>
+            <span className="wl-meta-note">Analytics snapshot unavailable for technical signals.</span>
+            {onRetry && (
+              <button type="button" className="wl-btn-secondary" onClick={onRetry} style={{ padding: '5px 12px', fontSize: 12 }}>
+                Retry
+              </button>
+            )}
+          </div>
+        )}
       </article>
     </div>
   )

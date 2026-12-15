@@ -1,8 +1,7 @@
-import { Plus } from 'lucide-react'
 import { WatchlistHeading } from '../WatchlistHeading'
 import type { WatchlistEntry } from '../useWatchlistData'
 import type { PortfolioExposure } from '../../portfolioExposure'
-import { cleanName, wholeInr } from '../../format'
+import { cleanName } from '../../format'
 
 type Props = {
   entries: WatchlistEntry[]
@@ -10,7 +9,6 @@ type Props = {
   exposure: PortfolioExposure
   selectedSymbol: string | null
   onSelectSymbol: (symbol: string) => void
-  onOpenAddModal: () => void
   onGoToPositions: () => void
 }
 
@@ -20,7 +18,6 @@ export function WatchlistOverviewCard({
   exposure,
   selectedSymbol,
   onSelectSymbol,
-  onOpenAddModal,
   onGoToPositions,
 }: Props) {
   return (
@@ -28,11 +25,6 @@ export function WatchlistOverviewCard({
       <WatchlistHeading
         line1="WATCHLIST"
         line2="OVERVIEW"
-        right={
-          <button type="button" className="wl-btn-secondary" onClick={onOpenAddModal}>
-            <Plus size={14} /> Add
-          </button>
-        }
       />
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
         <span className="wl-hero-num wl-num">{entries.length}</span>
@@ -54,18 +46,16 @@ export function WatchlistOverviewCard({
         ))}
         {entries.length > 18 && <span className="wl-pill">+{entries.length - 18} more</span>}
       </div>
-      {exposure.sizedCount === 0 ? (
-        <div className="wl-meta-note" style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span>No position sizes configured yet.</span>
-          <button type="button" className="wl-btn-secondary" onClick={onGoToPositions} style={{ padding: '5px 10px', fontSize: 12 }}>
-            Size positions →
-          </button>
-        </div>
-      ) : (
-        <div className="wl-meta-note wl-num" style={{ marginTop: 'auto' }}>
-          {exposure.sizedCount} sized positions · {wholeInr(exposure.totalValue)} tracked
-        </div>
-      )}
+      <div className="wl-meta-note" style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <span>
+          {exposure.sizedCount === 0
+            ? 'No position sizes configured yet.'
+            : `${exposure.sizedCount} of ${entries.length} positions sized.`}
+        </span>
+        <button type="button" className="wl-btn-secondary" onClick={onGoToPositions} style={{ padding: '5px 10px', fontSize: 12 }}>
+          {exposure.sizedCount === 0 ? 'Size positions →' : 'Manage positions →'}
+        </button>
+      </div>
     </article>
   )
 }
