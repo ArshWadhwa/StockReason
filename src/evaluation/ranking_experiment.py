@@ -42,8 +42,8 @@ PARAMS = dict(
 )
 
 
-def prepare(repo, annual_filings=None):
-    path = repo/'data/processed/canonical_panel.parquet'
+def prepare(repo, annual_filings=None, panel_path=None, nifty_path=None):
+    path = Path(panel_path) if panel_path is not None else repo/'data/processed/canonical_panel.parquet'
     available = pq.ParquetFile(path).schema.names
     fields = list(dict.fromkeys(
         FAMILY_HIERARCHY['F6']['features'] + [
@@ -96,8 +96,10 @@ def prepare(repo, annual_filings=None):
 
 
     raw_parts = []
+    acc_2026 = repo/'data/refresh/accepted/20261212T141208Z-7c99a61c/sources/prices_adjusted/nse_2026.parquet'
     for p in sorted((repo/'data/indian-markets/prices_adjusted').glob('nse_*.parquet')):
-        raw = pd.read_parquet(p, columns=['date','symbol','series','high','low','open','adj_factor_cumulative'])
+        src_p = acc_2026 if (p.name == 'nse_2026.parquet' and acc_2026.is_file() and panel_path is not None) else p
+        raw = pd.read_parquet(src_p, columns=['date','symbol','series','high','low','open','adj_factor_cumulative'])
         raw['date'] = pd.to_datetime(raw.date).astype(df.date.dtype)
         raw = raw.loc[raw.symbol.isin(df.symbol.cat.categories) & raw.series.isin(df.series.cat.categories)].copy()
         raw['adjusted_open'] = (raw.pop('open')*raw.pop('adj_factor_cumulative')).astype('float32')

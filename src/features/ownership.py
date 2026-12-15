@@ -139,8 +139,11 @@ def load_delivery_features_for_panel(
     panel_syms = set(panel["symbol"].unique())
     dfs = []
     for f in deliv_files:
-        d = pd.read_parquet(f, columns=["date", "symbol", "delivery_qty", "delivery_pct"])
-        d = d[d["symbol"].isin(panel_syms)]
+        d = pd.read_parquet(f)
+        if "series" in d.columns:
+            d = d[d["series"] == "EQ"]
+        d = d[["date", "symbol", "delivery_qty", "delivery_pct"]]
+        d = d[d["symbol"].isin(panel_syms)].drop_duplicates(["symbol", "date"])
         if len(d) > 0:
             dfs.append(d)
     del_all = pd.concat(dfs, ignore_index=True)

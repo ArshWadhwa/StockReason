@@ -1,5 +1,38 @@
 # StockReason
 
+## Current development release: v0.14.1-rc1
+
+The normal local application serves six frozen prediction models across five analytical domains. Its latest verified release-candidate snapshot is dated **December 11, 2026**. The snapshot contains 7,387 saved engine predictions. Return Ranking has 1,120 eligible Full Universe scores and 345 eligible Liquid scores; both cohorts use the same fitted ranking model. These forecasts are **release-candidate results**, with prospective production qualification still pending. The older research and incumbent material below is historical context.
+
+### Install and run
+
+Use Python 3.12 and Node.js/npm. Private Hugging Face artifacts require `HF_TOKEN` in a local `.env` file or the environment. Never commit that token.
+
+```bash
+python3.12 setup.py
+python3.12 verify.py
+python3.12 start.py
+```
+
+The application starts at `http://127.0.0.1:4173/` and its API at `http://127.0.0.1:8000/`. If those ports are occupied, use `python3.12 start.py --api-port 18084 --ui-port 14177`. `setup.py` installs Python and frontend dependencies, builds the frontend, and verifies the pinned model and runtime data hashes. Model files and datasets are downloaded from the private Hugging Face repositories pinned in `config/distribution_manifest.json`.
+
+### Release-candidate API
+
+| Endpoint | Content |
+| --- | --- |
+| `/api/v2/engines` | Six engine definitions, units, model hashes and prospective status |
+| `/api/v2/meta` | Snapshot identity, market date and ranking counts |
+| `/api/v2/rankings?cohort=full` | 1,120 eligible rankings |
+| `/api/v2/rankings?cohort=liquid` | 345 eligible liquid rankings from the same model scores |
+| `/api/v2/risk-screener?cohort=full` | Saved six-engine scores for the frontend screener |
+| `/api/v2/stocks/360ONE/predictions` | All six numerical predictions, units, availability and artifact hashes |
+| `/api/v2/stocks/360ONE` | Candidate stock rank and dated context |
+| `/api/v2/risk-forward` | Prospective qualification status; no fabricated outcomes |
+
+Values are read from the verified December 11 snapshot. Unavailable predictions are `null` with an explicit status. Volatility values are daily fractions, liquidity and delivery values are probabilities, the downside floor is a fractional return, and Ranking is a cross-sectional score and ordinal rank. For example, `360ONE` has overall volatility `0.018786917319457537`, overnight volatility `0.006759948122003008`, liquidity probability `0.007804184811300305`, delivery probability `0.2090210640128501`, downside floor `-0.09425474678437025`, and ranking score `0.05617159276337058` in the saved snapshot. Historical v1 research endpoints remain separate.
+
+Run `python3.12 -m pytest -q` for backend regression tests. The December 15 handover run completed with **140 passed, 4 skipped**; the frontend build passed through normal `setup.py`.
+
 > **Multi-Horizon Quantitative Forecasting & Decision Support System for Indian Equity Markets**
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
@@ -158,82 +191,9 @@ These are archived close-to-close results for a different artifact than the serv
 India VIX ≥ 20 contains 50,013 rows across 41 dates, with 84.33% positive returns. The high-VIX result for hierarchical shrinkage and that for LightGBM refer to separate saved forecasts.
 A trading target date is available only where the local observed calendar covers the horizon. Displayed watchlist context is research-only. Attribution is unavailable unless separately supplied and verified.
 
-## 9. Quick Start & Installation
+## 9. Installation and frontend handover
 
-### Prerequisites
-- Python 3.10, 3.11, or 3.12
-- Git
-
-### 1. Clone & Set Up Virtual Environment
-
-```bash
-# Clone the repository
-git clone https://github.com/aryan/StockReason.git
-cd StockReason
-
-# Create virtual environment
-python3 -m venv .venv
-
-# Activate environment
-# On macOS / Linux:
-source .venv/bin/activate
-# On Windows (cmd.exe):
-.venv\Scripts\activate.bat
-# On Windows (PowerShell):
-.venv\Scripts\Activate.ps1
-
-# Install dependencies
-pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-### 2. Verify Setup & Download Model Checkpoints
-
-```bash
-# Runs automated environment verification & downloads verified model weights
-python scripts/setup.py
-```
-
-### 3. Run Pipeline Entry Points
-
-```bash
-python pipeline/01_ingestion.py
-python pipeline/02_cleaning.py
-python pipeline/03_preprocessing.py
-python pipeline/04_feature_engineering.py
-python pipeline/05_data_splitting.py
-python pipeline/06_training.py
-python pipeline/07_evaluation.py
-python pipeline/08_prediction.py
-```
-
-### 4. Launch Backend API & Interactive Docs
-
-```bash
-# Launch API server on http://localhost:8000
-python main.py
-# Interactive OpenAPI documentation available at http://localhost:8000/docs
-```
-
-### 5. Launch Frontend Dashboard (Optional)
-
-```bash
-cd frontend
-npm install
-npm run dev
-# Dashboard launches on http://localhost:5173
-```
-
-The React/TypeScript workspace (`frontend/src/dashboard/`) uses a **Top Navbar** (global `Top 400 by trading value | All stocks` cohort switcher, `Search ⌘K`, market date badge, theme toggle, Developer mode) paired with a **Left Sidebar** (`Workspace`: `Home`, `My Stocks`, `Stocks`, `Trends`, `Compare`; `Methodology`: `Track record`, `How it works`):
-- **Home (`/`)**: New-user *"Which stocks do you want to keep in mind?"* onboarding, personalized `My Stocks` snapshot, macro pulse, `NSE risk–return landscape` scatter plot (`Highlight My Stocks`), distribution histograms, and `Stock shortlists`.
-- **My Stocks (`/watchlist`)**: Multi-stock position sizer, portfolio weight & risk contribution attribution, weighted 1M return & portfolio beta, dual-panel risk comparison, and historical diversification benchmark.
-- **Stocks (`/stocks`)**: Filterable screener (`Summary`, `Risk`, `Price & rank`, `Activity`, `Scatter Map`, `Experimental`), volatility-shift cues, and a slide-over `QuickPeekDrawer`.
-- **Trends (`/trends`)**: Macro regime cards, rank climbers/fallers, daily swing movers, return momentum, and volume/gap research.
-- **Compare (`/compare`)**: Side-by-side winner differentiation (`Best` badges & lead tallies), base-100 price trajectories with optional **NIFTY 50 benchmark overlay**, saved rank percentiles, and grouped head-to-head comparison.
-- **Stock Detail (`/stocks/:symbol`)**: 3-signal *In short* synthesis, 21-day risk grid with inline position sizer, adjusted price + 21d bad-case floor + **NIFTY 50 overlay**, challenger & gap panel, QoQ ownership deltas, and split-boundary quarantine handling.
-- **API v2 (`api/risk_first.py`, `api/dashboard.py`, `api/prediction_context.py`)**: Serves `/api/v2/rankings`, `/api/v2/stocks/{symbol}`, `/api/v2/stocks/{symbol}/predictions`, `/api/v2/market-pulse`, `/api/v2/compare`, `/api/v2/risk-screener`, `/api/v2/risk-forward`, `/api/v2/benchmark/nifty50`, and `/api/v2/search-index`.
-
----
+Use the current release instructions at the top of this README. The former pipeline and manual frontend commands described an archived research workflow and are not the supported local startup for the six-engine release.
 
 ## 10. Repository Structure
 

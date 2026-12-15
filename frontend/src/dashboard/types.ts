@@ -195,6 +195,7 @@ export type Limits = {
   }
 }
 export type Envelope<T> = {
+  qualification?: string
   snapshot_sha256?: string
   current_receipt_sha256?: string
   status: string; as_of: string; source: string[]; definition: string; data: T }

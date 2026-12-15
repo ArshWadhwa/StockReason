@@ -12,8 +12,6 @@ import type { Stock as Detail } from './types'
 import { Link } from './ui'
 import { useRows } from './useRows'
 import { CandlestickChart } from './stock/CandlestickChart'
-import { GapRiskCard } from './stock/GapRiskCard'
-import { MarketSensitivityCard } from './stock/MarketSensitivityCard'
 import { OwnershipCard } from './stock/OwnershipCard'
 import { PositionSimulatorCard } from './stock/PositionSimulatorCard'
 import { PredictiveIntelligenceRow } from './stock/PredictiveIntelligenceRow'
@@ -154,15 +152,9 @@ export default function Stock({ symbol }: { symbol: string }) {
           predictions={predData}
         />
 
-        {/* Row 3: Return Rank + Risk Profile + Market Sensitivity (4 + 4 + 4) */}
+        {/* Row 3: Return Rank + Risk Profile */}
         <ReturnRankCard row={r} cohort={cohort} outside={outside} priorDate={d.prior_date} />
         <RiskProfileCard row={r} cohortRows={cohortRows.rows ?? []} cohort={cohort} outside={outside} />
-        <MarketSensitivityCard
-          data={d}
-          beta60={predData?.beta_60}
-          betaReason={predData?.beta_reason}
-          quarantined={quarantined}
-        />
 
         {/* Row 4: Position Simulator + Ownership Structure (6 + 6) */}
         <PositionSimulatorCard
@@ -179,11 +171,10 @@ export default function Stock({ symbol }: { symbol: string }) {
           asOf={detail.value?.as_of ?? d.prior_date}
         />
 
-        {/* Row 5: Rank Trajectory + Overnight Gap Risk (6 + 6) */}
+        {/* Row 5: Rank Trajectory */}
         <RankTrajectoryCard data={d} />
-        <GapRiskCard predictions={predData} quarantined={quarantined} />
 
-        {/* Row 6: Similar-Risk Peers (12 cols) */}
+        {/* Row 6: Similar-Risk Peers */}
         <SimilarPeersCard row={r} peerRows={peers.rows ?? []} />
       </div>
     </div>

@@ -1,0 +1,134 @@
+"""Verified, read-only December 2026 six-engine release-candidate predictions."""
+
+from functools import lru_cache
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT = ROOT / "data/refresh/rc_snapshots/2026-12-11"
+RELEASE = ROOT / "models/releases/v0.14.1-rc1/release_manifest.json"
+FEATURES = ROOT / "data/derived/prospective_features_corrected_v1.parquet"
+DIST = ROOT / "config/distribution_manifest.json"
+
+FIELDS = {
+    "overall_volatility_v1": "overall_volatility",
+    "overnight_volatility_v1": "overnight_volatility",
+    "liquidity_risk_v1": "liquidity_risk",
+    "settlement_delivery_v1": "settlement_delivery",
+    "downside_floor_v1": "downside_floor",
+    "return_ranking_v1": "return_ranking_score",
+}
+
+
+def _sha(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def load():
+    metadata = json.loads((SNAPSHOT / "run_metadata.json").read_text())
+    manifest = json.loads(RELEASE.read_text())
+    predictions = SNAPSHOT / "predictions.parquet"
+    if metadata["model_release_version"] != manifest["release_version"]:
+        raise ValueError("Release-candidate snapshot has a different model release")
+    if metadata["predictions_sha256"] != _sha(predictions):
+        raise ValueError("Release-candidate predictions failed SHA-256 verification")
+    if metadata["model_artifact_hashes"] != {k: v["sha256"] for k, v in manifest["engines"].items()}:
+        raise ValueError("Release-candidate model hashes disagree with the release manifest")
+    if any(_sha(RELEASE.parent / v["artifact"]) != v["sha256"] for v in manifest["engines"].values()):
+        raise ValueError("Release-candidate model artifact failed SHA-256 verification")
+    frame = pd.read_parquet(predictions)
+    if len(frame) != metadata["total_securities"] or frame.symbol.duplicated().any():
+        raise ValueError("Release-candidate snapshot has duplicate or missing securities")
+    if set(frame.date.astype(str)) != {metadata["market_date"]}:
+        raise ValueError("Release-candidate dates disagree")
+    for engine, column in FIELDS.items():
+        if int(frame[column].notna().sum()) != metadata["engine_eligibility"][engine]:
+            raise ValueError(f"Release-candidate eligibility disagrees for {engine}")
+    return metadata, manifest, frame.set_index("symbol", drop=False)
+
+
+def value(row, column):
+    x = row[column]
+    return None if pd.isna(x) else float(x)
+
+
+@lru_cache(maxsize=1)
+def feature_context():
+    metadata, _, _ = load()
+    dist = json.loads(DIST.read_text())
+    entry = next(x for x in dist['required_runtime_data'] if x['path'] == 'data/derived/prospective_features_corrected_v1.parquet')
+    if _sha(FEATURES) != entry['sha256']:
+        raise ValueError('Release-candidate feature context failed SHA-256 verification')
+    frame = pd.read_parquet(FEATURES)
+    frame = frame.loc[pd.to_datetime(frame.date).dt.strftime('%Y-%m-%d') == metadata['market_date']]
+    if frame.symbol.duplicated().any():
+        raise ValueError('Duplicate release-candidate feature context')
+    fields = ('close', 'ret_21d', 'ret_63d', 'vol_20d', 'vol_60d',
+              'delivery_pct', 'promoter_pct', 'fii_pct')
+    return {row.symbol: {**{key: value(row, key) if key in frame else None for key in fields},
+                         'close_date': metadata['market_date']}
+            for _, row in frame.iterrows()}
+
+
+@lru_cache(maxsize=128)
+def price_history(symbol):
+    # The distributed feature table carries thirteen genuine recent closes.
+    feature_context()  # Verify its distribution hash first.
+    frame = pd.read_parquet(FEATURES, columns=['date', 'symbol', 'close'])
+    rows = frame.loc[frame.symbol == symbol].sort_values('date')
+    return [{'date': pd.Timestamp(row.date).strftime('%Y-%m-%d'), 'close': float(row.close)}
+            for row in rows.itertuples(index=False) if pd.notna(row.close)]
+
+
+def ranking_rows(cohort, context=None):
+    metadata, manifest, frame = load()
+    rank_column = "return_rank_liquid" if cohort == "liquid" else "return_rank_full"
+    ranked = frame.loc[frame[rank_column].notna()].sort_values(rank_column)
+    count = len(ranked)
+    feature_rows = feature_context()
+    context = {symbol: {**(context or {}).get(symbol, {}), **features}
+               for symbol, features in feature_rows.items()}
+    rows = []
+    for _, row in ranked.iterrows():
+        rank = int(row[rank_column])
+        info = context.get(row.symbol, {})
+        context_fields = ('close', 'close_date', 'turnover_value', 'ret_21d', 'ret_63d',
+                          'vol_20d', 'vol_60d', 'delivery_pct', 'promoter_pct', 'fii_pct',
+                          'turnover_percentile', 'ret_21d_percentile', 'ret_63d_percentile',
+                          'vol_20d_percentile', 'vol_60d_percentile', 'delivery_pct_percentile',
+                          'promoter_pct_percentile', 'fii_pct_percentile')
+        rows.append({**{key: info.get(key) for key in context_fields},
+                     "date": metadata["market_date"], "symbol": row.symbol, "name": info.get("name"),
+                     "liquid": bool(row.liquid), "rank": rank, "size": count,
+                     "quintile": min(5, 1 + (rank - 1) * 5 // max(count, 1)),
+                     "percentile": 100 * (count - rank) / max(count - 1, 1),
+                     "rank_change": None, "prior_rank": None,
+                     "return_ranking_score": value(row, "return_ranking_score")})
+    return rows
+
+
+def prediction(symbol):
+    metadata, manifest, frame = load()
+    symbol = symbol.upper()
+    if symbol not in frame.index:
+        return None
+    row = frame.loc[symbol]
+    engines = {}
+    for engine, column in FIELDS.items():
+        number = value(row, column)
+        spec = manifest["engines"][engine]
+        engines[engine] = {"status": "available" if number is not None else "unavailable",
+                           "value": number, "unit": spec["output_units"],
+                           "horizon_sessions": spec["horizon_sessions"],
+                           "artifact_sha256": spec["sha256"]}
+    return {"symbol": symbol, "market_date": metadata["market_date"],
+            "snapshot_id": metadata["snapshot_id"], "release_version": metadata["model_release_version"],
+            "qualification": "release_candidate_prospective_pending", "liquid": bool(row.liquid),
+            "engines": engines,
+            "ranking": {"score": value(row, "return_ranking_score"),
+                        "full_rank": None if pd.isna(row.return_rank_full) else int(row.return_rank_full),
+                        "liquid_rank": None if pd.isna(row.return_rank_liquid) else int(row.return_rank_liquid)}}

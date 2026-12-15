@@ -54,7 +54,6 @@ export function PredictiveIntelligenceRow({
   // 3. Liquidity calculations
   const liqProb = !quarantined && valid(row.liquidity_probability) ? row.liquidity_probability : null
   const liqBand = classifyLiquidityRisk(liqProb, quarantined)
-  const liqChallenger = !quarantined ? predictions?.modules.liquidity_challenger.prediction : null
   const liqThreshold = predictions?.modules.liquidity_regime.threshold
 
   // 4. Settlement delivery calculations
@@ -320,12 +319,12 @@ export function PredictiveIntelligenceRow({
 
             <div className="st-kv-grid">
               <div className="st-kv">
-                <span className="st-kv-label">Primary model</span>
+                <span className="st-kv-label">Liquidity Risk</span>
                 <span className="st-kv-val">{probability(liqProb) ?? '—'}</span>
               </div>
               <div className="st-kv">
-                <span className="st-kv-label">Challenger</span>
-                <span className="st-kv-val">{probability(liqChallenger) ?? '—'}</span>
+                <span className="st-kv-label">Horizon</span>
+                <span className="st-kv-val">21 sessions</span>
               </div>
             </div>
 

@@ -28,13 +28,13 @@ export type MetricSpec = {
 export const METRIC_REGISTRY: Record<MetricId, MetricSpec> = {
   expected_daily_volatility: {
     id: 'expected_daily_volatility',
-    label: 'Expected Daily Volatility (Daily RMS)',
-    shortLabel: 'Daily RMS',
+    label: 'Overall Volatility (Yang–Zhang Daily)',
+    shortLabel: 'Overall Vol',
     nature: 'predictive',
     unit: '%/day',
     horizon: '21 trading days',
     definition:
-      'Predicted root-mean-square daily return magnitude over the next 21 trading days.',
+      'Predicted daily Yang–Zhang volatility magnitude over the next 21 trading days (incorporating overnight, open-to-close, and intraday OHLC range).',
     caveat: 'Measures expected daily price swing amplitude, not return direction.',
   },
   downside_q10_21d: {
@@ -73,7 +73,7 @@ export const METRIC_REGISTRY: Record<MetricId, MetricSpec> = {
     horizon: '21 trading days',
     definition:
       'Ordinal cross-sectional rank (#1 = highest) within the active scored universe based on 58-input relative return ordering.',
-    caveat: 'Ordinal rank within universe — NOT an expected return % and NOT a buy recommendation.',
+    caveat: 'Ordinal rank within universe — NOT a forecasted return % and NOT a purchase recommendation.',
   },
   return_rank_percentile: {
     id: 'return_rank_percentile',
@@ -128,7 +128,7 @@ export const METRIC_REGISTRY: Record<MetricId, MetricSpec> = {
     horizon: 'Retrospective backtest window',
     definition:
       'Share of historical 21-day realized returns that remained above the 10th-percentile downside estimate (89.62% retrospective vs 90.00% target).',
-    caveat: 'Historical retrospective backtest calibration — NOT prospective live validation.',
+    caveat: 'Historical retrospective backtest calibration — NOT prospective forward validation.',
     benchmark: '89.62% retrospective vs 90.00% target (−0.38 pts)',
   },
   prospective_validation: {
@@ -139,7 +139,7 @@ export const METRIC_REGISTRY: Record<MetricId, MetricSpec> = {
     unit: 'windows',
     horizon: 'Non-overlapping 21-trading-day windows',
     definition:
-      'Count of non-overlapping 21-session forward windows matured since live receipt logging began (0/6 matured windows).',
+      'Count of non-overlapping 21-session forward windows matured since forward receipt logging began (0/6 matured windows).',
     caveat: 'Forward validation is pending until at least 6 non-overlapping 21-session windows mature.',
     benchmark: '0/6 matured windows',
   },

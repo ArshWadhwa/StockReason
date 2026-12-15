@@ -3,7 +3,7 @@ import { useDashboard } from './context'
 import { copy, labels, type Field } from './copy'
 import { display } from './display'
 import { valid } from './format'
-import { estimatorLabels, shadow } from './predictionTypes'
+import { estimatorLabels, primary } from './predictionTypes'
 import { hideFund, missingRisk, sortRows, type Row } from './selectors'
 import { State } from './shared'
 import { useRows } from './useRows'
@@ -51,8 +51,8 @@ function csvCell(value: unknown) {
 
 function downloadShadow(rows: Row[], research: ResearchMap | undefined, date: string) {
   const csv = [
-    ['Data date', 'Symbol', ...shadow.map((key) => estimatorLabels[key])],
-    ...rows.map((r) => [date, r.symbol, ...shadow.map((key) => research?.[r.symbol]?.[key] ?? null)]),
+    ['Data date', 'Symbol', ...primary.map((key) => estimatorLabels[key])],
+    ...rows.map((r) => [date, r.symbol, ...primary.map((key) => research?.[r.symbol]?.[key] ?? null)]),
   ]
     .map((line) => line.map(csvCell).join(','))
     .join('\r\n')
@@ -252,7 +252,7 @@ export default function Stocks() {
 
   const sortedRows = useMemo(() => {
     const desc = order === 'desc'
-    if (shadow.includes(sort as ShadowKey)) {
+    if (primary.includes(sort as ShadowKey)) {
       const k = sort as ShadowKey
       return [...filteredRows].sort((a, b) => {
         const x = researchMap?.[a.symbol]?.[k]

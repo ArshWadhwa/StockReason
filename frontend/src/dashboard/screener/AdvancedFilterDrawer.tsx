@@ -432,43 +432,7 @@ export function AdvancedFilterDrawer({
             </div>
           </div>
 
-          {/* 7. Experimental Research */}
-          <div className="sc-filter-group">
-            <div className="sc-filter-group-title">
-              <span>Experimental Research</span>
-              <span className="sc-warn">Not used for ranking</span>
-            </div>
-            <div className="sc-field-grid">
-              <label className="sc-input-label">
-                Max 1d Gap Risk Prob (%)
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  placeholder="Any"
-                  value={fmtInput(state.maxGap1d, 100)}
-                  onChange={(e) =>
-                    onUpdateState((p) => ({ ...p, maxGap1d: parseOptionalNumber(e.target.value, 100) }))
-                  }
-                />
-              </label>
-              <label className="sc-input-label">
-                Max 21d Gap Regime Prob (%)
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  placeholder="Any"
-                  value={fmtInput(state.maxGap21d, 100)}
-                  onChange={(e) =>
-                    onUpdateState((p) => ({ ...p, maxGap21d: parseOptionalNumber(e.target.value, 100) }))
-                  }
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* 8. Data Availability */}
+          {/* 7. Data Availability */}
           <div className="sc-filter-group">
             <div className="sc-filter-group-title">
               <span>Data Availability</span>

@@ -8,7 +8,6 @@ import {
   cleanName,
   dailyMove,
   dash,
-  fixed,
   priceInr,
   probability,
   scale,
@@ -126,7 +125,7 @@ export function QuickPeekDrawer({ symbol, onClose }: { symbol: string | null; on
         <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5, padding: '0 2px' }}>
           {warning
             ? 'Split boundary under review · Affected estimates withheld.'
-            : `${s !== null ? swings[s] + ' volatility' : 'Volatility unavailable'}${volDirection ? ` (${volDirection})` : ''} · ${c !== null ? costs[c] + ' trading cost' : 'Cost unavailable'} · ${valid(pred?.beta_60) ? `Market sensitivity ${fixed(pred.beta_60, 2)}×` : 'Beta unavailable'} · ${rankValue && sizeValue ? `Ranked #${rankValue} of ${sizeValue}` : ''}`}
+            : `${s !== null ? swings[s] + ' volatility' : 'Volatility unavailable'}${volDirection ? ` (${volDirection})` : ''} · ${c !== null ? costs[c] + ' trading cost' : 'Cost unavailable'} · ${rankValue && sizeValue ? `Ranked #${rankValue} of ${sizeValue}` : ''}`}
         </div>
 
         {/* Calibrated Expected Swings Gauge */}

@@ -8,15 +8,20 @@ import pyarrow.parquet as pq
 from api.risk_anomalies import ANOMALIES
 from scripts.quant_integration.daily_risk_ledger import HORIZONS, PRODUCTION, check, read, under
 
-SHADOW = tuple(name for name in HORIZONS if name not in PRODUCTION and not name.startswith("beta_"))
-PROBABILITY = {"delivery_churn", "liquidity_regime", "liquidity_challenger", "gap_1d", "gap_21d"}
+APPROVED_LEDGER_MODULES = (
+    "volatility_yz",
+    "delivery_churn",
+    "liquidity_regime",
+    "raw_downside_floor",
+    "pairwise_risk_ranking",
+)
+SHADOW = ("volatility_yz",)
+PROBABILITY = {"delivery_churn", "liquidity_regime"}
 RANGE_INPUTS = {
     "pairwise_risk_ranking": "volatility",
-    "volatility_huber_range": "volatility",
     "volatility_yz": "volatility",
     "raw_downside_floor": "downside_floor",
     "liquidity_regime": "liquidity",
-    "liquidity_challenger": "liquidity",
 }
 FEATURES = ("beta_60", "dii_pct", "institutional_pct", "nifty50_ret_1d", "nifty50_ret_5d",
             "nifty50_ret_21d", "nifty50_vol_20d", "india_vix_level", "india_vix_change_5d",
@@ -85,7 +90,8 @@ def prediction_rows(symbol, day, index, unavailable):
     warning = ANOMALIES.get(day, {}).get(symbol)
     affected = set(warning.get("affected_modules", ())) if warning else set()
     values = {}
-    for name, horizon in HORIZONS.items():
+    for name in APPROVED_LEDGER_MODULES:
+        horizon = HORIZONS.get(name, 21)
         module, rows = index.get(name, ({}, {}))
         row = rows.get(symbol)
         flagged = RANGE_INPUTS.get(name) in affected
@@ -99,16 +105,7 @@ def prediction_rows(symbol, day, index, unavailable):
             "threshold": module.get("threshold"),
             "breakout_watch": row.get("breakout_watch") if row and not flagged else None,
         }
-    def agreement(names, tolerance):
-        observed = [values[n]["prediction"] for n in names]
-        if any(v is None for v in observed):
-            return None
-        spread = max(observed)-min(observed)
-        return {"spread": spread, "level": "close" if spread <= tolerance else "divergent", "tolerance": tolerance}
-    return values, {
-        "volatility": agreement(("pairwise_risk_ranking", "volatility_huber_range", "volatility_yz"), .005),
-        "liquidity": agreement(("liquidity_regime", "liquidity_challenger"), .10),
-    }
+    return values, {}
 
 
 @lru_cache(maxsize=3)

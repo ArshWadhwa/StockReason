@@ -156,8 +156,7 @@ export function SelectedStockIntelligenceWidget({
   }))
 
   const modEntries = predictions.value?.data.modules
-  const gap1d = modEntries?.gap_1d
-  const gap21d = modEntries?.gap_21d
+  const overnightVol = modEntries?.volatility_yz
 
   return (
     <article className="sr-card sr-profile-card" aria-label="Selected Stock Profile">
@@ -449,8 +448,7 @@ export function SelectedStockIntelligenceWidget({
             ['21-session downside (10th pct)', change(row.raw_return_floor) ?? '—'],
             ['Liquidity-impact probability', valid(row.liquidity_probability) ? `${(row.liquidity_probability * 100).toFixed(1)}%` : '—'],
             ['High delivery-share probability', valid(row.settlement_delivery_probability) ? `${(row.settlement_delivery_probability * 100).toFixed(1)}%` : '—'],
-            ['Next-session gap risk (Experimental · 1D)', gap1d?.prediction != null ? `${(gap1d.prediction * 100).toFixed(1)}%` : 'Unavailable'],
-            ['21-session gap risk (Experimental · 21D)', gap21d?.prediction != null ? `${(gap21d.prediction * 100).toFixed(1)}%` : 'Unavailable'],
+            ['Overnight swing volatility (21D)', overnightVol?.prediction != null ? `±${(overnightVol.prediction * 100).toFixed(2)}%/day` : 'Unavailable'],
           ].map(([k, v]) => (
             <div key={k} className="sr-delivery-row" style={{ cursor: 'default' }}>
               <span style={{ fontSize: 12.5 }}>{k}</span>

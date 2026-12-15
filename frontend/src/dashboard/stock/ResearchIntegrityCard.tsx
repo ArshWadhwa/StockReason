@@ -8,7 +8,7 @@ import { StockHeading } from './StockHeading'
 
 export function ResearchIntegrityCard({
   data,
-  predictions,
+  predictions: _predictions,
   evidence,
 }: {
   data: Stock
@@ -93,11 +93,6 @@ export function ResearchIntegrityCard({
         )}
       </div>
 
-      {predictions?.research_status && (
-        <div style={{ fontSize: 11.5, color: 'var(--card-muted)', borderTop: '1px solid var(--card-line)', paddingTop: 8 }}>
-          <strong>Deferred studies:</strong> Filing activity &amp; market R² remain withheld; beta is shadow research.
-        </div>
-      )}
     </article>
   )
 }

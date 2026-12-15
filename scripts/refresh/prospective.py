@@ -93,8 +93,15 @@ def inputs(root, stage, days):
     data=bars.loc[bars.date.isin(pd.to_datetime(days))].copy()
     want=raw_old.columns.tolist()
     new=causal_rows(data,events)
-    # Verify the anchored cumulative factors independently against the accepted vendor revision.
+    # Rebase raw_old only when its last observed adj_factor_cumulative already includes post-cutoff actions.
     future_shift={s:np.prod([f for _,f in steps]) for s,steps in events.items()}
+    last_old_factor=raw_old.sort_values('date').groupby('symbol')['adj_factor_cumulative'].last().to_dict()
+    rebase={s:last_old_factor[s] for s in future_shift if abs(last_old_factor.get(s,1.0)-1.0)>1e-6}
+    if rebase:
+        old_shift=raw_old.symbol.map(rebase).fillna(1.0).to_numpy(dtype=float)
+        raw_old=raw_old.copy()
+        raw_old['adj_factor_cumulative']=raw_old['adj_factor_cumulative']/old_shift
+        raw_old['adj_close']=raw_old['adj_close']/old_shift
     adjustment=data.symbol.map(future_shift).fillna(1).to_numpy(dtype=float)
     if not np.allclose(new.adj_close,data.adj_close.to_numpy()/adjustment,rtol=1e-10,atol=1e-9):
         raise ValueError('New causal action factors differ from the stage on the verified roster.')

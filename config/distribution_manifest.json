@@ -1,0 +1,158 @@
+{
+  "schema_version": 2,
+  "release_version": "v0.14.1-rc1",
+  "status": "INTEGRATED_VERIFIED_RELEASE_CANDIDATE_PROSPECTIVE_PENDING",
+  "compatible_git_base": "de6c9dc9bdf48d74fcc2b96483d6bf50c1e358cb",
+  "data_version": "corrected_2026-12-11",
+  "model_version": "0.14.1-rc1",
+  "calibration_state": "duan_smear_2026-11-11",
+  "feature_version": "corrected_v1_96f",
+  "snapshot_version": "2026-12-11",
+  "auth_required": true,
+  "huggingface": {
+    "model_repo_id": "ARYANBALODI3244/stockreason-models",
+    "model_repo_revision": "e3d6005d293328b388f67bcefa4bf5630567f203",
+    "dataset_repo_id": "ARYANBALODI3244/stockreason-data",
+    "dataset_repo_revision": "13cc6c93b68fb00a280c568047b4a0cfd8c5b252",
+    "visibility": "private"
+  },
+  "required_models": [
+    {
+      "path": "models/releases/v0.14.1-rc1/downside_floor.txt",
+      "remote_path": "releases/v0.14.1-rc1/downside_floor.txt",
+      "size_bytes": 408521,
+      "sha256": "604c97ebf40097c47b7059495ab81aeb0c5c9229081e0bb6cead049890125aa9"
+    },
+    {
+      "path": "models/releases/v0.14.1-rc1/liquidity_risk.txt",
+      "remote_path": "releases/v0.14.1-rc1/liquidity_risk.txt",
+      "size_bytes": 283107,
+      "sha256": "4817dbc5078e02c4aea4770ec97ce22d640ae83e4363e8850d8f12f28459ea35"
+    },
+    {
+      "path": "models/releases/v0.14.1-rc1/overall_volatility.txt",
+      "remote_path": "releases/v0.14.1-rc1/overall_volatility.txt",
+      "size_bytes": 624649,
+      "sha256": "299efb0edc80bf1b70bc006fe750eea5d9324388ea73c8eaa5b01d6d323346ab"
+    },
+    {
+      "path": "models/releases/v0.14.1-rc1/overnight_volatility.txt",
+      "remote_path": "releases/v0.14.1-rc1/overnight_volatility.txt",
+      "size_bytes": 495828,
+      "sha256": "470307158901a2f3806c5e1c28250784b76f6373ee57d37f0abdbde7f4dc9d06"
+    },
+    {
+      "path": "models/releases/v0.14.1-rc1/release_manifest.json",
+      "remote_path": "releases/v0.14.1-rc1/release_manifest.json",
+      "size_bytes": 11944,
+      "sha256": "d911d1c872cd04dc8313594bca165f5c9b97e7438a7bac8e674058fe0106887f"
+    },
+    {
+      "path": "models/releases/v0.14.1-rc1/return_ranking.txt",
+      "remote_path": "releases/v0.14.1-rc1/return_ranking.txt",
+      "size_bytes": 739793,
+      "sha256": "8fb02eac92429bbd2db3f06fb61be3075c83ae1ad0e72f699237ebc9d9b646fe"
+    },
+    {
+      "path": "models/releases/v0.14.1-rc1/settlement_delivery.txt",
+      "remote_path": "releases/v0.14.1-rc1/settlement_delivery.txt",
+      "size_bytes": 892144,
+      "sha256": "000c0268ae3697e4b1ba37fcf143cbd695c73d64605ea65bbe7795603023e782"
+    },
+    {
+      "path": "models/releases/v0.14.1-rc1/training_evidence.json",
+      "remote_path": "releases/v0.14.1-rc1/training_evidence.json",
+      "size_bytes": 2125,
+      "sha256": "a0e76786a68fe31658cf0634e5f5811159838e3918da2ba7adf99254d354902b"
+    }
+  ],
+  "required_runtime_data": [
+    {
+      "path": "data/external/sector_indices/NIFTY_50_corrected_20261211.parquet",
+      "remote_path": "external/sector_indices/NIFTY_50_corrected_20261211.parquet",
+      "size_bytes": 233695,
+      "sha256": "8c6dc9dcc36d1cbb0305109e7ad2b96c59d15f12d5ea309e66a91824955400f9"
+    },
+    {
+      "path": "data/external/sector_indices/INDIA_VIX_20261211.parquet",
+      "remote_path": "external/sector_indices/INDIA_VIX_20261211.parquet",
+      "size_bytes": 137317,
+      "sha256": "3ef08a549aac7e3a5c385711d884be37a9baf6699029ed0420d9e5c640ab9b74"
+    },
+    {
+      "path": "data/derived/prospective_features_corrected_v1.parquet",
+      "remote_path": "derived/prospective_features_corrected_v1.parquet",
+      "size_bytes": 3512387,
+      "sha256": "73b7c4d370d5bebf578c57ac85a1444126bb8df5914ce322f5903e6b2b5b93d6"
+    },
+    {
+      "path": "data/refresh/accepted/current.json",
+      "remote_path": "refresh/accepted/current.json",
+      "size_bytes": 4643,
+      "sha256": "35db355d7644a2ecb894c5670b9917bed551743cab1655984572ea02b402e467"
+    },
+    {
+      "path": "data/refresh/rc_snapshots/2026-12-11/predictions.parquet",
+      "remote_path": "refresh/rc_snapshots/2026-12-11/predictions.parquet",
+      "size_bytes": 97812,
+      "sha256": "3eb1d78f62fac8264b30ef8fd62c786eaf8340a25646d2878219c049960ee890"
+    },
+    {
+      "path": "data/refresh/rc_snapshots/2026-12-11/run_metadata.json",
+      "remote_path": "refresh/rc_snapshots/2026-12-11/run_metadata.json",
+      "size_bytes": 21474,
+      "sha256": "feb316ded23e769acaae4fa1602269d077201eabbfe74a52ffceae574fdc0aa1"
+    },
+    {
+      "path": "data/derived/dashboard/manifest.json",
+      "remote_path": "derived/dashboard/manifest.json",
+      "size_bytes": 6042,
+      "sha256": "4945fc14aada7d3365ce6ecb4d28535fd563c321f96a941f84137a0200a34259"
+    },
+    {
+      "path": "data/derived/dashboard/rankings_latest.json",
+      "remote_path": "derived/dashboard/rankings_latest.json",
+      "size_bytes": 1315792,
+      "sha256": "fbcbd2366244d9465c8e71791457e9d6d8c8f63977b7a6a5d2d539f7c67c37af"
+    },
+    {
+      "path": "data/derived/dashboard/evidence.json",
+      "remote_path": "derived/dashboard/evidence.json",
+      "size_bytes": 12765,
+      "sha256": "721d22b888500180354e6fd5d534b8b92ff327e0526234d063334644a0d58f43"
+    },
+    {
+      "path": "data/derived/dashboard/limits.json",
+      "remote_path": "derived/dashboard/limits.json",
+      "size_bytes": 16947,
+      "sha256": "7b12306eccd660acd6f675ba76026e49bcb9df6ce239d68e29e6b0d4252be7f3"
+    },
+    {
+      "path": "data/derived/dashboard/stock_history.sqlite",
+      "remote_path": "derived/dashboard/stock_history.sqlite",
+      "size_bytes": 62054400,
+      "sha256": "95fefa99cf248607bb2dc0b6456f4efd4acf2757f47eb5ac8371dd0704162bbd"
+    },
+    {
+      "path": "data/_flat.csv",
+      "remote_path": "_flat.csv",
+      "size_bytes": 10913098,
+      "sha256": "791ffc7df10df88fca1633b76546e8748ee04b06d48f09292b583e66a83d39a4"
+    },
+    {
+      "path": "data/derived/dashboard/pilot.json",
+      "remote_path": "derived/dashboard/pilot.json",
+      "size_bytes": 70742,
+      "sha256": "4b6c006856f59a5793a65954028962ac8f4aec174e5d3e10dfc51f8d286366aa"
+    }
+  ],
+  "optional_training_data": [
+    {
+      "path": "data/processed/canonical_panel_corrected_20261211.parquet",
+      "remote_path": "processed/canonical_panel_corrected_20261211.parquet",
+      "size_bytes": 1639874346,
+      "sha256": "950fda5f8f84f084440af09ff5dc3cb78df23a898e57e1a7efd9051c6b1c8ff0",
+      "note": "Required only for historical refitting via retrain.py"
+    }
+  ]
+}

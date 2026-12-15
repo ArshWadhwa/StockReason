@@ -37,6 +37,7 @@ results/live_scores/
 
 # Model Weights & Cache
 models/features_latest.parquet
+models/releases/
 models/hf_staging/
 catboost_info/
 mlruns/

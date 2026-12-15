@@ -91,7 +91,7 @@ export default function Track() {
       </div>
       <section id="forward" className="forward-band">
         <div style={{ marginBottom: 8 }}>
-          <span className="bento-pill warn">PROSPECTIVE LIVE TEST</span>
+          <span className="bento-pill warn">PROSPECTIVE FORWARD TEST</span>
         </div>
         <LiveTestCard small />
         <p>Expected first settlement: ~12 Jan 2027.</p>
@@ -158,7 +158,7 @@ export default function Track() {
                   }
                 })
                 return (
-                  <div className="quant-chart" aria-label="Brier skill and 95% confidence intervals">
+                  <div className="quant-chart" aria-label="Brier skill and 95% intervals">
                     <ResponsiveContainer width="100%" height={260}>
                       <BarChart data={skillData} margin={{ top: 32, left: 0, right: 10, bottom: 4 }}>
                         <CartesianGrid vertical={false} stroke="var(--border)" />

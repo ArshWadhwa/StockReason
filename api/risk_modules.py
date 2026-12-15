@@ -20,22 +20,12 @@ SCORES = {
     "raw_downside_floor": "raw_return_floor",
 }
 BADGES = {
-    "delivery_churn": "Verified core", "liquidity_regime": "Verified probability gauge",
-    "pairwise_risk_ranking": "Verified core", "raw_downside_floor": "Forward validation",
-    "portfolio_risk_budget": "Descriptive comparison",
+    "delivery_churn": "Settlement Delivery",
+    "liquidity_regime": "Liquidity Risk",
+    "pairwise_risk_ranking": "Overall Volatility",
+    "raw_downside_floor": "Downside Floor",
 }
-DEFERRED = [
-    ("Market-driven R²", "Rejected. Calibrated Brier skill +0.31%, with a 95% interval of −5.45% to +8.18%.",
-     "docs/quant_modules/risk_probability_evidence.json", "Quantitative benchmark review"),
-    ("Market beta", "Appendix only. Calibrated Brier skill +2.84%, with a 95% interval of −1.45% to +8.32%.",
-     "docs/quant_modules/risk_probability_evidence.json", "Quantitative benchmark review"),
-    ("Overnight gap alerts", "Alerts off. The original model scored 0.6972 ROC-AUC and +4.05% Brier skill. The alert detected 3.65% of new gaps, versus 2.89% for the challenger.",
-     "results/quant_modules/followup/FOLLOWUP_REPORT.md", "ed9ab78"),
-    ("Filing materiality", "Failed the 0.010 average-precision gain gate. Original headline gain +0.0045; later text stack +0.00877. The archive has 139,757 date-ambiguous timestamps and zero verified local historical PDFs.",
-     "results/quant_modules/integration/INTEGRATION_REPORT.md", "c9d7b6c"),
-    ("Static and rolling conformal shifts", "Overall historical coverage of 82.59%–87.37% fell below the frozen 89%–91% band; pinball loss exceeded the raw floor in each variant.",
-     "results/quant_modules/followup/downside.json", "results/quant_modules/VERIFICATION_REPORT.md"),
-]
+DEFERRED = []
 
 
 def document(path, data, first, last):

@@ -78,18 +78,13 @@ def rebuild(root, raw, market, filings, *, delivery_directory=None, causal_after
     raw=raw.copy()
     raw['high_adj']=raw.high*raw.adj_factor_cumulative
     raw['low_adj']=raw.low*raw.adj_factor_cumulative
+    raw['prev_close_adj']=raw.prev_close*raw.adj_factor_cumulative
     df=compute_technical_features(raw,close_col='adj_close',high_col='high_adj',low_col='low_adj')
     # Frozen panel parity identifies these two original conventions. The generic
     # library uses close and a different denominator offset for its version.
     df['hl_spread']=(df.high-df.low)/df.low
     volume_average=df.groupby('symbol',sort=False).volume.transform(lambda values:values.rolling(20,min_periods=10).mean())
     df['vol_ratio_20d']=df.volume/(volume_average+1.0)
-    if causal_after is not None:
-        new=df.date.gt(causal_after)
-        # The vintage on an observation date has adjustment factor 1 on that day.
-        # MACD is linear in prices, so unscale the indicator to that vintage.
-        df.loc[new,'macd_diff']=(df.loc[new,'macd_diff']/df.loc[new,'adj_factor_cumulative'])
-    df=df.drop(columns=['high_adj','low_adj','adj_close','adj_factor_cumulative'])
     directory=delivery_directory or root/VENDOR/'delivery/nse'
     df=load_delivery_features_for_panel(df,str(directory))
     df=merge_market_and_sector_features(df,market)
@@ -101,7 +96,8 @@ def rebuild(root, raw, market, filings, *, delivery_directory=None, causal_after
                      right_on='publication_date',tolerance=pd.Timedelta(days=120))
     df=normalize_return_features(df.sort_values(['symbol','date'],kind='stable'))
     df['liquid']=liquid_universe(df)
-    return add_ranking_features(df)
+    df=add_ranking_features(df)
+    return df.drop(columns=['high_adj','low_adj','prev_close_adj','adj_close','adj_factor_cumulative'],errors='ignore')
 
 
 def parity(root):

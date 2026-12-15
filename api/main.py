@@ -90,7 +90,7 @@ data_hub = StockReasonDataHub()
 service = StockReasonAPIService(data_hub=data_hub)
 
 
-ModelChoice = Literal["baseline", "lightgbm", "catboost", "best"]
+ModelChoice = Literal["baseline", "lightgbm", "best"]
 SYMBOL_PATTERN = r"[A-Z0-9][A-Z0-9&._-]{0,31}"
 _rate_lock = Lock()
 _rate_windows = {}

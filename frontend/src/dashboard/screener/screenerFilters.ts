@@ -1,9 +1,9 @@
 import { bands as b } from '../constants.ts'
 import { valid } from '../format.ts'
 import { cost, hideFund, missingRisk, swing, type Row } from '../selectors.ts'
-import type { shadow } from '../predictionTypes.ts'
+import type { Estimator } from '../predictionTypes.ts'
 
-export type ShadowKey = (typeof shadow)[number]
+export type ShadowKey = Estimator
 export type ResearchMap = Record<string, Partial<Record<ShadowKey, number | null>>>
 
 export type ScreenerPreset =
@@ -334,7 +334,7 @@ export function matchesPreset(r: Row, preset: ScreenerPreset): boolean {
 export function evaluateRowMatch(
   r: Row,
   state: ScreenerFilterState,
-  researchRow?: Partial<Record<ShadowKey, number | null>>,
+  _researchRow?: Partial<Record<ShadowKey, number | null>>,
 ): { matched: boolean; reasons: MatchReason[] } {
   const reasons: MatchReason[] = []
   const warn = !!r.volatility_warning
@@ -559,20 +559,7 @@ export function evaluateRowMatch(
       return { matched: false, reasons: [] }
   }
 
-  // 11. Experimental Research
-  if (state.maxGap1d != null) {
-    const v = researchRow?.gap_1d
-    if (!valid(v) || v > state.maxGap1d) return { matched: false, reasons: [] }
-  }
-  if (state.maxGap21d != null) {
-    const v = researchRow?.gap_21d
-    if (!valid(v) || v > state.maxGap21d) return { matched: false, reasons: [] }
-  }
-  if (state.maxLiqChallenger != null) {
-    const v = researchRow?.liquidity_challenger
-    if (!valid(v) || v > state.maxLiqChallenger) return { matched: false, reasons: [] }
-  }
-
+  // 11. Analytical filters
   return { matched: true, reasons }
 }
 
@@ -939,7 +926,7 @@ export function getActiveFilterChips(state: ScreenerFilterState): ActiveChip[] {
   if (state.maxLiqChallenger != null) {
     chips.push({
       id: 'liqCh',
-      label: `Liq. challenger (Exp.): ≤ ${(state.maxLiqChallenger * 100).toFixed(0)}%`,
+      label: `Liquidity Risk: ≤ ${(state.maxLiqChallenger * 100).toFixed(0)}%`,
       clear: (s) => ({ ...s, maxLiqChallenger: null }),
     })
   }

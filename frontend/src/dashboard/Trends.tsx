@@ -237,12 +237,10 @@ const cards = [
     },
   },
   {
-    title: 'Unusual Trading Volume & Overnight Gap Risk',
-    subtitle: 'Stocks trading far above their normal 20-day daily volume, plus experimental overnight gap risk models.',
+    title: 'Unusual Trading Volume',
+    subtitle: 'Stocks trading far above their normal 20-day daily volume.',
     tabs: {
       volume: 'Volume Spikes',
-      gap_1d: 'Next-Day Gap Risk (Research)',
-      gap_21d: '1-Month Gap Risk (Research)',
     },
   },
 ]
