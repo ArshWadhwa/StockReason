@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """StockReason — Hugging Face Model Upload Utility.
 
-Uploads verified native model artifacts and metadata to a private/team Hugging Face repository
-using an explicit allowlist and official huggingface_hub API.
+Stages and uploads both the latest root/experimental model artifacts and legacy checkpoints
+to a Hugging Face model repository using an explicit allowlist and official huggingface_hub API.
 """
 
-import os
-import sys
-import json
 import hashlib
+import json
 import logging
+import os
+import shutil
+import sys
 from pathlib import Path
-from typing import Dict, List, Any, Optional
 
 try:
-    from huggingface_hub import HfApi, create_repo
+    from huggingface_hub import HfApi, create_repo, get_token
     HAS_HF = True
 except ImportError:
     HAS_HF = False
@@ -23,14 +23,17 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("upload_models")
 
 DEFAULT_REPO_ID = "stockreason-models"
-PUBLISHED_MODELS = Path("models/legacy")
+MODELS_DIR = Path("models")
 
-# Strict upload allowlist
-UPLOAD_ALLOWLIST = [
-    PUBLISHED_MODELS / "manifest.json",
-    PUBLISHED_MODELS / "config.json",
-    PUBLISHED_MODELS / "lightgbm_21d.txt",
-    PUBLISHED_MODELS / "catboost_21d.cbm",
+LATEST_FILES = [
+    "artifact_manifest.json",
+    "manifest.json",
+    "config.json",
+    "lightgbm_21d.txt",
+    "catboost_21d.cbm",
+    "excess_classifier_21d.txt",
+    "excess_calibration_21d.json",
+    "features_latest.parquet",
 ]
 
 
@@ -42,63 +45,46 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def prepare_staging_bundle(staging_dir: Path) -> Path:
-    """Prepares structured Hugging Face repository directory adhering to distribution specification."""
+def prepare_staging_bundle(staging_dir: Path, models_dir: Path = MODELS_DIR) -> Path:
+    """Stage latest, experimental, and legacy model artifacts with a SHA-256 checksum index."""
+    if staging_dir.exists():
+        shutil.rmtree(staging_dir)
     staging_dir.mkdir(parents=True, exist_ok=True)
-    (staging_dir / "lightgbm").mkdir(exist_ok=True)
-    (staging_dir / "catboost").mkdir(exist_ok=True)
-    (staging_dir / "examples").mkdir(exist_ok=True)
 
-    # 1. Manifest and Requirements
-    with open(PUBLISHED_MODELS / "manifest.json", "r") as f:
-        manifest = json.load(f)
-    with open(staging_dir / "manifest.json", "w") as f:
-        json.dump(manifest, f, indent=2)
+    checksums: dict[str, str] = {}
 
-    with open(PUBLISHED_MODELS / "config.json", "r") as f:
-        config = json.load(f)
+    def copy_tracked(src: Path, rel_dst: str) -> None:
+        if not src.is_file():
+            return
+        dst = staging_dir / rel_dst
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        checksums[rel_dst] = sha256_file(src)
 
-    # 2. LightGBM
-    lgb_src = PUBLISHED_MODELS / "lightgbm_21d.txt"
-    if lgb_src.exists():
-        with open(lgb_src, "rb") as f_in, open(staging_dir / "lightgbm" / "model.txt", "wb") as f_out:
-            f_out.write(f_in.read())
-        with open(staging_dir / "lightgbm" / "config.json", "w") as f:
-            json.dump({
-                "algorithm": "LightGBMRegressor",
-                "objective": "regression_l1",
-                "horizon": 21,
-                "sha256": sha256_file(lgb_src),
-            }, f, indent=2)
+    # 1. Latest root models & manifests
+    for fname in LATEST_FILES:
+        copy_tracked(models_dir / fname, fname)
 
-    # 3. CatBoost
-    cb_src = PUBLISHED_MODELS / "catboost_21d.cbm"
-    if cb_src.exists():
-        with open(cb_src, "rb") as f_in, open(staging_dir / "catboost" / "model.cbm", "wb") as f_out:
-            f_out.write(f_in.read())
-        with open(staging_dir / "catboost" / "config.json", "w") as f:
-            json.dump({
-                "algorithm": "CatBoostRegressor",
-                "loss_function": "MAE",
-                "horizon": 21,
-                "sha256": sha256_file(cb_src),
-            }, f, indent=2)
+    # 2. Experimental models
+    exp_dir = models_dir / "experimental"
+    if exp_dir.is_dir():
+        for p in sorted(exp_dir.rglob("*")):
+            if p.is_file():
+                copy_tracked(p, f"experimental/{p.relative_to(exp_dir).as_posix()}")
 
-    # 4. Minimal inference example
-    with open(staging_dir / "examples" / "sample_input.json", "w") as f:
-        json.dump({"symbol": "RELIANCE", "close": 2500.0, "horizon_days": 21}, f, indent=2)
+    # 3. Legacy models (preserve backward-compatible paths)
+    legacy_dir = models_dir / "legacy"
+    if legacy_dir.is_dir():
+        for fname in ["manifest.json", "config.json", "lightgbm_21d.txt", "catboost_21d.cbm"]:
+            copy_tracked(legacy_dir / fname, f"legacy/{fname}")
+        copy_tracked(legacy_dir / "lightgbm_21d.txt", "lightgbm/model.txt")
+        copy_tracked(legacy_dir / "catboost_21d.cbm", "catboost/model.cbm")
 
-    with open(staging_dir / "examples" / "inference.py", "w") as f:
-        f.write('''import json
-import lightgbm as lgb
+    with open(staging_dir / "checksums.json", "w") as f:
+        json.dump(checksums, f, indent=2, sort_keys=True)
 
-booster = lgb.Booster(model_file="../lightgbm/model.txt")
-print("Model loaded. Num features:", booster.num_feature())
-''')
-
-    # 5. README / Model Card
     with open(staging_dir / "README.md", "w") as f:
-        f.write('''---
+        f.write("""---
 language: en
 tags:
 - finance
@@ -111,33 +97,27 @@ license: mit
 
 # StockReason Model Distribution & Research Checkpoints
 
-This repository hosts native model artifacts for the **StockReason** multi-horizon Indian equity research project.
-
-## Models Included
-- **`lightgbm/model.txt`**: Native LightGBM 21-day log-return regressor (L1 loss).
-- **`catboost/model.cbm`**: Native CatBoost 21-day return regressor (MAE loss).
-
-## Empirical Performance Summary (2024–2026 Diagnostic Holdout)
-- **No-Change Benchmark MAPE:** 8.7648% | INR Price MAE: ₹103.40 | Rank IC: 0.0000
-- **LightGBM 21d MAPE:** 8.7549% | INR Price MAE: ₹103.71 | Mean Rank IC: +0.0731
-- **CatBoost 21d MAPE:** 8.7612% | INR Price MAE: ₹103.65 | Mean Rank IC: +0.0654
-
-## Limitations
-- Machine learning models do not outperform the No-Change statistical baseline on nominal price MAE in INR.
-- Cross-sectional ranking demonstrates statistically significant signal (Mean Rank IC +0.0731, IR 0.78).
-''')
+Hosts verified latest, experimental, and legacy model artifacts for **StockReason**.
+""")
 
     return staging_dir
 
 
-def main():
-    token = os.environ.get("HF_TOKEN")
+def resolve_repo_id(api: "HfApi", repo_id: str) -> str:
+    if "/" in repo_id:
+        return repo_id
+    owner = api.whoami().get("name")
+    return f"{owner}/{repo_id}" if owner else repo_id
+
+
+def main() -> None:
+    token = os.environ.get("HF_TOKEN") or (get_token() if HAS_HF else None)
     repo_id = os.environ.get("HF_REPO_ID", DEFAULT_REPO_ID)
-    staging_dir = Path("models/hf_staging")
+    staging_dir = MODELS_DIR / "hf_staging"
 
     logger.info("Preparing Hugging Face staging bundle at %s...", staging_dir)
     prepare_staging_bundle(staging_dir)
-    logger.info("Staging bundle prepared successfully with verified allowlist artifacts.")
+    logger.info("Staging bundle prepared successfully.")
 
     if not HAS_HF:
         logger.error("huggingface_hub is not installed in current environment.")
@@ -145,27 +125,25 @@ def main():
 
     if not token:
         logger.warning(
-            "HF_TOKEN environment variable is not set. Local bundle is prepared at '%s', "
-            "but remote upload is BLOCKED pending user authentication.", staging_dir
+            "HF_TOKEN is not set. Local bundle is staged at '%s', "
+            "but remote upload is BLOCKED pending Hugging Face authentication.",
+            staging_dir,
         )
         print("HF_UPLOAD_STATUS: BLOCKED_NO_TOKEN")
         sys.exit(0)
 
     try:
         api = HfApi(token=token)
-        user_info = api.whoami()
-        logger.info("Authenticated with Hugging Face as user/org: %s", user_info.get("name", "unknown"))
-
-        # Create private repo if not existing
-        create_repo(repo_id, token=token, private=True, exist_ok=True, repo_type="model")
-        logger.info("Uploading bundle to %s (private)...", repo_id)
+        full_repo_id = resolve_repo_id(api, repo_id)
+        create_repo(full_repo_id, token=token, private=True, exist_ok=True, repo_type="model")
+        logger.info("Uploading model bundle to %s (private)...", full_repo_id)
         api.upload_folder(
             folder_path=str(staging_dir),
-            repo_id=repo_id,
+            repo_id=full_repo_id,
             repo_type="model",
-            commit_message="chore: release StockReason v0.14 verified model artifacts",
+            commit_message="chore: release StockReason latest & legacy model artifacts",
         )
-        logger.info("Successfully uploaded model bundle to Hugging Face: https://huggingface.co/%s", repo_id)
+        logger.info("Uploaded model bundle to https://huggingface.co/%s", full_repo_id)
         print("HF_UPLOAD_STATUS: SUCCESS")
     except Exception as e:
         logger.exception("Failed to upload to Hugging Face: %s", str(e))

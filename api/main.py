@@ -31,6 +31,12 @@ logger = logging.getLogger("stockreason_api")
 @asynccontextmanager
 async def lifespan(app):
     try:
+        from scripts.sync_hf_data import ensure_datasets_ready
+
+        ensure_datasets_ready(Path(__file__).resolve().parents[1] / "data")
+    except Exception:
+        logger.warning("First-instance dataset bootstrap skipped or failed", exc_info=True)
+    try:
         active_dashboard(app.state.dashboard_store).verified(force=True)
     except DashboardUnavailable as error:
         logger.warning("Dashboard bundle unavailable: %s", error)
