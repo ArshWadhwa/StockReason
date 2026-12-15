@@ -4,7 +4,7 @@ import { Info, X, AlertTriangle } from 'lucide-react'
 import { Link } from './ui'
 import { useDashboard } from './context'
 import { useData } from './client'
-import { copy, labels, terms, universe, type Field, missing, mismatch, review, groups } from './copy'
+import { copy, labels, terms, type Field, missing, mismatch, review, groups } from './copy'
 import { valid, share, dateText, signed, count } from './format'
 import { swing, cost, type Row } from './selectors'
 import type { RiskProof } from './risk_first_data'
@@ -111,16 +111,32 @@ export function State({ request: r }: { request: RequestState }) {
     </span>
   )
 }
+const compactUniverse = {
+  liquid: 'Liquid 400',
+  full: 'All scored stocks',
+} as const
+
 export function UniverseSwitch({ disableLiquid = false }: { disableLiquid?: boolean } = {}) {
   const { cohort, navigate } = useDashboard()
   return (
-    <div role="group" aria-label={copy.stockList} className="switch">
+    <div
+      role="group"
+      aria-label={copy.stockList}
+      className="switch"
+      title="Liquid 400 is determined by the documented trailing trading-value eligibility methodology."
+    >
       {(['liquid', 'full'] as const).map((key) => (
         <button
           key={key}
           aria-pressed={cohort === key && !(disableLiquid && key === 'liquid')}
           disabled={disableLiquid && key === 'liquid'}
-          title={disableLiquid && key === 'liquid' ? 'Not in Top 400 by trading value' : undefined}
+          title={
+            disableLiquid && key === 'liquid'
+              ? 'Not in Liquid 400 by trailing trading-value eligibility'
+              : key === 'liquid'
+                ? 'Liquid 400: determined by trailing trading-value eligibility methodology'
+                : 'All scored NSE stocks in the accepted snapshot'
+          }
           onClick={() => {
             const q = new URLSearchParams(location.search)
             q.set('universe', key)
@@ -128,7 +144,7 @@ export function UniverseSwitch({ disableLiquid = false }: { disableLiquid?: bool
             navigate(location.pathname + '?' + q)
           }}
         >
-          {universe[key]}
+          {compactUniverse[key]}
         </button>
       ))}
     </div>

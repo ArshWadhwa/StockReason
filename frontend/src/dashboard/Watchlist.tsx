@@ -1,99 +1,38 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  ArrowUpRight,
+  Download,
+  GitCompareArrows,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  X,
+} from 'lucide-react'
+import { usePersonal, seedWatch, setHolding, toggleCompare, toggleWatch, type Holding } from './personalStore'
 import { useRows } from './useRows'
-import { usePersonal, seedWatch, setHolding, toggleWatch } from './personalStore'
-import { saved, save } from './preferences'
-import { StockActions } from './PersonalActions'
-import { Sparkline, useSparklines } from './Sparkline'
 import { useData } from './client'
-import { fixed, money, priceInr, wholeInr, valid } from './format'
+import { saved, save } from './preferences'
+import { cleanName, dailyMove, priceInr, signed, valid } from './format'
 import { Link } from './ui'
-import { stockPath } from './context'
+import { stockPath, useDashboard } from './context'
 import { State } from './shared'
-import type { Prediction } from './predictionTypes'
-const starters = 'TCS RELIANCE HDFCBANK ICICIBANK INFY LT SBIN ITC'.split(' ')
-const ONBOARDING_STARTERS = [
-  'TCS',
-  'RELIANCE',
-  'HDFCBANK',
-  'ICICIBANK',
-  'INFY',
-  'LT',
-  'SBIN',
-  'ITC',
-  'TATAMOTORS',
-  'BHARTIARTL',
-]
+import { useWatchlistData } from './watchlist/useWatchlistData'
+import { OverviewWorkspace, type RiskFilter } from './watchlist/OverviewWorkspace'
+import { RiskAnalysisWorkspace } from './watchlist/RiskAnalysisWorkspace'
+import { PositionsWorkspace } from './watchlist/PositionsWorkspace'
+import type { PeriodSessions } from './watchlist/watchlistMetrics'
+import './watchlist/watchlist.css'
+
 export const ONBOARD_KEY = 'stockreason.onboarded.v1'
-import { useDashboard } from './context'
-import { swing as tier } from './selectors'
-import { swings } from './copy'
-import { change, total, cleanName, pct, signed, tone, dailyMove } from './format'
-import { BarChart, Bar, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { setCompare } from './personalStore'
+const STARTERS = ['TCS', 'RELIANCE', 'HDFCBANK', 'ICICIBANK', 'INFY', 'LT', 'SBIN', 'ITC']
 
-function BetaFetcher({
-  symbol,
-  onLoad,
-}: {
-  symbol: string
-  onLoad: (symbol: string, beta: number | null) => void
-}) {
-  const res = useData<Prediction>('/stocks/' + encodeURIComponent(symbol) + '/predictions')
-  const beta = res.value?.data.beta_60 ?? null
-  useEffect(() => {
-    if (res.value) onLoad(symbol, beta)
-  }, [symbol, beta, res.value, onLoad])
-  return null
+type WorkspaceTab = 'overview' | 'risk' | 'positions'
+
+function readTabFromUrl(): WorkspaceTab {
+  const tab = new URLSearchParams(location.search).get('tab')
+  return tab === 'risk' || tab === 'positions' ? tab : 'overview'
 }
 
-function Picker({ action }: { action?: React.ReactNode }) {
-  const [query, set] = useState('')
-  const { watch } = usePersonal()
-  const index = useData<{ symbol: string; name: string | null }[]>('/search-index')
-  const term = query.trim().toLowerCase()
-  const symbols = term
-    ? (index.value?.data ?? [])
-        .filter((r) => [r.symbol, r.name].some((n) => n?.toLowerCase().includes(term)))
-        .sort((a, b) => Number(b.symbol.toLowerCase() === term) - Number(a.symbol.toLowerCase() === term))
-        .map((r) => r.symbol)
-    : watch.length < 5
-      ? starters
-      : []
-  const hits = symbols.filter((s) => !watch.some((x) => x.symbol === s)).slice(0, 8)
-  const add = (s: string) => {
-    seedWatch([s])
-    set('')
-  }
-  return (
-    <div className="picker">
-      <div className="line">
-        <input
-          type="search"
-          aria-label="Add stock"
-          placeholder="+ Add ticker or company"
-          style={{ width: '260px' }}
-          value={query}
-          onChange={(e) => set(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && hits.length) add(hits[0])
-            if (e.key === 'Escape') set('')
-          }}
-        />
-        {action}
-      </div>
-      {(hits.length > 0 || (term && !hits.length)) && (
-        <div className="chips">
-          {hits.map((s) => (
-            <button key={s} onClick={() => add(s)}>
-              + {s}
-            </button>
-          ))}
-          {term && !hits.length && <small>No new matches</small>}
-        </div>
-      )}
-    </div>
-  )
-}
 export function OnboardingCard({ onDone }: { onDone: () => void }) {
   const [query, setQuery] = useState('')
   const { watch } = usePersonal()
@@ -106,565 +45,463 @@ export function OnboardingCard({ onDone }: { onDone: () => void }) {
         .sort((a, b) => Number(b.symbol.toLowerCase() === term) - Number(a.symbol.toLowerCase() === term))
         .slice(0, 8)
     : []
+
   const finish = () => {
     save(ONBOARD_KEY, '1')
     onDone()
   }
-  const addMatch = (symbol: string) => {
-    if (!watched.has(symbol)) seedWatch([symbol])
-    setQuery('')
-  }
+
   return (
-    <section className="onboarding-card snapshot" aria-label="Choose stocks to follow">
-      <h2>Which stocks do you want to keep in mind?</h2>
-      <p>
-        Pick a few NSE stocks you follow or own. We&apos;ll track their daily swings, 1-month bad-case risk,
-        and rank changes here.
-      </p>
-      <div className="picker" style={{ position: 'relative' }}>
-        <input
-          type="search"
-          aria-label="Add ticker or company"
-          placeholder="+ Add ticker or company"
-          style={{ width: '100%', maxWidth: '340px' }}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && matches.length) addMatch(matches[0].symbol)
-            if (e.key === 'Escape') setQuery('')
-          }}
-        />
-        {term && (
-          <div
-            role="listbox"
-            aria-label="Matching stocks"
+    <div className="wl-root">
+      <section className="wl-card wl-card--warm" aria-label="Choose stocks to follow">
+        <h1 className="wl-title">My Stocks</h1>
+        <p className="wl-subtitle">
+          Pick NSE stocks you follow or own to unlock personal risk analysis, correlations, benchmark comparisons, and position stress testing.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <input
+            type="search"
+            aria-label="Add ticker or company"
+            placeholder="+ Add ticker or company"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && matches.length && !watched.has(matches[0].symbol)) {
+                seedWatch([matches[0].symbol])
+                setQuery('')
+              }
+            }}
             style={{
-              marginTop: 6,
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              padding: 6,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 4,
-              maxWidth: 340,
+              width: 'min(360px, 100%)',
+              padding: '9px 12px',
+              borderRadius: 10,
+              border: '1px solid var(--wl-border-strong)',
+              background: 'var(--wl-surface)',
+              color: 'var(--wl-ink)',
+              fontSize: 13.5,
+            }}
+          />
+          <button
+            type="button"
+            className="wl-btn-primary"
+            onClick={() => {
+              seedWatch(STARTERS.slice(0, 6))
+              finish()
             }}
           >
-            {matches.length ? (
-              matches.map((r) => {
-                const isAdded = watched.has(r.symbol)
-                return (
-                  <button
-                    key={r.symbol}
-                    type="button"
-                    role="option"
-                    aria-selected={isAdded}
-                    onClick={() => addMatch(r.symbol)}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      textAlign: 'left',
-                      gap: 8,
-                    }}
-                  >
-                    <span>
-                      <strong>{r.symbol}</strong>{' '}
-                      <small>{cleanName(r.name ?? '')}</small>
-                    </span>
-                    <span>{isAdded ? '✓' : '+'}</span>
-                  </button>
-                )
-              })
-            ) : (
-              <small style={{ padding: '4px 6px' }}>No matching stocks</small>
-            )}
+            Load 6 large-cap starters
+          </button>
+          {watch.length > 0 && (
+            <button type="button" className="wl-btn-secondary" onClick={finish}>
+              Continue to workspace ({watch.length}) →
+            </button>
+          )}
+        </div>
+        {matches.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {matches.map((r) => (
+              <button
+                key={r.symbol}
+                type="button"
+                className="wl-monogram"
+                onClick={() => {
+                  if (!watched.has(r.symbol)) seedWatch([r.symbol])
+                  setQuery('')
+                }}
+              >
+                {watched.has(r.symbol) ? '✓' : '+'} {r.symbol}
+              </button>
+            ))}
           </div>
         )}
-      </div>
-      <div className="chips" role="group" aria-label="Popular NSE stocks">
-        {ONBOARDING_STARTERS.map((sym) => {
-          const isAdded = watched.has(sym)
-          return (
-            <button
-              key={sym}
-              type="button"
-              aria-pressed={isAdded}
-              onClick={() => toggleWatch(sym)}
-            >
-              {isAdded ? '✓ ' : '+ '}
-              {sym}
-            </button>
-          )
-        })}
-      </div>
-      <div className="line" style={{ gap: 12, flexWrap: 'wrap' }}>
-        <button type="button" onClick={finish}>
-          Skip for now
-        </button>
-        {watch.length > 0 && (
-          <button type="button" onClick={finish}>
-            Show my risk overview →
-          </button>
-        )}
-      </div>
-    </section>
+      </section>
+    </div>
   )
 }
 
-export function WatchPreview() {
-  return <Watchlist preview />
-}
-export default function Watchlist({ preview = false }: { preview?: boolean }) {
-  const { watch, compare } = usePersonal()
-  const sparklines = useSparklines(watch.map((h) => h.symbol), 21)
-  const [onboarding, setOnboarding] = useState(() => watch.length === 0 && saved(ONBOARD_KEY) !== '1')
-  const { cohort, navigate } = useDashboard()
-  const active = useRows()
-  const { rows, state, research } = useRows('full', Boolean(watch.length))
-  const selected = new Map(active.rows?.map((r) => [r.symbol, r]))
-  const match = new Map(rows?.map((r) => [r.symbol, r]))
-  const [betas, setBetas] = useState<Record<string, number | null>>({})
-  const onBeta = useCallback(
-    (sym: string, beta: number | null) =>
-      setBetas((prev) => (prev[sym] === beta ? prev : { ...prev, [sym]: beta })),
-    [],
-  )
-  const positions = watch.map((holding) => {
-    const r =
-      selected.get(holding.symbol) ??
-      (cohort === 'full' || !match.get(holding.symbol)?.liquid ? match.get(holding.symbol) : undefined)
-    const scope = cohort === 'liquid' && r?.liquid ? 'Top 400' : 'All stocks'
-    const amount =
-      holding.quantity === null
-        ? null
-        : holding.mode === 'amount'
-          ? holding.quantity
-          : valid(r?.close)
-            ? holding.quantity * r.close
-            : null
-    const shadow = research?.[holding.symbol]
-    const warnings: { text: string; positive?: boolean }[] = []
-    if (r?.volatility_warning) warnings.push({ text: 'Split warning' })
-    if (!r?.volatility_warning && valid(r?.liquidity_probability) && r.liquidity_probability > 0.6)
-      warnings.push({ text: 'High trading cost risk' })
-    if (r?.breakout_watch) warnings.push({ text: 'High volume and low expected delivery' })
-    if (!r?.volatility_warning && valid(r?.rank_change) && r.rank_change >= 25)
-      warnings.push({ text: 'Rank moved up ' + r.rank_change + ' places in ' + scope, positive: true })
-    if (
-      (shadow?.gap_1d != null && shadow.gap_1d >= 0.5) ||
-      (shadow?.gap_21d != null && shadow.gap_21d >= 0.5)
-    )
-      warnings.push({ text: 'Gap probability ≥50% · Shadow research' })
-    const safe = r?.volatility_warning ? undefined : r
-    const floor = safe?.raw_return_floor,
-      move = safe?.daily_rms_return
-    return {
-      holding,
-      r,
-      amount,
-      warnings,
-      scope,
-      safe,
-      floor,
-      move,
-      daily: amount && valid(move) ? amount * move : null,
-      loss: amount && valid(floor) ? amount * floor : null,
+function AddStockModal({
+  watchSymbols,
+  onClose,
+}: {
+  watchSymbols: Set<string>
+  onClose: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const index = useData<{ symbol: string; name: string | null }[]>('/search-index')
+  const term = query.trim().toLowerCase()
+  const hits = useMemo(() => {
+    const all = index.value?.data ?? []
+    if (!term) {
+      return all.filter((r) => STARTERS.includes(r.symbol) && !watchSymbols.has(r.symbol)).slice(0, 8)
     }
-  })
-  const valued = positions.filter((x) => x.amount !== null)
-  const sum = (key: 'daily_rms_return' | 'raw_return_floor') =>
-    valued.reduce(
-      (a, p) => {
-        const value = p.r?.[key]
-        return valid(value) && !p.r?.volatility_warning
-          ? { n: a.n + 1, value: a.value + p.amount! * value }
-          : a
-      },
-      { n: 0, value: 0 },
-    )
-  const swing = sum('daily_rms_return'),
-    tail = sum('raw_return_floor')
-  const value = valued.reduce((sum, p) => sum + p.amount!, 0)
-  const ret1m = valued.reduce(
-    (a, p) =>
-      valid(p.safe?.ret_21d)
-        ? { n: a.n + 1, w: a.w + p.amount!, v: a.v + p.amount! * p.safe!.ret_21d! }
-        : a,
-    { n: 0, w: 0, v: 0 },
-  )
-  const weightedRet1m = ret1m.w > 0 ? ret1m.v / ret1m.w : null
-  const betaAcc = valued.reduce((a, p) => {
-    const b = betas[p.holding.symbol]
-    return valid(b) ? { n: a.n + 1, w: a.w + p.amount!, v: a.v + p.amount! * b } : a
-  }, { n: 0, w: 0, v: 0 })
-  const portfolioBeta = betaAcc.w > 0 ? betaAcc.v / betaAcc.w : null
-  const rawRiskShares = positions.map((p) =>
-    tail.value !== 0 && p.loss !== null ? Math.abs(p.loss) / Math.abs(tail.value) : null,
-  )
-  const riskSumTenths = 1000
-  const validRiskIndices = rawRiskShares.flatMap((v, idx) => (v !== null ? [idx] : []))
-  const riskTenths = rawRiskShares.map((v) => (v !== null ? Math.floor(v * 1000) : null))
-  if (validRiskIndices.length > 0) {
-    const used = validRiskIndices.reduce((s, idx) => s + (riskTenths[idx] ?? 0), 0)
-    const rem = riskSumTenths - used
-    if (rem > 0) {
-      validRiskIndices
-        .map((idx) => ({ idx, frac: rawRiskShares[idx]! * 1000 - (riskTenths[idx] ?? 0) }))
-        .sort((a, b) => b.frac - a.frac)
-        .slice(0, rem)
-        .forEach(({ idx }) => {
-          riskTenths[idx] = (riskTenths[idx] ?? 0) + 1
-        })
-    }
-  }
-  const attributed = positions.map((p, idx) => ({
-    ...p,
-    weight: value > 0 && p.amount !== null ? p.amount / value : null,
-    riskShare: riskTenths[idx] !== null ? riskTenths[idx]! / 1000 : null,
-  }))
-  const pct1 = (v: number | null) => (valid(v) ? fixed(v * 100, 1) + '%' : '—')
-  const floors = positions.flatMap((p) => (valid(p.floor) ? [p.floor * 100] : []))
-  const alerts = positions.flatMap((p) =>
-    p.warnings.map((w) => ({ text: p.holding.symbol + ' · ' + w.text, positive: w.positive })),
-  )
-  const chosen = watch.map((h) => h.symbol).filter((s) => compare.includes(s))
-  const table = (
-    <div className="structuredTable matrix">
-      <table>
-        <thead>
-          <tr>
-            {[
-              'Stock',
-              'Close',
-              '1M',
-              'Expected swings',
-              'Bad case · 1M',
-              'Cost risk',
-              ...(preview
-                ? ['Model rank', 'Bad-case ₹']
-                : ['Rank', 'Delivery', 'Position', 'Weight', 'Risk share', 'Daily ₹', 'Bad case ₹']),
-            ].map((k) => (
-              <th key={k}>{k}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {attributed
-            .slice(0, preview ? 5 : undefined)
-            .map(({ holding: h, r, safe, scope, move, floor, amount, daily, loss, weight, riskShare }) => (
-              <tr key={h.symbol}>
-                <th>
-                  <Link href={stockPath(h.symbol)}>{h.symbol}</Link>
-                  {!preview && (
-                    <>
-                      <small>{cleanName(r?.name ?? '')}</small>
-                      <StockActions compact symbol={h.symbol} />
-                    </>
-                  )}
-                </th>
-                <td>{money(r?.close) ?? '—'}</td>
-                <td className={tone(safe?.ret_21d)}>{change(safe?.ret_21d) ?? '—'}</td>
-                <td>{dailyMove(move) ?? '—'}</td>
-                <td>{signed(floor)}</td>
-                <td>{pct(safe?.liquidity_probability)}</td>
-                {preview ? (
-                  <>
-                    <td>
-                      {safe ? '#' + safe.rank : '—'}
-                      <small>{scope}</small>
-                    </td>
-                    <td>{total(loss)}</td>
-                  </>
-                ) : (
-                  <>
-                    <td>
-                      {safe ? '#' + safe.rank : '—'}
-                      <small>{scope}</small>
-                    </td>
-                    <td>{pct(r?.settlement_delivery_probability)}</td>
-                    <td>{total(amount)}</td>
-                    <td>{pct1(weight)}</td>
-                    <td>{pct1(riskShare)}</td>
-                    <td>{daily ? '±' + total(daily) : '—'}</td>
-                    <td>{total(loss)}</td>
-                  </>
-                )}
-              </tr>
-            ))}
-        </tbody>
-      </table>
+    return all
+      .filter((r) => !watchSymbols.has(r.symbol) && [r.symbol, r.name].some((v) => v?.toLowerCase().includes(term)))
+      .sort((a, b) => Number(b.symbol.toLowerCase() === term) - Number(a.symbol.toLowerCase() === term))
+      .slice(0, 12)
+  }, [index.value, term, watchSymbols])
+
+  return (
+    <div className="wl-modal-backdrop" role="presentation" onClick={onClose}>
+      <div className="wl-modal" role="dialog" aria-label="Add stocks to watchlist" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Add Stock to My Stocks</h2>
+          <button type="button" className="wl-icon-btn" aria-label="Close" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+        <input
+          type="search"
+          autoFocus
+          aria-label="Search NSE ticker or company"
+          placeholder="Search ticker or company name..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && hits.length) {
+              seedWatch([hits[0].symbol])
+              setQuery('')
+            }
+            if (e.key === 'Escape') onClose()
+          }}
+          style={{
+            width: '100%',
+            padding: '10px 12px',
+            borderRadius: 10,
+            border: '1px solid var(--wl-border-strong)',
+            background: 'var(--wl-surface-subtle)',
+            color: 'var(--wl-ink)',
+            fontSize: 14,
+          }}
+        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto' }}>
+          {hits.length === 0 ? (
+            <span className="wl-meta-note">No matching stocks not already in your watchlist.</span>
+          ) : (
+            hits.map((h) => (
+              <button
+                key={h.symbol}
+                type="button"
+                className="wl-btn-secondary"
+                style={{ justifyContent: 'space-between', width: '100%' }}
+                onClick={() => seedWatch([h.symbol])}
+              >
+                <span>
+                  <strong>{h.symbol}</strong>{' '}
+                  <span className="wl-meta-note">{cleanName(h.name ?? '')}</span>
+                </span>
+                <span>+ Add</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   )
+}
+
+export default function Watchlist({ preview = false }: { preview?: boolean }) {
+  const { navigate } = useDashboard()
+  const {
+    cohort,
+    asOf,
+    watch,
+    compare,
+    entries,
+    exposure,
+    niftySeries,
+    loading,
+    error,
+    retry,
+  } = useWatchlistData()
+
+  const [onboarding, setOnboarding] = useState(() => !preview && watch.length === 0 && saved(ONBOARD_KEY) !== '1')
+  const [tab, setTab] = useState<WorkspaceTab>(readTabFromUrl)
+  const [selectedSymbol, setSelectedSymbol] = useState<string | null>(() => watch[0]?.symbol ?? null)
+  const [riskFilter, setRiskFilter] = useState<RiskFilter>('all')
+  const [period, setPeriod] = useState<PeriodSessions>(21)
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [showMenu, setShowMenu] = useState(false)
+  const [showHelpNote, setShowHelpNote] = useState(false)
+  const [undoItem, setUndoItem] = useState<Holding | null>(null)
+
+  useEffect(() => {
+    const onPop = () => setTab(readTabFromUrl())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  const switchTab = (next: WorkspaceTab) => {
+    setTab(next)
+    const url = new URL(location.href)
+    if (next === 'overview') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', next)
+    navigate(url.pathname + url.search)
+  }
+
+  const activeSelected = useMemo(() => {
+    if (selectedSymbol && watch.some((w) => w.symbol === selectedSymbol)) return selectedSymbol
+    return watch[0]?.symbol ?? null
+  }, [selectedSymbol, watch])
+
+  const selectedEntry = useMemo(
+    () => entries.find((e) => e.holding.symbol === activeSelected) ?? null,
+    [entries, activeSelected],
+  )
+
+  const handleRemove = (symbol: string) => {
+    const existing = watch.find((w) => w.symbol === symbol) ?? null
+    toggleWatch(symbol)
+    setUndoItem(existing)
+  }
+
+  const handleUndo = () => {
+    if (!undoItem) return
+    seedWatch([undoItem.symbol])
+    if (undoItem.quantity !== null) {
+      setHolding(undoItem.symbol, undoItem.mode, undoItem.quantity)
+    }
+    setUndoItem(null)
+  }
+
+  const exportJson = () => {
+    const payload = {
+      exported_at: new Date().toISOString(),
+      as_of: asOf,
+      cohort,
+      watch,
+      compare,
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `stockreason-my-stocks-${asOf ?? 'latest'}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    setShowMenu(false)
+  }
+
   if (onboarding) return <OnboardingCard onDone={() => setOnboarding(false)} />
-  return (
-    <section className={preview ? 'snapshot' : 'watch'}>
-      {preview ? (
-        <>
-          <div className="line">
-            <h2>My Stocks · {watch.length}</h2>
-            <Link href="/watchlist">Open My Stocks →</Link>
+
+  if (watch.length === 0) {
+    return (
+      <div className="wl-root">
+        <header className="wl-header">
+          <div className="wl-header-left">
+            <h1 className="wl-title">My Stocks</h1>
+            <p className="wl-subtitle">Personal watchlist and risk intelligence.</p>
           </div>
-          {!watch.length && <Picker />}
-        </>
-      ) : (
-        <header>
-          <div className="line">
-            <h1>My Stocks</h1>
-            <Picker
-              action={
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button
-                    disabled={!watch.length || (!chosen.length && watch.length > 4)}
-                    onClick={() => {
-                      setCompare(chosen.length ? chosen : watch.map((x) => x.symbol))
-                      navigate('/compare')
-                    }}
-                  >
-                    Compare selected ({chosen.length}) →
-                  </button>
-                  {watch.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const blob = new Blob([JSON.stringify(watch, null, 2)], { type: 'application/json' })
-                        const url = URL.createObjectURL(blob)
-                        const a = document.createElement('a')
-                        a.href = url
-                        a.download = 'stockreason-my-stocks.json'
-                        a.click()
-                        URL.revokeObjectURL(url)
-                      }}
-                    >
-                      Export JSON
-                    </button>
-                  )}
-                </div>
-              }
-            />
+          <div className="wl-header-actions">
+            <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
+              <Plus size={15} /> Add Stock
+            </button>
           </div>
-          <small>
-            Saved in this browser · Select up to four with the compare icons. Stocks outside Top 400 use All
-            stocks ranks.
-          </small>
         </header>
-      )}
-      {watch.length > 0 && (
-        <>
-          {watch.map((h) => (
-            <BetaFetcher key={h.symbol} symbol={h.symbol} onLoad={onBeta} />
-          ))}
-          {!rows && <State request={state} />}
-          <section className="bento-card-compact" aria-label="Portfolio summary">
-            <div className="bento-tiles-3">
-              <div className="bento-tile lime">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 600 }}>
-                  <span>Tracked Value</span>
-                  <span className="bento-pill" style={{ background: '#111315', color: '#ffffff' }}>
-                    {valued.length}/{watch.length} sized
-                  </span>
-                </div>
-                <div className="bento-tile-val">{valued.length ? wholeInr(value) : '—'}</div>
-                <div style={{ fontSize: 12, fontWeight: 600 }}>
-                  1M Return: {change(weightedRet1m) ?? '—'}
-                </div>
-              </div>
-              <div className="bento-tile charcoal">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 600 }}>
-                  <span>Weighted Daily Move</span>
-                  <span className="bento-pill" style={{ background: '#ffffff', color: '#111315' }}>
-                    Beta {valid(portfolioBeta) ? fixed(portfolioBeta) + '×' : '—'}
-                  </span>
-                </div>
-                <div className="bento-tile-val">{swing.n ? '±' + wholeInr(swing.value) : '—'}</div>
-                <div style={{ fontSize: 12, opacity: 0.85 }}>
-                  {swing.n}/{valued.length} sized stocks covered
-                </div>
-              </div>
-              <div className="bento-tile soft">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 600 }}>
-                  <span>Unhedged Bad-Case</span>
-                  <span className="bento-pill neg">21 sessions</span>
-                </div>
-                <div className="bento-tile-val" style={{ color: 'var(--danger)' }}>
-                  {tail.n
-                    ? (tail.value < 0 ? '−' : tail.value > 0 ? '+' : '') + wholeInr(Math.abs(tail.value))
-                    : '—'}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {tail.n}/{valued.length} sized stocks covered
-                </div>
-              </div>
-            </div>
-          </section>
-          <small>
-            Sum of individual estimates, before diversification. All bad cases are applied together. Losses
-            can be larger.
-          </small>
-          <div className="flags">
-            {alerts.slice(0, preview ? 3 : undefined).map((a) => (
-              <span className={a.positive ? 'tag gain' : 'shadow-tag'} key={a.text}>
-                {a.text}
-              </span>
-            ))}
+        <section className="wl-card wl-card--warm">
+          <p className="wl-meta-note" style={{ margin: 0, fontSize: 14 }}>
+            Your watchlist is empty. Add NSE stocks or load a starter set to inspect risk regimes, correlations, and hypothetical position exposure.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
+              <Plus size={14} /> Add Stock
+            </button>
+            <button type="button" className="wl-btn-secondary" onClick={() => seedWatch(STARTERS.slice(0, 6))}>
+              Load 6 large-cap starters
+            </button>
           </div>
-          {preview ? (
-            table
-          ) : (
-            <>
-              <section className="holdingCards">
-                {attributed.map(
-                  ({ holding: h, r, amount, safe, scope, daily, loss, floor, move, weight, riskShare }) => (
-                    <article key={h.symbol}>
-                      <div className="line">
-                        <h3>
-                          <Link href={stockPath(h.symbol)}>{h.symbol}</Link>
-                        </h3>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <Sparkline series={sparklines[h.symbol]} width={60} height={24} />
-                          <StockActions compact symbol={h.symbol} />
-                        </div>
-                      </div>
-                      <small>{cleanName(r?.name ?? '')}</small>
-                      <div className="line">
-                        <b>{priceInr(r?.close)}</b>
-                        <b className={tone(safe?.ret_21d)}>1M {change(safe?.ret_21d) ?? '—'}</b>
-                      </div>
-                      <dl>
-                        {Object.entries({
-                          'Model rank': safe ? '#' + safe.rank + ' · ' + scope : 'Under review',
-                          'Expected swings':
-                            safe && tier(safe) !== null ? swings[tier(safe)!] + ' · ' + dailyMove(move) : '—',
-                          'Bad case · 1M': signed(floor),
-                          'Cost risk': pct(safe?.liquidity_probability),
-                          'Delivery prob':
-                            pct(r?.settlement_delivery_probability) + (r?.breakout_watch ? ' · Watch' : ''),
-                          'Portfolio weight': pct1(weight),
-                          'Risk contribution': pct1(riskShare),
-                        }).map(([k, v]) => (
-                          <div key={k}>
-                            <dt>{k}</dt>
-                            <dd>{v}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      <div className="sizer-input">
-                        <select
-                          aria-label={'Units for ' + h.symbol}
-                          value={h.mode}
-                          onChange={(e) => setHolding(h.symbol, e.target.value as typeof h.mode, null)}
-                        >
-                          <option value="amount">Amount (₹)</option>
-                          <option value="shares">Shares</option>
-                        </select>
-                        <input
-                          aria-label={'Position for ' + h.symbol}
-                          type="number"
-                          min="0"
-                          step={h.mode === 'shares' ? '1' : '0.01'}
-                          placeholder="Optional"
-                          value={h.quantity ?? ''}
-                          onChange={(e) =>
-                            setHolding(h.symbol, h.mode, e.target.value ? Number(e.target.value) : null)
-                          }
-                        />
-                      </div>
-                      <small>Tracked position {total(amount)}</small>
-                      <div className="impact line">
-                        <b>{valid(daily) ? '±' + total(daily) + '/day' : '—'}</b>
-                        <b className="loss">{valid(loss) ? total(loss) + ' bad case' : '—'}</b>
-                      </div>
-                    </article>
-                  ),
-                )}
-              </section>
-              <section className="bento-card" style={{ marginTop: 16 }}>
-                <div className="line" style={{ marginBottom: 12 }}>
-                  <div>
-                    <h2 style={{ fontSize: 17, fontWeight: 600 }}>Portfolio Risk Comparison</h2>
-                    <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                      1-Month bad-case estimate vs. expected daily move across your tracked stocks
-                    </p>
-                  </div>
-                </div>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                    gap: 18,
+        </section>
+        {showAddModal && <AddStockModal watchSymbols={new Set()} onClose={() => setShowAddModal(false)} />}
+      </div>
+    )
+  }
+
+  return (
+    <div className="wl-root">
+      {/* Page Header (Section 8) */}
+      <header className="wl-header">
+        <div className="wl-header-left">
+          <div className="wl-title-row">
+            <h1 className="wl-title">My Stocks</h1>
+            <span className="wl-count-pill wl-num">{watch.length} watched</span>
+          </div>
+          <p className="wl-subtitle">Personal watchlist and risk intelligence.</p>
+        </div>
+
+        <div className="wl-header-actions">
+          <nav className="wl-workspace-nav" role="tablist" aria-label="My Stocks workspaces">
+            {(
+              [
+                ['overview', 'Overview'],
+                ['risk', 'Risk Analysis'],
+                ['positions', 'Positions'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                className="wl-workspace-tab"
+                aria-selected={tab === id}
+                onClick={() => switchTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+
+          <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
+            <Plus size={15} /> Add Stock
+          </button>
+
+          <div className="wl-popover-wrap">
+            <button
+              type="button"
+              className="wl-icon-btn"
+              aria-label="Secondary actions"
+              aria-expanded={showMenu}
+              onClick={() => setShowMenu((v) => !v)}
+            >
+              <MoreHorizontal size={16} />
+            </button>
+            {showMenu && (
+              <div className="wl-popover" role="menu">
+                <button
+                  type="button"
+                  className="wl-btn-secondary"
+                  style={{ width: '100%', justifyContent: 'flex-start' }}
+                  onClick={exportJson}
+                >
+                  <Download size={14} /> Export JSON
+                </button>
+                <button
+                  type="button"
+                  className="wl-btn-secondary"
+                  style={{ width: '100%', justifyContent: 'flex-start' }}
+                  onClick={() => {
+                    setShowHelpNote((v) => !v)
+                    setShowMenu(false)
                   }}
                 >
-                  <div className="quant-chart">
-                    <small style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-                      1-Month Bad-Case Estimate (%)
-                    </small>
-                    <ResponsiveContainer width="100%" height={Math.max(200, watch.length * 44 + 48)}>
-                      <BarChart
-                        layout="vertical"
-                        margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
-                        data={positions.map((p) => ({
-                          symbol: p.holding.symbol,
-                          floor: valid(p.floor) ? p.floor * 100 : null,
-                        }))}
-                      >
-                        <CartesianGrid horizontal={false} stroke="var(--border-subtle)" />
-                        <XAxis
-                          type="number"
-                          domain={[Math.floor(Math.min(...floors, -10) - 2), 0]}
-                          tickFormatter={(n) => n + '%'}
-                        />
-                        <YAxis dataKey="symbol" type="category" width={82} interval={0} />
-                        <ReferenceLine x={0} stroke="var(--chart-slate)" />
-                        <Tooltip formatter={(v) => (typeof v === 'number' ? v.toFixed(2) + '%' : '—')} />
-                        <Bar
-                          dataKey="floor"
-                          name="1-Month Bad-Case Estimate (%)"
-                          fill="#d97706"
-                          radius={[8, 0, 0, 8]}
-                          isAnimationActive={false}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="quant-chart">
-                    <small style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-                      Expected Daily Move (±%/day)
-                    </small>
-                    <ResponsiveContainer width="100%" height={Math.max(200, watch.length * 44 + 48)}>
-                      <BarChart
-                        layout="vertical"
-                        margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
-                        data={positions.map((p) => ({
-                          symbol: p.holding.symbol,
-                          move: valid(p.move) ? p.move * 100 : null,
-                        }))}
-                      >
-                        <CartesianGrid horizontal={false} stroke="var(--border-subtle)" />
-                        <XAxis
-                          type="number"
-                          domain={[0, 'auto']}
-                          tickFormatter={(n) => (n === 0 ? '0%' : '±' + n + '%')}
-                        />
-                        <YAxis dataKey="symbol" type="category" width={82} interval={0} />
-                        <Tooltip
-                          formatter={(v) => (typeof v === 'number' ? '±' + v.toFixed(2) + '%' : '—')}
-                        />
-                        <Bar
-                          dataKey="move"
-                          name="Expected Daily Move (±%/day)"
-                          fill="#5b7cff"
-                          radius={[0, 8, 8, 0]}
-                          isAnimationActive={false}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </section>
-            </>
-          )}
-        </>
+                  Storage &amp; methodology note
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {showHelpNote && (
+        <div className="wl-card wl-card--warm" style={{ padding: '14px 18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ fontSize: 13 }}>Local browser storage &amp; ranking context</strong>
+            <button type="button" className="wl-icon-btn" onClick={() => setShowHelpNote(false)} aria-label="Dismiss note">
+              <X size={14} />
+            </button>
+          </div>
+          <p className="wl-meta-note" style={{ margin: 0 }}>
+            Watchlist membership and hypothetical position sizes are stored locally in your browser. All risk metrics, ranks, and historical series are evaluated against the accepted snapshot ({asOf ?? 'latest'}) across the full NSE universe.
+          </p>
+        </div>
       )}
-    </section>
+
+      {undoItem && (
+        <div className="wl-undo-bar" role="status">
+          <span>Removed <strong>{undoItem.symbol}</strong> from My Stocks.</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="wl-btn-secondary" onClick={handleUndo} style={{ padding: '4px 10px', fontSize: 12 }}>
+              <RotateCcw size={12} /> Undo
+            </button>
+            <button type="button" className="wl-icon-btn" onClick={() => setUndoItem(null)} aria-label="Dismiss undo" style={{ width: 26, height: 26 }}>
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && <State request={{ error, retry }} />}
+
+      {/* Shared Selected Stock Context Strip (Section 39) */}
+      {selectedEntry && (
+        <div className="wl-selected-strip" aria-label="Selected stock context">
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
+            <div>
+              <strong style={{ fontSize: 15 }}>{selectedEntry.holding.symbol}</strong>{' '}
+              <span className="wl-meta-note">{cleanName(selectedEntry.row?.name ?? selectedEntry.analytics?.name ?? '')}</span>
+            </div>
+            <span className="wl-pill wl-num">Close: {priceInr(selectedEntry.row?.close ?? selectedEntry.analytics?.close)}</span>
+            {selectedEntry.row && !selectedEntry.row.volatility_warning && (
+              <>
+                <span className="wl-pill wl-num">Daily RMS: {dailyMove(selectedEntry.row.daily_rms_return) ?? '—'}</span>
+                <span className="wl-pill wl-num">
+                  21D Downside: {valid(selectedEntry.row.raw_return_floor) ? signed(selectedEntry.row.raw_return_floor) : '—'}
+                </span>
+              </>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              className="wl-btn-secondary"
+              onClick={() => toggleCompare(selectedEntry.holding.symbol)}
+            >
+              <GitCompareArrows size={14} />
+              {compare.includes(selectedEntry.holding.symbol)
+                ? 'In Compare'
+                : compare.length >= 4
+                  ? 'Compare Full (4/4)'
+                  : 'Add to Compare'}
+            </button>
+            <Link href={stockPath(selectedEntry.holding.symbol)} className="wl-btn-primary">
+              Open stock <ArrowUpRight size={14} />
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {loading && entries.every((e) => !e.row) ? (
+        <div className="wl-card">
+          <span className="wl-meta-note">Loading watchlist intelligence…</span>
+        </div>
+      ) : tab === 'overview' ? (
+        <OverviewWorkspace
+          entries={entries}
+          niftySeries={niftySeries}
+          exposure={exposure}
+          asOf={asOf}
+          selectedSymbol={activeSelected}
+          onSelectSymbol={setSelectedSymbol}
+          riskFilter={riskFilter}
+          onChangeRiskFilter={setRiskFilter}
+          period={period}
+          onChangePeriod={setPeriod}
+          compare={compare}
+          onRemoveStock={handleRemove}
+          onOpenAddModal={() => setShowAddModal(true)}
+          onGoToPositions={() => switchTab('positions')}
+        />
+      ) : tab === 'risk' ? (
+        <RiskAnalysisWorkspace
+          entries={entries}
+          exposure={exposure}
+          selectedSymbol={activeSelected}
+          onSelectSymbol={setSelectedSymbol}
+        />
+      ) : (
+        <PositionsWorkspace
+          entries={entries}
+          exposure={exposure}
+          selectedSymbol={activeSelected}
+          onSelectSymbol={setSelectedSymbol}
+          onGoToRiskAnalysis={() => switchTab('risk')}
+        />
+      )}
+
+      {showAddModal && (
+        <AddStockModal
+          watchSymbols={new Set(watch.map((w) => w.symbol))}
+          onClose={() => setShowAddModal(false)}
+        />
+      )}
+    </div>
   )
 }

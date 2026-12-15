@@ -21,14 +21,26 @@ const shareRupee = new Intl.NumberFormat('en-IN', {
 export const dash = '—'
 export const valid = (n: number | null | undefined): n is number =>
   typeof n === 'number' && Number.isFinite(n)
-export const count = (n: number | null | undefined) => (valid(n) ? integer.format(n) : dash)
-export const fixed = (n: number | null | undefined, digits = 2) => (valid(n) ? n.toFixed(digits) : dash)
-export const inr = (n: number | null | undefined) => (valid(n) ? rupee.format(n) : dash)
-export const priceInr = (n: number | null | undefined) => (valid(n) ? shareRupee.format(n) : dash)
+export const count = (n: number | null | undefined) => (valid(n) ? (n < 0 ? '−' : '') + integer.format(Math.abs(n)) : dash)
+export const whole = (n: number | null | undefined) =>
+  valid(n) ? (n < 0 ? '−' : '') + integer.format(Math.round(Math.abs(n))) : dash
+export const fixed = (n: number | null | undefined, digits = 2) =>
+  valid(n) ? (n < 0 ? '−' : '') + Math.abs(n).toFixed(digits) : dash
+export const inr = (n: number | null | undefined) =>
+  valid(n) ? (n < 0 ? '−' : '') + rupee.format(Math.abs(n)) : dash
+export const priceInr = (n: number | null | undefined) =>
+  valid(n) ? (n < 0 ? '−' : '') + shareRupee.format(Math.abs(n)) : dash
+export const close = (n: number | null | undefined) => priceInr(n)
+export const indexPoints = (n: number | null | undefined, isSigned = false) =>
+  valid(n) ? (n < 0 ? '−' : isSigned && n > 0 ? '+' : '') + integer.format(Math.round(Math.abs(n))) : dash
+export const rank = (n: number | null | undefined) =>
+  valid(n) && n > 0 ? '#' + integer.format(Math.round(n)) : dash
+export const volumeMultiple = (n: number | null | undefined, digits = 1) =>
+  valid(n) ? fixed(n, digits) + '×' : dash
 export const wholeInr = (n: number | null | undefined) =>
-  valid(n) ? '₹' + integer.format(Math.round(n)) : dash
+  valid(n) ? (n < 0 ? '−' : '') + '₹' + integer.format(Math.round(Math.abs(n))) : dash
 export const pct = (n: number | null | undefined, multiplier = 100) =>
-  valid(n) ? decimal.format(n * multiplier) + '%' : dash
+  valid(n) ? (n < 0 ? '−' : '') + decimal.format(Math.abs(n) * multiplier) + '%' : dash
 export const signed = (n: number | null | undefined, suffix = '%', factor = 100) =>
   valid(n) ? (n > 0 ? '+' : n < 0 ? '−' : '') + decimal.format(Math.abs(n) * factor) + suffix : dash
 export function day(value: string | null | undefined) {
@@ -63,12 +75,20 @@ export function compactInr(value: number) {
   return inr(value)
 }
 
-export const money = (v?: number | null) => (valid(v) ? shareRupee.format(v) : null)
+export const money = (v?: number | null) => (valid(v) ? priceInr(v) : null)
 export const change = (v?: number | null) =>
   valid(v) ? (v < 0 ? '−' : v > 0 ? '+' : '') + (Math.abs(v) * 100).toFixed(1) + '%' : null
-export const share = (v?: number | null) => (valid(v) ? v.toFixed(1) + '%' : null)
+export const share = (v?: number | null) => (valid(v) ? fixed(v, 1) + '%' : null)
 export const chance = (v?: number | null) =>
-  valid(v) ? (v < 0.01 ? '<1%' : v > 0.99 ? '>99%' : Math.round(v * 100) + '%') : null
+  valid(v)
+    ? v <= 0
+      ? '0%'
+      : v >= 0.99
+        ? '>99%'
+        : v < 0.01
+          ? '<1%'
+          : Math.round(v * 100) + '%'
+    : null
 export const traded = (v?: number | null) =>
   valid(v)
     ? v >= 1e7

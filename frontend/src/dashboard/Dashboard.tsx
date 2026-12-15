@@ -1,4 +1,5 @@
-import { StockActions, CompareTray } from './PersonalActions'
+import { setCompare, toggleCompare, usePersonal } from './personalStore'
+import { usePortfolioExposure } from './portfolioExposure'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   Search,
@@ -20,12 +21,14 @@ import {
   Eye,
   EyeOff,
   AlertTriangle,
+  Cpu,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react'
 import { DashboardContext, stockPath } from './context'
 import { Link, Boundary } from './ui'
 import { useData, usePolling } from './client'
 import { cleanName, count, dateText, indiaTime, money } from './format'
-import { usePersonal } from './personalStore'
 import { Modal, State, UniverseSwitch } from './shared'
 import { Mode, useDevMode, saved, save } from './preferences'
 import { DevOnly } from './mode'
@@ -37,9 +40,9 @@ import '@fontsource/ibm-plex-sans/latin-500.css'
 import '@fontsource/ibm-plex-sans/latin-600.css'
 import './dashboard.css'
 import './bento.css'
-import type { Pulse } from './predictionTypes'
+import { StockActions } from './PersonalActions'
 import { useRows } from './useRows'
-import { change, wholeInr, fixed, valid } from './format'
+import { change, wholeInr } from './format'
 const Watchlist = lazy(() => import('./Watchlist')),
   Compare = lazy(() => import('./Compare')),
   Trends = lazy(() => import('./Trends'))
@@ -55,8 +58,9 @@ const sidebarSections = [
     ],
   },
   {
-    title: 'Research & Trust',
+    title: 'Research & Intelligence',
     items: [
+      { to: '/#risk-engines', label: 'Risk Intelligence', icon: Cpu },
       { to: '/track-record', label: 'Track Record', icon: Award },
       { to: '/how-it-works', label: 'How It Works', icon: BookOpen },
     ],
@@ -224,145 +228,206 @@ function Controls({ dark, toggle }: { dark: boolean; toggle: () => void }) {
     </button>
   )
 }
-function SidebarHeroCard({ cohort }: { cohort: Cohort }) {
-  const { watch } = usePersonal()
-  const { rows } = useRows(cohort)
-  const pulse = useData<Pulse>('/market-pulse?cohort=' + cohort)
+function SidebarPortfolioCard({ collapsed }: { collapsed: boolean }) {
+  const exposure = usePortfolioExposure()
   const [masked, setMasked] = useState(false)
-  const rowMap = new Map((rows ?? []).map((r) => [r.symbol, r]))
-  let totalValue = 0
-  let weightedRet = 0
-  let totalBadCase = 0
-  for (const h of watch) {
-    const r = rowMap.get(h.symbol)
-    if (!r || h.quantity == null) continue
-    const val = h.mode === 'amount' ? h.quantity : valid(r.close) ? h.quantity * r.close : 0
-    if (val > 0) {
-      totalValue += val
-      if (valid(r.ret_21d)) weightedRet += val * r.ret_21d
-      if (valid(r.raw_return_floor) && !r.volatility_warning) {
-        totalBadCase += val * r.raw_return_floor
-      }
-    }
+
+  if (collapsed) {
+    return (
+      <Link
+        href="/watchlist"
+        className="sr-sidebar-exposure-mini"
+        title={
+          exposure.totalValue > 0
+            ? `Tracked Value: ${wholeInr(exposure.totalValue)} (${exposure.sizedCount}/${exposure.watchCount} sized)`
+            : 'My Stocks & Position Sizing'
+        }
+      >
+        <Bookmark size={16} />
+      </Link>
+    )
   }
-  const hasPortfolio = totalValue > 0
-  const ret1M = hasPortfolio ? weightedRet / totalValue : pulse.value?.data.macro.nifty50_ret_21d ?? null
-  const pillCls = ret1M === null ? 'neu' : ret1M >= 0 ? 'pos' : 'neg'
-  const macro = pulse.value?.data.macro
-  const vix = macro?.india_vix_level
-  const vixRegime = vix == null ? '—' : vix < 14 ? 'Calm' : vix <= 20 ? 'Normal' : 'Elevated'
+
+  const hasSized = exposure.totalValue > 0
+  const ret21d = exposure.weightedRet21d
+  const retCls = ret21d === null ? 'neu' : ret21d >= 0 ? 'pos' : 'neg'
+  const coverageIncomplete = exposure.watchCount > 0 && exposure.sizedCount < exposure.watchCount
+
   return (
-    <div className="bento-sidebar-hero">
-      <svg className="bento-sidebar-hero-waves" viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="95" cy="25" r="24" fill="none" stroke="white" strokeWidth="1.5" />
-        <circle cx="95" cy="25" r="44" fill="none" stroke="white" strokeWidth="1.5" />
-        <circle cx="95" cy="25" r="64" fill="none" stroke="white" strokeWidth="1.5" />
-      </svg>
-      <div className="bento-sidebar-hero-top">
-        <span>{hasPortfolio ? 'My Tracked Value' : 'NIFTY 50 · Close'}</span>
-        {ret1M !== null && (
-          <span className={`bento-hero-pill ${pillCls}`}>
-            {hasPortfolio ? '' : '21D '}
-            {change(ret1M)} {ret1M >= 0 ? '↑' : '↓'}
-          </span>
-        )}
+    <section className="sr-sidebar-exposure" aria-label="Personal tracked value">
+      <div className="sr-sidebar-exposure-top">
+        <span>Tracked Value</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {hasSized && ret21d !== null && (
+            <span className={`sr-exposure-ret ${retCls}`} title="Weighted 21-session trailing return">
+              21D {change(ret21d)}
+            </span>
+          )}
+          {hasSized && (
+            <button
+              type="button"
+              className="sr-exposure-eye"
+              aria-label={masked ? 'Show tracked value' : 'Hide tracked value'}
+              onClick={() => setMasked((v) => !v)}
+            >
+              {masked ? <EyeOff size={13} /> : <Eye size={13} />}
+            </button>
+          )}
+        </div>
       </div>
-      <div className="bento-sidebar-hero-val" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Link href={hasPortfolio ? '/watchlist' : '/trends'} style={{ color: '#ffffff', textDecoration: 'none' }}>
-          {masked
-            ? '₹ ••••••'
-            : hasPortfolio
-              ? wholeInr(totalValue)
-              : macro?.nifty_close != null
-                ? fixed(macro.nifty_close, 2)
-                : '—'}
-        </Link>
-        {hasPortfolio && (
+
+      {hasSized ? (
+        <>
+          <Link href="/watchlist" className="sr-sidebar-exposure-val">
+            {masked ? '₹ ••••••' : wholeInr(exposure.totalValue)}
+          </Link>
+          <div className="sr-sidebar-exposure-meta">
+            <div>
+              <span>21-session downside</span>
+              <strong style={{ color: 'var(--danger)' }}>
+                {masked
+                  ? '—'
+                  : exposure.simultaneousDownsideAmount !== null && exposure.simultaneousDownsideAmount < 0
+                    ? '−' + wholeInr(Math.abs(exposure.simultaneousDownsideAmount))
+                    : '—'}
+              </strong>
+            </div>
+            <div>
+              <span>Positions</span>
+              <strong>
+                {coverageIncomplete
+                  ? `${count(exposure.sizedCount)} of ${count(exposure.watchCount)} sized`
+                  : `${count(exposure.sizedCount)} sized`}
+              </strong>
+            </div>
+          </div>
+          {exposure.missingCoverageCount > 0 && (
+            <div className="sr-sidebar-exposure-note">
+              {count(exposure.missingCoverageCount)} sized position missing risk estimate
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="sr-sidebar-exposure-empty">
+          <span>
+            {exposure.watchCount > 0
+              ? `${count(exposure.watchCount)} watched · size positions to track exposure`
+              : 'Watch & size stocks to monitor exposure'}
+          </span>
+          <Link href="/watchlist">Set positions →</Link>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function HeaderCompareControl() {
+  const { compare } = usePersonal()
+  if (!compare.length) return null
+  const isFull = compare.length >= 4
+  return (
+    <div className="sr-compare-header-wrap">
+      <button
+        type="button"
+        className="sr-compare-pill"
+        popoverTarget="compare-header-pop"
+        aria-label={isFull ? 'Compare 4 of 4 stocks (full) — click to manage' : `Compare ${compare.length} of 4 stocks`}
+        title={isFull ? '4/4 full — click to manage or remove a stock' : `Compare ${compare.length}/4`}
+      >
+        <GitCompareArrows size={15} />
+        <span>{isFull ? 'Compare 4/4 (full)' : `Compare ${compare.length}/4`}</span>
+      </button>
+      <div id="compare-header-pop" popover="auto" className="pop" style={{ minWidth: 260 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <strong>Pinned for Compare ({compare.length}/4)</strong>
           <button
             type="button"
-            aria-label={masked ? 'Show tracked value' : 'Mask tracked value'}
-            onClick={() => setMasked((v) => !v)}
+            onClick={() => setCompare([])}
             style={{
-              background: 'rgba(255,255,255,0.1)',
               border: 'none',
-              borderRadius: 9999,
-              width: 26,
-              height: 26,
-              minHeight: 26,
-              color: '#d1d5db',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+              background: 'transparent',
+              color: 'var(--text-secondary)',
+              fontSize: 11.5,
+              fontWeight: 600,
               cursor: 'pointer',
+              minHeight: 0,
               padding: 0,
             }}
           >
-            {masked ? <EyeOff size={13} /> : <Eye size={13} />}
+            Clear all
           </button>
+        </div>
+        {isFull && (
+          <p style={{ margin: '6px 0 0', fontSize: 11.5, color: 'var(--text-secondary)' }}>
+            4/4 limit reached — remove a stock below to add or swap another.
+          </p>
         )}
-      </div>
-      <div className="bento-sidebar-hero-foot">
-        {hasPortfolio ? (
-          <>
-            <span>Bad-case 1M</span>
-            <strong style={{ color: '#fca5a5' }}>
-              {masked ? '—' : totalBadCase < 0 ? '−' + wholeInr(Math.abs(totalBadCase)) : '—'}
-            </strong>
-          </>
-        ) : (
-          <>
-            <span>India VIX</span>
-            <strong>
-              {vix != null ? fixed(vix, 2) : '—'} · {vixRegime}
-            </strong>
-          </>
-        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+          {compare.map((sym) => (
+            <div
+              key={sym}
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}
+            >
+              <Link href={stockPath(sym)} style={{ fontWeight: 600 }}>
+                {sym}
+              </Link>
+              <button
+                type="button"
+                aria-label={`Remove ${sym} from comparison`}
+                onClick={() => toggleCompare(sym)}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  padding: 2,
+                  minHeight: 0,
+                }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <Link
+          href="/compare"
+          style={{
+            marginTop: 12,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '100%',
+            height: 34,
+            borderRadius: 9999,
+            background: 'var(--bg-obsidian)',
+            color: '#ffffff',
+            fontSize: 12.5,
+            fontWeight: 600,
+          }}
+        >
+          Open Side-by-Side Compare →
+        </Link>
       </div>
     </div>
   )
 }
-function TopMacroPulse({ cohort }: { cohort: Cohort }) {
-  const pulse = useData<Pulse>('/market-pulse?cohort=' + cohort)
-  const m = pulse.value?.data.macro
-  if (!m) return null
-  const vix = m.india_vix_level
-  const vixLabel = vix == null ? '—' : vix < 14 ? 'Calm' : vix <= 20 ? 'Normal' : 'Elevated'
-  return (
-    <Link href="/trends" className="bento-top-macro">
-      <span>
-        NIFTY 50 <strong style={{ color: 'var(--text-primary)' }}>{m.nifty_close != null ? count(Math.round(m.nifty_close)) : '—'}</strong>{' '}
-        <span style={{ color: (m.nifty50_ret_1d ?? 0) >= 0 ? 'var(--positive)' : 'var(--danger)', fontWeight: 600 }}>
-          {change(m.nifty50_ret_1d) ?? ''}
-        </span>
-      </span>
-      <span style={{ opacity: 0.35 }}>|</span>
-      <span>
-        VIX <strong style={{ color: 'var(--text-primary)' }}>{vix != null ? fixed(vix, 2) : '—'}</strong> {vixLabel}
-      </span>
-      <span style={{ opacity: 0.35 }}>|</span>
-      <span>
-        Breadth{' '}
-        <strong style={{ color: (m.market_breadth_pct_up ?? 0) >= 0.5 ? 'var(--positive)' : 'var(--danger)' }}>
-          {m.market_breadth_pct_up != null ? (m.market_breadth_pct_up * 100).toFixed(1) + '%' : '—'}
-        </strong>
-      </span>
-    </Link>
-  )
-}
+
 function AuditWarningsLink({ cohort }: { cohort: Cohort }) {
   const { rows } = useRows(cohort)
   const warningCount = (rows ?? []).filter(
     (r) => Boolean(r.volatility_warning) || Boolean(r.missing_lookback),
   ).length
   return (
-    <Link href={`/stocks?universe=${cohort}&preset=missing&view=Risk`} className="bento-nav-link">
-      <AlertTriangle size={17} aria-hidden="true" />
-      <span>Audit &amp; Warnings</span>
-      {warningCount > 0 && (
-        <b className="bento-nav-count" style={{ background: 'var(--danger)', color: '#ffffff' }}>
-          {warningCount}
-        </b>
-      )}
+    <Link
+      href={`/stocks?universe=${cohort}&preset=missing&view=Risk`}
+      className="bento-nav-link"
+      title="Audit & Warnings"
+    >
+      <span className="bento-nav-icon">
+        <AlertTriangle size={16} aria-hidden="true" />
+      </span>
+      <span className="bento-nav-label">Audit &amp; Warnings</span>
+      {warningCount > 0 && <b className="bento-nav-count warn">{warningCount}</b>}
     </Link>
   )
 }
@@ -424,7 +489,7 @@ function AlertsBell({ cohort }: { cohort: Cohort }) {
     </div>
   )
 }
-function DataDateChip({ meta, date }: { meta?: Meta; date?: string }) {
+function DataDateChip({ meta, date, collapsed }: { meta?: Meta; date?: string; collapsed?: boolean }) {
   const status = meta?.refresh,
     delay =
       (status?.sessions_behind ?? 0) > 0 ||
@@ -437,55 +502,23 @@ function DataDateChip({ meta, date }: { meta?: Meta; date?: string }) {
     : copy.checkingDate
   const behind = status?.sessions_behind ?? 0
   return (
-    <div className="bento-fresh-card" style={{ borderRadius: 18, padding: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 9999,
-            background: delay ? 'var(--warning-bg)' : 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-            color: delay ? 'var(--warning)' : '#64748b',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <CalendarDays size={16} />
-        </span>
-        <div style={{ minWidth: 0 }}>
-          <div className="bento-fresh-head">
-            <span>{delay ? 'Delayed Market Close' : 'Latest Market Close'}</span>
-          </div>
-          <div className="bento-fresh-sub" style={{ marginTop: 1 }}>
-            {dateText(date) ?? 'Checking'} · {behind === 0 ? 'Up to date' : `${count(behind)} behind`}
-          </div>
-        </div>
-      </div>
+    <div className={`bento-fresh-card${collapsed ? ' collapsed' : ''}`}>
       <button
         type="button"
+        className="sr-fresh-trigger"
         aria-label={full}
         popoverTarget="updated"
-        style={{
-          marginTop: 10,
-          width: '100%',
-          height: 34,
-          minHeight: 34,
-          borderRadius: 9999,
-          border: 'none',
-          background: 'var(--bg-obsidian)',
-          color: '#ffffff',
-          fontSize: 12,
-          fontWeight: 600,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-        }}
+        title={`${delay ? 'Delayed' : 'Verified'} · ${dateText(date) ?? 'Checking'}`}
       >
-        Daily Market Summary
+        <span className={`sr-fresh-icon${delay ? ' delayed' : ''}`} aria-hidden="true">
+          <CalendarDays size={15} />
+        </span>
+        {!collapsed && (
+          <span className="sr-fresh-copy">
+            <strong>{dateText(date) ?? 'Checking'}</strong>
+            <small>{delay ? `${count(behind)} behind` : 'Verified close · Summary'}</small>
+          </span>
+        )}
       </button>
       <div id="updated" popover="auto" className="pop">
         <strong>{dateText(date)}</strong>
@@ -512,6 +545,7 @@ function DataDateChip({ meta, date }: { meta?: Meta; date?: string }) {
 export default function Dashboard() {
   const [url, setUrl] = useState(address),
     [menu, setMenu] = useState(false),
+    [collapsed, setCollapsed] = useState(() => saved('stockreason-sidebar-collapsed') === '1'),
     [search, open] = useState<string | null>(null)
   const [active, setActive] = useState(() => devSetting(location.search, saved(devKey)))
   const [theme, setTheme] = useState(() => saved('stockreason-theme'))
@@ -531,39 +565,52 @@ export default function Dashboard() {
   const controls = <Controls dark={dark} toggle={toggle} />
   const { watch, compare } = usePersonal()
   const dev = useDevMode()
+  const toggleSidebar = () => {
+    const next = !collapsed
+    setCollapsed(next)
+    save('stockreason-sidebar-collapsed', next ? '1' : '0')
+  }
   const sidebarNav = (
     <nav aria-label="Workspace navigation" className="bento-nav">
       {sidebarSections.map((section, sIdx) => (
-        <div key={section.title}>
+        <div key={section.title} className="bento-nav-group">
           {sIdx > 0 && <div className="bento-nav-divider" />}
-          <div className="bento-nav-section-label">{section.title}</div>
+          {!collapsed && <div className="bento-nav-section-label">{section.title}</div>}
           {section.items.map(({ to, label, icon: Icon, countKey }) => {
-            const isCurrent = path === to || (stock && to === '/stocks')
+            const isHashItem = to.includes('#')
+            const [itemPath, itemHash] = to.split('#')
+            const isCurrent = isHashItem
+              ? path === (itemPath || '/') && url.hash === '#' + itemHash
+              : to === '/'
+                ? path === '/' && url.hash !== '#risk-engines'
+                : path === to || (stock && to === '/stocks')
             return (
-              <div key={to}>
-                <Link
-                  href={to}
-                  className="bento-nav-link"
-                  aria-current={isCurrent ? 'page' : undefined}
-                >
-                  <Icon size={17} aria-hidden="true" />
-                  <span>{label}</span>
-                  {countKey && (
-                    <b className="bento-nav-count">
-                      {countKey === 'watch' ? watch.length : compare.length}
-                    </b>
-                  )}
-                </Link>
-              </div>
+              <Link
+                key={to}
+                href={to}
+                className="bento-nav-link"
+                aria-current={isCurrent ? 'page' : undefined}
+                title={collapsed ? label : undefined}
+              >
+                <span className="bento-nav-icon">
+                  <Icon size={16} aria-hidden="true" />
+                </span>
+                <span className="bento-nav-label">{label}</span>
+                {countKey && (
+                  <b className="bento-nav-count">
+                    {countKey === 'watch' ? watch.length : compare.length}
+                  </b>
+                )}
+              </Link>
             )
           })}
         </div>
       ))}
-      <AuditWarningsLink cohort={cohort} />
-      {import.meta.env.VITE_SHOW_DEV_TOGGLE !== 'false' && (
-        <div>
-          <div className="bento-nav-divider" />
-          <div className="bento-nav-section-label">Tools</div>
+      <div className="bento-nav-group">
+        <div className="bento-nav-divider" />
+        {!collapsed && <div className="bento-nav-section-label">System &amp; Tools</div>}
+        <AuditWarningsLink cohort={cohort} />
+        {import.meta.env.VITE_SHOW_DEV_TOGGLE !== 'false' && (
           <button
             type="button"
             className="bento-nav-link"
@@ -573,22 +620,27 @@ export default function Dashboard() {
             title="Show API source links and raw inspection panels"
             style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer' }}
           >
-            <CodeXml size={17} aria-hidden="true" />
-            <span>Developer mode</span>
+            <span className="bento-nav-icon">
+              <CodeXml size={16} aria-hidden="true" />
+            </span>
+            <span className="bento-nav-label">Developer mode</span>
             <b className="bento-nav-count">{dev.active ? 'On' : 'Off'}</b>
           </button>
-        </div>
-      )}
-      <DevOnly>
-        <Link
-          href="/developer"
-          className="bento-nav-link"
-          aria-current={path === '/developer' ? 'page' : undefined}
-        >
-          <CodeXml size={17} aria-hidden="true" />
-          <span>{copy.developerTools}</span>
-        </Link>
-      </DevOnly>
+        )}
+        <DevOnly>
+          <Link
+            href="/developer"
+            className="bento-nav-link"
+            aria-current={path === '/developer' ? 'page' : undefined}
+            title={collapsed ? copy.developerTools : undefined}
+          >
+            <span className="bento-nav-icon">
+              <CodeXml size={16} aria-hidden="true" />
+            </span>
+            <span className="bento-nav-label">{copy.developerTools}</span>
+          </Link>
+        </DevOnly>
+      </div>
     </nav>
   )
   const navigate = (to: string) => {
@@ -661,6 +713,8 @@ export default function Dashboard() {
   } catch {
     /* invalid URL */
   }
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+  const searchShortcut = isMac ? '⌘K' : 'Ctrl+K'
   const context = {
     cohort,
     meta: meta.value?.data,
@@ -683,9 +737,9 @@ export default function Dashboard() {
         <a href="#main" className="skip">
           {copy.skipToContent}
         </a>
-        <div className="bento-shell">
+        <div className={`bento-shell${collapsed ? ' collapsed' : ''}`}>
           {menu && <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setMenu(false)} />}
-          <aside className={`bento-sidebar${menu ? ' open' : ''}`} aria-label="Primary sidebar">
+          <aside className={`bento-sidebar${menu ? ' open' : ''}${collapsed ? ' collapsed' : ''}`} aria-label="Primary sidebar">
             <div className="bento-brand">
               <Link className="bento-brand-link" href="/">
                 <span className="bento-brand-mark" aria-hidden="true">
@@ -696,14 +750,25 @@ export default function Dashboard() {
                       strokeWidth="3.2"
                       strokeLinecap="round"
                     />
-                    <circle fill="#6888ff" cx="24" cy="10" r="2.6" />
+                    <circle fill="#6b8eff" cx="24" cy="10" r="2.6" />
                   </svg>
                 </span>
-                <span>{copy.stockreason}</span>
-                <span className="bento-pill neu" style={{ fontSize: 10, padding: '2px 7px' }}>
-                  BETA
-                </span>
+                {!collapsed && (
+                  <>
+                    <span>{copy.stockreason}</span>
+                    <span className="sr-beta-tag">Beta</span>
+                  </>
+                )}
               </Link>
+              <button
+                type="button"
+                className="sr-collapse-btn"
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                onClick={toggleSidebar}
+                title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              >
+                {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+              </button>
               <button
                 type="button"
                 className="icon sidebar-close"
@@ -713,9 +778,9 @@ export default function Dashboard() {
                 <X size={18} />
               </button>
             </div>
-            <SidebarHeroCard cohort={cohort} />
             {sidebarNav}
-            <DataDateChip meta={context.meta} date={context.asOf} />
+            <SidebarPortfolioCard collapsed={collapsed} />
+            <DataDateChip meta={context.meta} date={context.asOf} collapsed={collapsed} />
           </aside>
           <div className="bento-main-col">
             <header className="bento-topbar">
@@ -732,12 +797,24 @@ export default function Dashboard() {
                 <button className="bento-search-pill" aria-label={copy.searchStocksK} onClick={() => open('')}>
                   <Search size={16} />
                   <span>Search NSE stocks...</span>
-                  <kbd aria-hidden="true">⌘K</kbd>
+                  <kbd aria-hidden="true">{searchShortcut}</kbd>
                 </button>
               </div>
-              <TopMacroPulse cohort={cohort} />
               <div className="bento-topbar-right">
+                {collapsed && (
+                  <button
+                    type="button"
+                    className="sr-header-status"
+                    popoverTarget="updated"
+                    title={`Snapshot: ${dateText(context.asOf) ?? 'Checking'}`}
+                    style={{ border: 'none', cursor: 'pointer', minHeight: 34 }}
+                  >
+                    <i aria-hidden="true" />
+                    <span>{dateText(context.asOf) ?? 'Checking'}</span>
+                  </button>
+                )}
                 <UniverseSwitch />
+                <HeaderCompareControl />
                 <AlertsBell cohort={cohort} />
                 {controls}
               </div>
@@ -805,7 +882,6 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        {(['/', '/stocks', '/watchlist', '/trends'].includes(path) || stock) && <CompareTray />}
         {search !== null && <SearchCommand seed={search} close={() => open(null)} />}
       </Mode.Provider>
     </DashboardContext.Provider>

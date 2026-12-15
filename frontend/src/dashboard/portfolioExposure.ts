@@ -1,0 +1,124 @@
+import { useMemo } from 'react'
+import { usePersonal } from './personalStore'
+import { useRows } from './useRows'
+import { valid } from './format'
+import type { Row } from './selectors'
+
+export type SizedPosition = {
+  symbol: string
+  row: Row | undefined
+  value: number
+  weight: number
+  ret21d: number | null
+  dailyRms: number | null
+  downsideFloor: number | null
+  dailyRiskAmount: number | null
+  downsideAmount: number | null
+}
+
+export type PortfolioExposure = {
+  totalValue: number
+  watchCount: number
+  sizedCount: number
+  coveredRiskCount: number
+  missingCoverageCount: number
+  weightedRet21d: number | null
+  weightedDailyRms: number | null
+  weightedDailyAmount: number | null
+  simultaneousDownsideAmount: number | null
+  simultaneousDownsidePct: number | null
+  positions: SizedPosition[]
+  ready: boolean
+}
+
+/**
+ * Shared personal portfolio exposure derivation across Sidebar, Overview, and My Stocks.
+ * Always evaluates against the full NSE universe so non-Liquid-400 holdings are never dropped.
+ */
+export function usePortfolioExposure(): PortfolioExposure {
+  const { watch } = usePersonal()
+  const { rows } = useRows('full', Boolean(watch.length))
+
+  return useMemo(() => {
+    const rowMap = new Map((rows ?? []).map((r) => [r.symbol, r]))
+    let totalValue = 0
+    let sizedCount = 0
+    let coveredRiskCount = 0
+    let missingCoverageCount = 0
+    let retWeight = 0
+    let retSum = 0
+    let rmsWeight = 0
+    let rmsSum = 0
+    let downsideSum = 0
+
+    const rawPositions: Omit<SizedPosition, 'weight'>[] = []
+
+    for (const h of watch) {
+      const r = rowMap.get(h.symbol)
+      if (h.quantity == null) continue
+      const val =
+        h.mode === 'amount'
+          ? h.quantity
+          : r && valid(r.close)
+            ? h.quantity * r.close
+            : 0
+      if (val <= 0) continue
+
+      sizedCount += 1
+      totalValue += val
+
+      const safe = r && !r.volatility_warning ? r : undefined
+      const ret21d = safe && valid(safe.ret_21d) ? safe.ret_21d : null
+      const dailyRms = safe && valid(safe.daily_rms_return) ? safe.daily_rms_return : null
+      const downsideFloor = safe && valid(safe.raw_return_floor) ? safe.raw_return_floor : null
+
+      if (ret21d !== null) {
+        retWeight += val
+        retSum += val * ret21d
+      }
+      if (dailyRms !== null) {
+        rmsWeight += val
+        rmsSum += val * dailyRms
+      }
+      if (downsideFloor !== null) {
+        coveredRiskCount += 1
+        downsideSum += val * downsideFloor
+      } else {
+        missingCoverageCount += 1
+      }
+
+      rawPositions.push({
+        symbol: h.symbol,
+        row: r,
+        value: val,
+        ret21d,
+        dailyRms,
+        downsideFloor,
+        dailyRiskAmount: dailyRms !== null ? val * dailyRms : null,
+        downsideAmount: downsideFloor !== null ? val * downsideFloor : null,
+      })
+    }
+
+    const positions: SizedPosition[] = rawPositions
+      .map((p) => ({
+        ...p,
+        weight: totalValue > 0 ? p.value / totalValue : 0,
+      }))
+      .sort((a, b) => b.value - a.value)
+
+    return {
+      totalValue,
+      watchCount: watch.length,
+      sizedCount,
+      coveredRiskCount,
+      missingCoverageCount,
+      weightedRet21d: retWeight > 0 ? retSum / retWeight : null,
+      weightedDailyRms: rmsWeight > 0 ? rmsSum / rmsWeight : null,
+      weightedDailyAmount: rmsWeight > 0 ? rmsSum : null,
+      simultaneousDownsideAmount: coveredRiskCount > 0 ? downsideSum : null,
+      simultaneousDownsidePct: totalValue > 0 && coveredRiskCount > 0 ? downsideSum / totalValue : null,
+      positions,
+      ready: Boolean(rows),
+    }
+  }, [watch, rows])
+}

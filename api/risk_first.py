@@ -270,6 +270,55 @@ def compare_stocks(request: Request, symbols: str, cohort: Cohort = "full"):
         return failure()
 
 
+@router.get("/watchlist-analytics")
+def watchlist_analytics(request: Request, symbols: str, cohort: Cohort = "full", points: int = 260):
+    names = list(dict.fromkeys(x.strip().upper() for x in symbols.split(",") if x.strip()))
+    if not 1 <= len(names) <= 100 or any(not re.fullmatch(r"[A-Z0-9&._-]{1,32}", x) for x in names):
+        return JSONResponse({"reason": "Provide one to one hundred valid stock symbols."}, status_code=422)
+    points = max(1, min(points, 800))
+    try:
+        store, manifest, day, sha, folder = loader(request)
+        full = {r["symbol"]: r for r in current_ranking(store, "full")[1] if r["symbol"] in names}
+        selected = {r["symbol"]: r for r in current_ranking(store, cohort)[1] if r["symbol"] in full}
+        receipt_hash, (index, unavailable) = verified_predictions(folder, day, sha)
+        features = accepted_features(ROOT, manifest, day)
+        items = []
+        missing = []
+        for symbol in names:
+            if symbol not in full:
+                missing.append(symbol)
+                continue
+            scope = cohort if symbol in selected else "full"
+            row = selected.get(symbol, full[symbol])
+            data = stock_predictions(row, manifest, day, features, index, unavailable)
+            prices, history = store.series(symbol, scope)
+            items.append({
+                **data,
+                "name": row.get("name"),
+                "close": row.get("close"),
+                "cohort": scope,
+                "ranked_summary": {
+                    k: row.get(k)
+                    for k in (
+                        "rank", "prior_rank", "rank_change", "size", "percentile", "quintile",
+                        "ret_21d", "ret_63d", "vol_20d", "vol_60d", "delivery_pct", "turnover_value", "close_date",
+                    )
+                },
+                "prices": prices[-points:],
+                "rank_history": history,
+            })
+        assert_snapshot(store, day, sha)
+        return response(
+            day,
+            {"items": items, "missing": missing},
+            ["Accepted risk receipt and stock history"],
+            snapshot_sha256=sha,
+            current_receipt_sha256=receipt_hash,
+        )
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, DashboardUnavailable):
+        return failure()
+
+
 @router.get("/market-pulse")
 def market_pulse(request: Request, cohort: Cohort = "full"):
     try:
