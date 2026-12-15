@@ -13,6 +13,13 @@ from pathlib import Path
 from typing import Optional
 
 try:
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+except ImportError:
+    pass
+
+try:
     from huggingface_hub import HfApi, create_repo, get_token, snapshot_download
     HAS_HF = True
 except ImportError:
@@ -22,6 +29,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("sync_hf_data")
 
 DEFAULT_DATASET_REPO_ID = "stockreason-data"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_DATA_DIR = REPO_ROOT / "data"
 ALLOW_PATTERNS = [
     "DATA_CONTRACTS.md",
     "_flat.csv",
@@ -54,7 +63,7 @@ def resolve_repo_id(api: "HfApi", repo_id: str) -> str:
 
 
 def ensure_datasets_ready(
-    data_dir: Path = Path("data"),
+    data_dir: Path = DEFAULT_DATA_DIR,
     repo_id: Optional[str] = None,
     token: Optional[str] = None,
 ) -> bool:
@@ -98,7 +107,7 @@ def ensure_datasets_ready(
 
 
 def upload_datasets(
-    data_dir: Path = Path("data"),
+    data_dir: Path = DEFAULT_DATA_DIR,
     repo_id: Optional[str] = None,
     token: Optional[str] = None,
     include_indian_markets: bool = False,

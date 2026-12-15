@@ -14,6 +14,13 @@ import sys
 from pathlib import Path
 
 try:
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+except ImportError:
+    pass
+
+try:
     from huggingface_hub import HfApi, create_repo, get_token
     HAS_HF = True
 except ImportError:
@@ -23,7 +30,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("upload_models")
 
 DEFAULT_REPO_ID = "stockreason-models"
-MODELS_DIR = Path("models")
+MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 
 LATEST_FILES = [
     "artifact_manifest.json",
