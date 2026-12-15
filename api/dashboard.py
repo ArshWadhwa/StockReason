@@ -78,6 +78,14 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(file,'sha256').hexdigest()
 
 
+def source_matches_digest(path: Path, expected: str) -> bool:
+    if digest(path) == expected:
+        return True
+    if path.suffix.lower() in {'.json', '.md', '.csv', '.txt'}:
+        return hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest() == expected
+    return False
+
+
 def signature(path: Path):
     st=path.stat()
     return st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns
@@ -150,7 +158,7 @@ class DashboardStore:
                         raise DashboardUnavailable('A dashboard file failed its checksum check.')
                     self.source_state=self._source_state(manifest['sources'])
                     if any(
-                        self._source_path(name).is_file() and digest(self._source_path(name))!=info['sha256']
+                        self._source_path(name).is_file() and not source_matches_digest(self._source_path(name), info['sha256'])
                         for name,info in manifest['sources'].items()
                     ):
                         raise DashboardUnavailable('A saved research source failed its checksum check.')
