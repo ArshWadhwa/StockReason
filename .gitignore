@@ -34,6 +34,7 @@ data/
 *.sqlite3
 
 # Model Weights & Cache
+models/releases/
 models/hf_staging/
 catboost_info/
 mlruns/

@@ -3,7 +3,7 @@ import { estimateText } from './predictionMetrics'
 import { useData } from './client'
 import { State } from './shared'
 import { pct, valid } from './format'
-import { beta, estimatorLabels, type Estimator, type Estimate, type Prediction } from './predictionTypes'
+import { type Estimator, type Estimate, type Prediction } from './predictionTypes'
 import { Link } from './ui'
 const baselineName: Record<string, string> = {
   vol60: 'Recent 60-session movement',
@@ -198,124 +198,40 @@ export function PredictionDossier({ symbol }: { symbol: string }) {
     <>
       <section className="prediction-tier">
         <div className="line">
-          <h2>Challenger and experimental estimates</h2>
-          <b className="shadow-tag">Shadow · Research</b>
+          <h2>Analytical engines · Volatility &amp; Liquidity</h2>
+          <b className="shadow-tag">21-session horizon</b>
         </div>
         <div className="quant-grid" style={{ gap: 32 }}>
           <div style={{ minWidth: 0, overflow: 'hidden' }}>
             {d.anomaly_date ? (
-              <p className="notice amber">Model consensus withheld at split boundary</p>
+              <p className="notice amber">Volatility and liquidity estimates withheld at split boundary</p>
             ) : (
               <>
-                <h3>Model consensus · daily move</h3>
+                <h3>Volatility · daily move</h3>
                 <ModelBars
                   rows={[
-                    ['Primary', m.pairwise_risk_ranking.prediction],
-                    ['Huber + range', m.volatility_huber_range.prediction],
-                    ['Yang–Zhang', m.volatility_yz.prediction],
-                    ['Vol60', m.pairwise_risk_ranking.baselines.vol60],
+                    ['Overall Volatility (Yang–Zhang)', m.pairwise_risk_ranking.prediction],
+                    ['Overnight Swing Volatility', m.volatility_yz.prediction],
+                    ['Vol60 baseline', m.pairwise_risk_ranking.baselines.vol60],
                   ]}
                 />
-                <h3>Trading cost probability</h3>
+                <h3>Liquidity risk probability</h3>
                 <ModelBars
                   prob
                   rows={[
-                    ['Primary', m.liquidity_regime.prediction],
-                    ['Challenger', m.liquidity_challenger.prediction],
+                    ['Liquidity Risk', m.liquidity_regime.prediction],
                   ]}
                 />
-                {Object.entries(d.agreement).map(
-                  ([k, a]) =>
-                    a && (
-                      <small key={k}>
-                        {k === 'volatility' ? 'Volatility' : k === 'liquidity' ? 'Liquidity' : k}:{' '}
-                        {a.level === 'close' ? 'Models closely agree' : 'Models diverge'} (
-                        {(100 * a.spread).toFixed(2)} percentage point spread){' '}
-                      </small>
-                    ),
-                )}
               </>
             )}
-          </div>
-          <div style={{ minWidth: 0, overflow: 'hidden' }}>
-            <h3>Overnight gap risk</h3>
-            {d.anomaly_date ? (
-              <p className="notice amber">Overnight gap estimates withheld at split boundary</p>
-            ) : (
-              (['gap_1d', 'gap_21d'] as const).map((k, i) => {
-                const a = m[k],
-                  base = a.baselines.calibrated_persistence
-                return (
-                  <div key={k}>
-                    <ModelBars
-                      prob
-                      rows={[[i ? '21-Day regime' : 'Next-session gap', a.prediction, base ?? undefined]]}
-                    />
-                    <small>
-                      {i ? 'Elevated gap regime' : 'Opening at least 2% below reference close'} · Simple historical baseline:{' '}
-                      {pct(base)}
-                    </small>
-                  </div>
-                )
-              })
-            )}
-            <div
-              style={{
-                marginTop: 16,
-                padding: 14,
-                borderRadius: 14,
-                background: 'var(--bg-surface-subtle)',
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
-                Market Sensitivity (60-Day Beta)
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 14 }}>
-                  <strong>{valid(d.beta_60) ? d.beta_60.toFixed(2) + '×' : '—'}</strong> —{' '}
-                  {valid(d.beta_60)
-                    ? d.beta_60 < 0.8
-                      ? 'Moves less than NIFTY 50'
-                      : d.beta_60 > 1.2
-                        ? 'Moves more than NIFTY 50'
-                        : 'Moves in line with NIFTY 50'
-                    : 'Unavailable'}
-                </span>
-                {valid(d.beta_60) && (
-                  <span className={`bento-pill ${d.beta_60 < 0.8 ? 'pos' : d.beta_60 > 1.2 ? 'warn' : 'neu'}`}>
-                    {d.beta_60 < 0.8 ? 'Defensive' : d.beta_60 > 1.2 ? 'Aggressive' : 'Market-like'}
-                  </span>
-                )}
-              </div>
-            </div>
           </div>
         </div>
       </section>
       <details className="prediction-tier">
-        <summary>Withheld, rejected and archived models</summary>
-        {beta.map((id) => (
-          <p key={id}>
-            {estimatorLabels[id]} · <ComparisonValue id={id} entry={m[id]} />
-          </p>
-        ))}
-        <dl>
-          {Object.entries(d.research_status).map(([key, status]) => (
-            <div key={key}>
-              <dt>
-                {{
-                  market_r2: 'Market-driven R²',
-                  filing_activity: 'Filing activity',
-                  legacy: 'Legacy price and excess-return studies',
-                  beta: 'Forward beta',
-                }[key] ?? key}
-              </dt>
-              <dd>{status}</dd>
-            </div>
-          ))}
-        </dl>
+        <summary>Methodology &amp; historical evidence</summary>
         <p>
-          The archived pilot covered 16 listings and ended in September 2026. Sentiment was outside model
-          inputs. Eligible pilot observations appear in the stock’s archived disclosure.
+          Six approved prediction engines across five domains: Overall Volatility (Yang–Zhang), Overnight Swing Volatility,
+          Liquidity Risk, Settlement Delivery, Downside Floor (10th percentile), and Broad Return Ranking.
         </p>
         <Link href="/track-record">Review historical evidence →</Link>
       </details>

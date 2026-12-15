@@ -88,12 +88,12 @@ def test_risk_evidence_contract():
     response = TestClient(application).get("/api/v2/risk-evidence")
     assert response.status_code == 200
     data = response.json()["data"]
-    assert data["badges"]["raw_downside_floor"] == "Forward validation"
-    assert data["badges"]["portfolio_risk_budget"] == "Descriptive comparison"
+    assert data["badges"]["raw_downside_floor"] == "Downside Floor"
+    assert data["badges"]["liquidity_regime"] == "Liquidity Risk"
     assert data["floor"]["data"]["rows"] == 795704
     assert abs(data["delivery"]["data"]["brier_skill"]-.2472) < .0001
     assert abs(data["liquidity"]["data"]["brier_skill"]-.1971) < .0001
-    assert len(data["deferred"]) == 5
+    assert data["deferred"] == []
 
 
 def test_11_dec_accepted_dashboard_contract(monkeypatch):

@@ -79,11 +79,7 @@ const VIEW_COLUMNS: Record<Exclude<ScreenerView, 'map'>, ColumnDef[]> = {
   research: [
     { id: 'rank', label: 'Rank', sortKey: 'rank', align: 'left' },
     { id: 'company', label: 'Stock', sortKey: 'company', align: 'left' },
-    { id: 'huber', label: 'Huber + Range', sortKey: 'volatility_huber_range', align: 'right' },
-    { id: 'yz', label: 'Yang–Zhang Vol', sortKey: 'volatility_yz', align: 'right' },
-    { id: 'liq_ch', label: 'Liq. Challenger', sortKey: 'liquidity_challenger', align: 'right' },
-    { id: 'gap_1d', label: '1d Gap Prob', sortKey: 'gap_1d', align: 'right' },
-    { id: 'gap_21d', label: '21d Gap Regime', sortKey: 'gap_21d', align: 'right' },
+    { id: 'yz', label: 'Overnight Swing Vol', sortKey: 'volatility_yz', align: 'right' },
   ],
 }
 
@@ -270,7 +266,7 @@ export function ScreenerTable({
           </span>
           {view === 'research' && (
             <span className="sc-warn" style={{ fontWeight: 600 }}>
-              Experimental &amp; challenger engines — not used for primary ranking
+              Overnight volatility &amp; analytical domain view
             </span>
           )}
         </div>
@@ -688,42 +684,10 @@ export function ScreenerTable({
                           </td>
                         )
 
-                      case 'huber':
-                        return (
-                          <td key={col.id} className="num">
-                            {valid(res?.volatility_huber_range)
-                              ? dailyMove(res!.volatility_huber_range!)
-                              : '—'}
-                          </td>
-                        )
-
                       case 'yz':
                         return (
                           <td key={col.id} className="num">
                             {valid(res?.volatility_yz) ? dailyMove(res!.volatility_yz!) : '—'}
-                          </td>
-                        )
-
-                      case 'liq_ch':
-                        return (
-                          <td key={col.id} className="num">
-                            {valid(res?.liquidity_challenger)
-                              ? probability(res!.liquidity_challenger!)
-                              : '—'}
-                          </td>
-                        )
-
-                      case 'gap_1d':
-                        return (
-                          <td key={col.id} className="num">
-                            {valid(res?.gap_1d) ? probability(res!.gap_1d!) : '—'}
-                          </td>
-                        )
-
-                      case 'gap_21d':
-                        return (
-                          <td key={col.id} className="num">
-                            {valid(res?.gap_21d) ? probability(res!.gap_21d!) : '—'}
                           </td>
                         )
 

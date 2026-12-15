@@ -79,7 +79,7 @@ export function Table({
                       </>
                     )
                   })()}
-                  {k === 'raw_return_floor' && <small className="forwardBadge">Live test</small>}
+                  {k === 'raw_return_floor' && <small className="forwardBadge">Forward test</small>}
                 </div>
               </th>
             ))}

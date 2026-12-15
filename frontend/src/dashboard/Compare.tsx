@@ -7,7 +7,7 @@ import { State } from './shared'
 import { usePersonal, toggleCompare } from './personalStore'
 import { StockActions } from './PersonalActions'
 import { ComparisonValue } from './PredictionDossier'
-import { estimatorLabels, primary, shadow, type Estimator, type Prediction } from './predictionTypes'
+import { estimatorLabels, primary, type Estimator, type Prediction } from './predictionTypes'
 import type { NiftySeries } from './types'
 import { useRows } from './useRows'
 import { cleanName, change, share, dailyMove, fixed, money, pct, signed, tone, valid } from './format'
@@ -191,7 +191,6 @@ function Scorecard({
           }) +
           ' Crore'
         : null,
-      'Market Sensitivity (60-Day Beta)': valid(r.beta_60) ? fixed(r.beta_60) + '×' : null,
       Promoters: share(r.ownership.promoter_pct),
       'Foreign Institutional Investors': share(r.ownership.fii_pct),
       'Domestic Institutional Investors': share(r.ownership.dii_pct),
@@ -203,15 +202,13 @@ function Scorecard({
   }
   const best1M = bestNum(safes.map((s) => s?.ret_21d), true)
   const bestRank = bestNum(rows.map((r) => r.rank?.rank))
-  const bestBeta = bestNum(rows.map((r) => r.beta_60))
   const renderExtraRow = (k: keyof (typeof extra)[number]) => (
     <tr key={k}>
       <th scope="row">{k}</th>
       {extra.map((v, i) => {
         const isBest =
           (k === '1-Month Return' && best1M !== null && safes[i]?.ret_21d === best1M) ||
-          (k === 'Model rank' && bestRank !== null && rows[i].rank?.rank === bestRank) ||
-          (k === 'Market Sensitivity (60-Day Beta)' && bestBeta !== null && rows[i].beta_60 === bestBeta)
+          (k === 'Model rank' && bestRank !== null && rows[i].rank?.rank === bestRank)
         const toneClass =
           k === '1-Month Return' ? tone(safes[i]?.ret_21d) : k === '3-Month Return' ? tone(safes[i]?.ret_63d) : ''
         const cls = [toneClass, isBest ? 'compare-best' : ''].filter(Boolean).join(' ') || undefined
@@ -295,10 +292,9 @@ function Scorecard({
               {(['Recent 20-Day Swing', 'Volume vs usual', 'Daily Traded Value (₹ Crore)'] as const).map(
                 renderExtraRow,
               )}
-              {renderGroup('Exposure & Ownership')}
+              {renderGroup('Ownership')}
               {(
                 [
-                  'Market Sensitivity (60-Day Beta)',
                   'Promoters',
                   'Foreign Institutional Investors',
                   'Domestic Institutional Investors',
@@ -495,8 +491,8 @@ export default function Compare() {
               <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} />
             </section>
             <details className="prediction-tier">
-              <summary>Shadow · Research comparison</summary>
-              <Scorecard rows={d} ids={shadow} lookup={lookup} safes={safes} />
+              <summary>Approved engine details</summary>
+              <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} />
             </details>
             <section>
               <h2>Peer profile</h2>

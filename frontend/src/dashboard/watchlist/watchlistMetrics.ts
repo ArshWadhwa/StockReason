@@ -14,7 +14,6 @@ export type WatchlistAnalyticsItem = {
   close: number | null
   cohort: 'liquid' | 'full'
   modules: Prediction['modules']
-  agreement: Prediction['agreement']
   beta_60: number | null
   beta_reason: string | null
   ownership: Prediction['ownership'] & {
@@ -645,16 +644,6 @@ export function buildPersonalObservations(
           title: 'Elevated trading-impact probability',
           detail: 'Primary liquidity engine places this stock in the High impact band (>60%).',
           supportingValue: `${(r.liquidity_probability * 100).toFixed(1)}%`,
-        })
-      }
-
-      if (a?.agreement?.volatility?.level === 'divergent') {
-        priority = Math.max(priority, 50)
-        items.push({
-          kind: 'model_disagreement',
-          title: 'Volatility model disagreement',
-          detail: 'Primary volatility engine and challenger models diverge beyond tolerance.',
-          supportingValue: `${((a.agreement.volatility.spread ?? 0) * 100).toFixed(2)} pp`,
         })
       }
 

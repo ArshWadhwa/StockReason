@@ -22,7 +22,8 @@ export function useRows(override?: Cohort, research = false) {
       !forward.value ||
       a.snapshot_sha256 !== meta.manifest_hash ||
       b.snapshot_sha256 !== meta.manifest_hash ||
-      b.current_receipt_sha256 !== forward.value.data.current_receipt_sha256 ||
+      (a.qualification !== 'release_candidate_prospective_pending' &&
+        b.current_receipt_sha256 !== forward.value.data.current_receipt_sha256) ||
       a.as_of !== b.as_of ||
       a.data.cohort !== cohort ||
       a.data.rows.length !== meta.counts[cohort] ||

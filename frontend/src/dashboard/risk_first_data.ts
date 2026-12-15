@@ -1,5 +1,5 @@
-import type { shadow } from './predictionTypes'
 import { useData } from './client'
+import type { Estimator } from './predictionTypes'
 import { useDashboard } from './context'
 
 export type RiskStock = {
@@ -35,7 +35,7 @@ export type Summary = {
 }
 export type Screener = {
   rows: RiskStock[]
-  research?: Record<string, Record<(typeof shadow)[number], number | null>>
+  research?: Record<string, Record<Estimator, number | null>>
   summary_stats?: {
     median_daily_rms: number | null
     median_raw_return_floor: number | null
@@ -89,8 +89,6 @@ export type RiskProof = {
     vol60_pinball: number
   }>
   research: {
-    liquidity_challenger: { brier_skill: number; roc_auc: number }
-    volatility_huber: { metrics: { pairwise_accuracy: number } }
     volatility_yz: { metrics: { pairwise_accuracy: number } }
   }
 }

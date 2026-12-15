@@ -24,7 +24,6 @@ import type { PeriodSessions } from './watchlist/watchlistMetrics'
 import './watchlist/watchlist.css'
 
 export const ONBOARD_KEY = 'stockreason.onboarded.v1'
-const STARTERS = ['TCS', 'RELIANCE', 'HDFCBANK', 'ICICIBANK', 'INFY', 'LT', 'SBIN', 'ITC']
 
 type WorkspaceTab = 'overview' | 'risk' | 'positions'
 
@@ -46,6 +45,8 @@ export function OnboardingCard({ onDone }: { onDone: () => void }) {
         .slice(0, 8)
     : []
 
+  const starters = (rows ?? []).filter((r) => r.liquid).slice(0, 6).map((r) => r.symbol)
+  const fallbackStarters = starters.length ? starters : (rows ?? []).slice(0, 6).map((r) => r.symbol)
   const finish = () => {
     save(ONBOARD_KEY, '1')
     onDone()
@@ -84,8 +85,9 @@ export function OnboardingCard({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             className="wl-btn-primary"
+            disabled={fallbackStarters.length === 0}
             onClick={() => {
-              seedWatch(STARTERS.slice(0, 6))
+              seedWatch(fallbackStarters)
               finish()
             }}
           >
@@ -128,11 +130,14 @@ function AddStockModal({
 }) {
   const [query, setQuery] = useState('')
   const index = useData<{ symbol: string; name: string | null }[]>('/search-index')
+  const { rows } = useRows()
   const term = query.trim().toLowerCase()
   const hits = useMemo(() => {
     const all = index.value?.data ?? []
     if (!term) {
-      return all.filter((r) => STARTERS.includes(r.symbol) && !watchSymbols.has(r.symbol)).slice(0, 8)
+      const liquidSymbols = new Set((rows ?? []).filter((r) => r.liquid).map((r) => r.symbol))
+      const preferred = all.filter((r) => liquidSymbols.has(r.symbol) && !watchSymbols.has(r.symbol))
+      return (preferred.length ? preferred : all.filter((r) => !watchSymbols.has(r.symbol))).slice(0, 8)
     }
     return all
       .filter((r) => !watchSymbols.has(r.symbol) && [r.symbol, r.name].some((v) => v?.toLowerCase().includes(term)))
@@ -201,6 +206,11 @@ function AddStockModal({
 
 export default function Watchlist({ preview = false }: { preview?: boolean }) {
   const { navigate } = useDashboard()
+  const { rows } = useRows()
+  const starterSymbols = useMemo(() => {
+    const liquid = (rows ?? []).filter((r) => r.liquid).slice(0, 6).map((r) => r.symbol)
+    return liquid.length ? liquid : (rows ?? []).slice(0, 6).map((r) => r.symbol)
+  }, [rows])
   const {
     cohort,
     asOf,
@@ -305,7 +315,12 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
             <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
               <Plus size={14} /> Add Stock
             </button>
-            <button type="button" className="wl-btn-secondary" onClick={() => seedWatch(STARTERS.slice(0, 6))}>
+            <button
+              type="button"
+              className="wl-btn-secondary"
+              disabled={starterSymbols.length === 0}
+              onClick={() => seedWatch(starterSymbols)}
+            >
               Load 6 large-cap starters
             </button>
           </div>

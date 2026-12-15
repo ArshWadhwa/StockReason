@@ -14,10 +14,6 @@ import type { Stock as Detail } from './types'
 import { Link } from './ui'
 import { useRows } from './useRows'
 import { CandlestickChart } from './stock/CandlestickChart'
-import { GapRiskCard } from './stock/GapRiskCard'
-import { MarketSensitivityCard } from './stock/MarketSensitivityCard'
-import { ModelAgreementCard } from './stock/ModelAgreementCard'
-import { NineEnginesFlowerCard } from './stock/NineEnginesFlowerCard'
 import { OwnershipCard } from './stock/OwnershipCard'
 import { PositionSimulatorCard } from './stock/PositionSimulatorCard'
 import { PredictiveIntelligenceRow } from './stock/PredictiveIntelligenceRow'
@@ -234,15 +230,9 @@ export default function Stock({ symbol }: { symbol: string }) {
           predictions={predData}
         />
 
-        {/* Section C: Risk Profile (4) + Rank Trajectory (4) + Market Sensitivity (4) */}
+        {/* Section C: Risk Profile (6) + Rank Trajectory (6) */}
         <RiskProfileCard row={r} cohortRows={cohortRows.rows ?? []} cohort={cohort} outside={outside} />
         <RankTrajectoryCard data={d} />
-        <MarketSensitivityCard
-          data={d}
-          beta60={predData?.beta_60}
-          betaReason={predData?.beta_reason}
-          quarantined={quarantined}
-        />
 
         {/* Section D: Ownership Structure (5) + Trading & Delivery Activity (7) */}
         <OwnershipCard
@@ -253,12 +243,7 @@ export default function Stock({ symbol }: { symbol: string }) {
         />
         <TradingActivityCard data={d} row={r} />
 
-        {/* Section E: Nine Risk Engines (5) + Model Agreement (4) + Overnight Gap Risk (3) */}
-        <NineEnginesFlowerCard predictions={predData} evidence={evidence.value?.data} />
-        <ModelAgreementCard predictions={predData} quarantined={quarantined} />
-        <GapRiskCard predictions={predData} quarantined={quarantined} />
-
-        {/* Section F: Similar-Risk Peers (8) + Model Evidence & Integrity (4) */}
+        {/* Section E: Similar-Risk Peers (8) + Model Evidence & Integrity (4) */}
         <SimilarPeersCard row={r} peerRows={peers.rows ?? []} />
         <ResearchIntegrityCard
           data={d}

@@ -82,7 +82,7 @@ export default function Home() {
                 </>
               )}
               <span aria-hidden="true">·</span>
-              <span title="Quantitative research intelligence only — not investment advice or buy/sell recommendations.">
+              <span title="Quantitative research intelligence only — not investment advice or trade recommendations.">
                 Research only · Not investment advice
               </span>
             </div>

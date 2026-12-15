@@ -31,8 +31,14 @@ def load_market_benchmark_indices(
     indices_dir: str = "data/external/sector_indices",
 ) -> pd.DataFrame:
     """Loads NIFTY 50 and INDIA VIX benchmarks, returning unified daily market DataFrame."""
-    nifty_path = os.path.join(indices_dir, "NIFTY_50.parquet")
-    vix_path = os.path.join(indices_dir, "INDIA_VIX.parquet")
+    nifty_candidates = [
+        os.path.join(indices_dir, "NIFTY_50_corrected_20261211.parquet"),
+        os.path.join(indices_dir, "NIFTY_50_corrected.parquet"),
+        os.path.join(indices_dir, "NIFTY_50.parquet"),
+    ]
+    nifty_path = next((p for p in nifty_candidates if os.path.exists(p)), nifty_candidates[-1])
+    vix_20261211 = os.path.join(indices_dir, "INDIA_VIX_20261211.parquet")
+    vix_path = vix_20261211 if os.path.exists(vix_20261211) else os.path.join(indices_dir, "INDIA_VIX.parquet")
 
     if not os.path.exists(nifty_path):
         logger.warning("NIFTY 50 path %s not found", nifty_path)
@@ -86,7 +92,7 @@ def compute_cross_sectional_features(panel_df: pd.DataFrame) -> pd.DataFrame:
 
     # 1. Market Breadth per date: % of equities with ret_1d > 0
     if "ret_1d" in panel.columns:
-        date_breadth = panel.groupby("date")["ret_1d"].apply(lambda s: (s > 0).mean()).to_dict()
+        date_breadth = panel.groupby("date")["ret_1d"].apply(lambda s: (s > 0).where(s.notna()).mean()).to_dict()
         panel["market_breadth_pct_up"] = panel["date"].map(date_breadth)
     else:
         panel["market_breadth_pct_up"] = 0.50
@@ -110,12 +116,19 @@ def compute_cross_sectional_features(panel_df: pd.DataFrame) -> pd.DataFrame:
     return panel
 
 
-def point_in_time_vix(observation_dates: pd.Series, market: pd.DataFrame) -> pd.Series:
-    """Fill one calendar series in chronological order before attaching it to stocks."""
+def point_in_time_vix_features(observation_dates: pd.Series, market: pd.DataFrame) -> Tuple[pd.Series, pd.Series]:
+    """Causally forward-fill VIX level across unified chronological sessions and compute 5-session change."""
     observed = market.set_index("date").india_vix_level
     sessions = observed.index.union(pd.Index(observation_dates.unique())).sort_values()
     trailing = observed.reindex(sessions).ffill()
-    return observation_dates.map(trailing)
+    change_5d = trailing - trailing.shift(5)
+    return observation_dates.map(trailing), observation_dates.map(change_5d)
+
+
+def point_in_time_vix(observation_dates: pd.Series, market: pd.DataFrame) -> pd.Series:
+    """Fill one calendar series in chronological order before attaching it to stocks."""
+    level, _ = point_in_time_vix_features(observation_dates, market)
+    return level
 
 
 def merge_market_and_sector_features(
@@ -133,7 +146,9 @@ def merge_market_and_sector_features(
     mkt["date"] = pd.to_datetime(mkt["date"]).astype("datetime64[ns]")
     merged = pd.merge(panel, mkt, on="date", how="left", validate="many_to_one")
     if "india_vix_level" in mkt:
-        merged["india_vix_level"] = point_in_time_vix(merged.date,mkt)
+        vix_level, vix_change_5d = point_in_time_vix_features(merged.date, mkt)
+        merged["india_vix_level"] = vix_level
+        merged["india_vix_change_5d"] = vix_change_5d
 
     # Excess return relative to NIFTY 50
     if "ret_1d" in merged.columns and "nifty50_ret_1d" in merged.columns:
@@ -158,14 +173,19 @@ def add_ranking_features(panel: pd.DataFrame) -> pd.DataFrame:
     group = panel.groupby('symbol', observed=True, sort=False)
     panel['risk_momentum_21'] = panel.ret_21d / panel.vol_20d.where(panel.vol_20d > 0)
     panel['risk_momentum_63'] = panel.ret_63d / panel.vol_60d.where(panel.vol_60d > 0)
-    panel['proximity_high_252'] = panel.close / group.close.transform(lambda s: s.rolling(252).max())
+    c_col = "adj_close" if "adj_close" in panel else "close"
+    h_col = "high_adj" if "high_adj" in panel else "high"
+    l_col = "low_adj" if "low_adj" in panel else "low"
+    pc_fallback = panel["prev_close_adj"] if "prev_close_adj" in panel else panel["prev_close"]
+    pc_series = group[c_col].shift(1).fillna(pc_fallback) if c_col == "adj_close" else panel["prev_close"]
+    panel['proximity_high_252'] = panel[c_col] / group[c_col].transform(lambda s: s.rolling(252).max())
     true_range = np.maximum(
-        panel.high - panel.low,
-        np.maximum((panel.high-panel.prev_close).abs(), (panel.low-panel.prev_close).abs()),
+        panel[h_col] - panel[l_col],
+        np.maximum((panel[h_col]-pc_series).abs(), (panel[l_col]-pc_series).abs()),
     )
     panel['atr_pct'] = true_range.groupby(panel.symbol, observed=True).transform(
         lambda s: s.rolling(14).mean()
-    ) / panel.close
+    ) / panel[c_col]
     stocks = panel.ret_1d.where(~panel.is_trading_resumption)
     market = panel.nifty50_ret_1d.where(stocks.notna())
     products = stocks * market

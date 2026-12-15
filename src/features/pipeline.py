@@ -75,9 +75,7 @@ def assemble_canonical_features(
             df = merge_point_in_time_ownership(df, sh_df)
 
     if Path(delivery_dir).exists():
-        deliv_df = load_delivery_features_for_panel(delivery_dir)
-        if len(deliv_df) > 0:
-            df = pd.merge(df, deliv_df, on=["symbol", "date"], how="left")
+        df = load_delivery_features_for_panel(df, delivery_dir)
 
     logger.info("Completed feature assembly. Final shape: %s", df.shape)
     return df

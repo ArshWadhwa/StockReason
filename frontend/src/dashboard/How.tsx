@@ -161,7 +161,7 @@ export default function How() {
                   <th scope="row">{label}</th>
                   <td>
                     <b className={i === 1 ? 'shadow-tag' : 'tag gain'}>
-                      {i === 1 ? 'Forward validation' : 'Live'}
+                      {i === 1 ? 'Forward validation' : 'Active'}
                     </b>{' '}
                     Published when verified
                   </td>

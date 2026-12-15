@@ -115,10 +115,10 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
           right={
             <div className="wl-seg" role="tablist" aria-label="Risk matrix mode">
               <button type="button" role="tab" aria-selected={matrixMode === 'primary'} onClick={() => setMatrixMode('primary')}>
-                Primary Engines
+                Core Domains
               </button>
               <button type="button" role="tab" aria-selected={matrixMode === 'research'} onClick={() => setMatrixMode('research')}>
-                Challengers &amp; Experimental
+                Overnight Volatility
               </button>
             </div>
           }
@@ -137,11 +137,7 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
                   </>
                 ) : (
                   <>
-                    <th>Huber Range Vol.</th>
-                    <th>Yang–Zhang Vol.</th>
-                    <th>Liquidity Challenger</th>
-                    <th>1D Gap (Exp.)</th>
-                    <th>21D Gap Regime (Exp.)</th>
+                    <th>Overnight Swing Vol.</th>
                   </>
                 )}
               </tr>
@@ -195,48 +191,12 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
                     : [
                         {
                           symbol: sym,
-                          label: 'Huber Range Challenger',
-                          valueText: !w ? dailyMove(m?.volatility_huber_range?.prediction) ?? '—' : 'Withheld',
-                          definition: 'Range-based robust volatility challenger.',
-                          horizon: '21 sessions',
-                          status: m?.volatility_huber_range?.status ?? 'unavailable',
-                          baseline: m?.volatility_huber_range?.baselines?.vol60 != null ? `60d vol: ±${(m.volatility_huber_range.baselines.vol60 * 100).toFixed(2)}%` : '—',
-                        },
-                        {
-                          symbol: sym,
-                          label: 'Yang–Zhang Challenger',
+                          label: 'Overnight Swing Volatility',
                           valueText: !w ? dailyMove(m?.volatility_yz?.prediction) ?? '—' : 'Withheld',
-                          definition: 'OHLC Yang–Zhang volatility challenger.',
+                          definition: 'Predicted daily overnight opening-gap magnitude over the next 21 sessions.',
                           horizon: '21 sessions',
                           status: m?.volatility_yz?.status ?? 'unavailable',
                           baseline: m?.volatility_yz?.baselines?.yang_zhang_persistence != null ? `YZ persist.: ±${(m.volatility_yz.baselines.yang_zhang_persistence * 100).toFixed(2)}%` : '—',
-                        },
-                        {
-                          symbol: sym,
-                          label: 'Liquidity Challenger',
-                          valueText: !w && valid(m?.liquidity_challenger?.prediction) ? pct(m!.liquidity_challenger!.prediction!) : 'Withheld',
-                          definition: 'Alternative liquidity regime probability model.',
-                          horizon: '21 sessions',
-                          status: m?.liquidity_challenger?.status ?? 'unavailable',
-                          baseline: m?.liquidity_challenger?.baselines?.control != null ? `Primary: ${(m.liquidity_challenger.baselines.control * 100).toFixed(1)}%` : '—',
-                        },
-                        {
-                          symbol: sym,
-                          label: 'Next-Session Gap Prob.',
-                          valueText: !w && valid(m?.gap_1d?.prediction) ? pct(m!.gap_1d!.prediction!) : 'Withheld',
-                          definition: 'Experimental probability of a ≥2% overnight gap-down next session.',
-                          horizon: '1 session',
-                          status: 'Experimental',
-                          baseline: m?.gap_1d?.baselines?.calibrated_persistence != null ? `Calib. persist.: ${(m.gap_1d.baselines.calibrated_persistence * 100).toFixed(1)}%` : '—',
-                        },
-                        {
-                          symbol: sym,
-                          label: '21-Session Gap Regime Prob.',
-                          valueText: !w && valid(m?.gap_21d?.prediction) ? pct(m!.gap_21d!.prediction!) : 'Withheld',
-                          definition: 'Experimental probability of entering an elevated 21-session gap regime.',
-                          horizon: '21 sessions',
-                          status: 'Experimental',
-                          baseline: m?.gap_21d?.baselines?.calibrated_persistence != null ? `Calib. persist.: ${(m.gap_21d.baselines.calibrated_persistence * 100).toFixed(1)}%` : '—',
                         },
                       ]
 
@@ -482,40 +442,30 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
             const w = Boolean(e.row?.volatility_warning)
             if (agreementMode === 'volatility') {
               const p1 = !w ? a?.modules?.pairwise_risk_ranking?.prediction : null
-              const p2 = !w ? a?.modules?.volatility_huber_range?.prediction : null
               const p3 = !w ? a?.modules?.volatility_yz?.prediction : null
               const base = !w ? a?.modules?.pairwise_risk_ranking?.baselines?.vol60 : null
-              const ag = a?.agreement?.volatility
               return (
                 <div key={sym} style={{ display: 'grid', gridTemplateColumns: '84px 1fr auto', gap: 10, alignItems: 'center', fontSize: 12.5 }}>
                   <strong>{sym}</strong>
                   <div className="wl-num" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    <span>Primary: <strong>{dailyMove(p1) ?? '—'}</strong></span>
-                    <span>Huber: <strong>{dailyMove(p2) ?? '—'}</strong></span>
-                    <span>YZ: <strong>{dailyMove(p3) ?? '—'}</strong></span>
+                    <span>Overall Vol: <strong>{dailyMove(p1) ?? '—'}</strong></span>
+                    <span>Overnight Vol: <strong>{dailyMove(p3) ?? '—'}</strong></span>
                     <span className="wl-meta-note">Baseline 60d: {dailyMove(base) ?? '—'}</span>
                   </div>
-                  <span className={`wl-pill wl-num ${ag?.level === 'divergent' ? 'wl-pill--warn' : ''}`}>
-                    {ag ? `${ag.level} (${(ag.spread * 100).toFixed(2)} pp)` : '—'}
-                  </span>
+                  <span className="wl-pill wl-num">21 sessions</span>
                 </div>
               )
             }
             const l1 = !w ? a?.modules?.liquidity_regime?.prediction : null
-            const l2 = !w ? a?.modules?.liquidity_challenger?.prediction : null
             const lBase = !w ? a?.modules?.liquidity_regime?.baselines?.calibrated_persistence : null
-            const agL = a?.agreement?.liquidity
             return (
               <div key={sym} style={{ display: 'grid', gridTemplateColumns: '84px 1fr auto', gap: 10, alignItems: 'center', fontSize: 12.5 }}>
                 <strong>{sym}</strong>
                 <div className="wl-num" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <span>Primary: <strong>{valid(l1) ? pct(l1!) : '—'}</strong></span>
-                  <span>Challenger: <strong>{valid(l2) ? pct(l2!) : '—'}</strong></span>
+                  <span>Liquidity Risk: <strong>{valid(l1) ? pct(l1!) : '—'}</strong></span>
                   <span className="wl-meta-note">Calib. persist.: {valid(lBase) ? pct(lBase!) : '—'}</span>
                 </div>
-                <span className={`wl-pill wl-num ${agL?.level === 'divergent' ? 'wl-pill--warn' : ''}`}>
-                  {agL ? `${agL.level} (${(agL.spread * 100).toFixed(1)} pp)` : '—'}
-                </span>
+                <span className="wl-pill wl-num">21 sessions</span>
               </div>
             )
           })}
@@ -585,47 +535,11 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
             )
           })}
         </div>
-        <span className="wl-meta-note">Vertical reference line at 1.0×. Beta forecast modules are deferred; only historical 60-session beta is shown.</span>
+        <span className="wl-meta-note">Vertical reference line at 1.0×. Historical 60-session beta is shown as a descriptive statistic.</span>
       </article>
 
-      {/* Widget 13 — Overnight Gap Risk (5 cols) */}
-      <article className="wl-card wl-card--peach wl-col-5" aria-label="Overnight Gap Risk">
-        <WatchlistHeading
-          line1="OVERNIGHT"
-          line2="GAP RISK"
-          right={<span className="wl-pill wl-pill--warn">Experimental</span>}
-        />
-        <div className="wl-table-wrap">
-          <table className="wl-table" style={{ fontSize: 12.5 }}>
-            <thead>
-              <tr>
-                <th>Stock</th>
-                <th className="wl-num-col">1D Gap Prob.</th>
-                <th className="wl-num-col">21D Gap Regime</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => {
-                const sym = e.holding.symbol
-                const w = Boolean(e.row?.volatility_warning)
-                const g1 = !w ? e.analytics?.modules?.gap_1d?.prediction : null
-                const g21 = !w ? e.analytics?.modules?.gap_21d?.prediction : null
-                return (
-                  <tr key={sym} onClick={() => onSelectSymbol(sym)}>
-                    <td><strong>{sym}</strong></td>
-                    <td className="wl-num-col wl-num">{valid(g1) ? pct(g1!) : '—'}</td>
-                    <td className="wl-num-col wl-num">{valid(g21) ? pct(g21!) : '—'}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-        <span className="wl-meta-note">1D Gap = next-session ≥2% gap-down probability. 21D Gap Regime = 21-session elevated gap regime probability.</span>
-      </article>
-
-      {/* Widget 14 — Delivery & Trading Activity (7 cols) */}
-      <article className="wl-card wl-col-7" aria-label="Delivery and Trading Activity">
+      {/* Widget 13 — Delivery & Trading Activity (12 cols) */}
+      <article className="wl-card wl-col-12" aria-label="Delivery and Trading Activity">
         <WatchlistHeading
           line1="DELIVERY & TRADING"
           line2="ACTIVITY"

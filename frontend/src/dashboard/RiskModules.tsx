@@ -190,8 +190,7 @@ export function RiskEvidence({ mode }: { mode: 'evidence' | 'methodology' | 'por
               subtitle={d.badges.liquidity_regime}
             >
               <small>
-                Forward challenger · {signed(d.research.liquidity_challenger.brier_skill)} Brier skill ·{' '}
-                {fixed(d.research.liquidity_challenger.roc_auc, 4)} ROC-AUC
+                Liquidity Risk · 21-session illiquidity probability
               </small>
             </ProbabilityEvidence>
             <tr>
@@ -210,7 +209,7 @@ export function RiskEvidence({ mode }: { mode: 'evidence' | 'methodology' | 'por
                 {pct(vol.trailing_accuracy)} trailing 60-session volatility ·{' '}
                 {pct(vol.matched_return_accuracy)} matched return model
                 <small>
-                  Research: range + Huber {pct(d.research.volatility_huber.metrics.pairwise_accuracy)}.
+                  Overall Volatility (Yang–Zhang 21-session OHLC estimate).
                   Yang–Zhang {pct(d.research.volatility_yz.metrics.pairwise_accuracy)} uses a separate
                   outcome.
                 </small>
