@@ -2,7 +2,11 @@
 import argparse
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, time, timedelta
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+    import msvcrt
 from hashlib import file_digest, sha256
 import json
 import math
@@ -74,8 +78,16 @@ def dump(path, value, *, exclusive=False):
 def lock_folder(folder):
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (folder / ".lock").open("a") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
-        yield
+        if fcntl is not None:
+            fcntl.flock(stream, fcntl.LOCK_EX)
+            yield
+        else:
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def timestamp(value):
