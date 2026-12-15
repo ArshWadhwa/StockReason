@@ -27,6 +27,8 @@ wheels/
 
 # Data Files & Large Parquet Panels
 data/
+data/indian-markets/
+results/live_scores/
 *.parquet
 *.csv
 *.feather
@@ -34,6 +36,7 @@ data/
 *.sqlite3
 
 # Model Weights & Cache
+models/features_latest.parquet
 models/hf_staging/
 catboost_info/
 mlruns/
@@ -83,6 +86,8 @@ scripts/fill_docx_report.py
 node_modules/
 frontend/dist/
 frontend/dist-ssr/
+frontend/src/dashboard/mockData.ts
+frontend/src/dashboard/mockData.*
 
 # Local virtual environments can also be symlinks.
 .venv

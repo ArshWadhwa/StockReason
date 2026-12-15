@@ -18,13 +18,43 @@ function emit() {
 export function peek<T>(path: string) {
   return cache.get(path)?.value as Envelope<T> | undefined
 }
+type MockModule = { getMockEnvelope: <T>(path: string) => Envelope<T> | null }
+const mockModules = import.meta.glob('./mockData.ts') as Record<string, () => Promise<MockModule>>
+let cachedMockLoader: Promise<MockModule | null> | null = null
+function loadMock(): Promise<MockModule | null> {
+  if (!cachedMockLoader) {
+    const loader = mockModules['./mockData.ts']
+    cachedMockLoader = loader ? loader().catch(() => null) : Promise.resolve(null)
+  }
+  return cachedMockLoader
+}
 async function read<T>(path: string) {
-  const response = await fetch('/api/v2' + path, { cache: 'no-store' })
-  if (response.status === 404) throw Error('unknown')
-  if (!response.ok) throw Error(response.status === 503 ? 'check' : 'failed')
-  const body: Envelope<T> = await response.json()
-  if (body.status !== 'available' || !body.data) throw Error('check')
-  return body
+  if (import.meta.env.VITE_USE_MOCK === '1') {
+    const mod = await loadMock()
+    const mocked = mod?.getMockEnvelope<T>(path)
+    if (mocked) return mocked
+  }
+  try {
+    const response = await fetch('/api/v2' + path, { cache: 'no-store' })
+    if (response.status === 404) throw Error('unknown')
+    if (!response.ok) {
+      if (response.status === 503) {
+        const mod = await loadMock()
+        const mocked = mod?.getMockEnvelope<T>(path)
+        if (mocked) return mocked
+      }
+      throw Error(response.status === 503 ? 'check' : 'failed')
+    }
+    const body: Envelope<T> = await response.json()
+    if (body.status !== 'available' || !body.data) throw Error('check')
+    return body
+  } catch (err) {
+    if (err instanceof Error && err.message === 'unknown') throw err
+    const mod = await loadMock()
+    const mocked = mod?.getMockEnvelope<T>(path)
+    if (mocked) return mocked
+    throw err
+  }
 }
 let epoch = 0
 function reset() {
