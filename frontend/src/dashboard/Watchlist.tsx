@@ -216,7 +216,7 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
 
   const [onboarding, setOnboarding] = useState(() => !preview && watch.length === 0 && saved(ONBOARD_KEY) !== '1')
   const [tab, setTab] = useState<WorkspaceTab>(readTabFromUrl)
-  const [selectedSymbol, setSelectedSymbol] = useState<string | null>(() => watch[0]?.symbol ?? null)
+  const selectedSymbol = watch[0]?.symbol ?? null
   const [riskFilter, setRiskFilter] = useState<RiskFilter>('all')
   const [period, setPeriod] = useState<PeriodSessions>(21)
   const [showAddModal, setShowAddModal] = useState(false)
@@ -469,7 +469,7 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
           exposure={exposure}
           asOf={asOf}
           selectedSymbol={activeSelected}
-          onSelectSymbol={setSelectedSymbol}
+          onSelectSymbol={(sym) => navigate(stockPath(sym))}
           riskFilter={riskFilter}
           onChangeRiskFilter={setRiskFilter}
           period={period}
@@ -484,14 +484,14 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
           entries={entries}
           exposure={exposure}
           selectedSymbol={activeSelected}
-          onSelectSymbol={setSelectedSymbol}
+          onSelectSymbol={(sym) => navigate(stockPath(sym))}
         />
       ) : (
         <PositionsWorkspace
           entries={entries}
           exposure={exposure}
           selectedSymbol={activeSelected}
-          onSelectSymbol={setSelectedSymbol}
+          onSelectSymbol={(sym) => navigate(stockPath(sym))}
           onGoToRiskAnalysis={() => switchTab('risk')}
         />
       )}

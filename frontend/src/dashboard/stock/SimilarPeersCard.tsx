@@ -19,7 +19,7 @@ export function SimilarPeersCard({ row, peerRows }: { row: Row; peerRows: Row[] 
   const tableRows = [row, ...peers]
 
   return (
-    <article className="st-card st-surf-white st-span-8" aria-label="Similar-Risk Peers">
+    <article className="st-card st-surf-white st-span-12" aria-label="Similar-Risk Peers">
       <StockHeading
         line1="SIMILAR-RISK"
         line2="PEERS"

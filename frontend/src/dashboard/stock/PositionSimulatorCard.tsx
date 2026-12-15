@@ -35,7 +35,7 @@ export function PositionSimulatorCard({
   })
 
   return (
-    <article className="st-card st-surf-cream" aria-label="Position Simulator" style={{ flex: 1 }}>
+    <article className="st-card st-surf-cream st-span-6" aria-label="Position Simulator">
       <StockHeading
         line1="POSITION"
         line2="SIMULATOR"

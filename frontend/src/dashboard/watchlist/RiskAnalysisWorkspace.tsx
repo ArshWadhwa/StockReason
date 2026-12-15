@@ -106,7 +106,7 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
   }, [entries, activitySort])
 
   return (
-    <div className="wl-bento">
+    <div className="wl-bento wl-bento--even">
       {/* Widget 08 — Personal Risk Matrix (12 cols) */}
       <article className="wl-card wl-col-12" aria-label="Personal Risk Matrix">
         <WatchlistHeading
@@ -588,8 +588,8 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
         <span className="wl-meta-note">Vertical reference line at 1.0×. Beta forecast modules are deferred; only historical 60-session beta is shown.</span>
       </article>
 
-      {/* Widget 13 — Overnight Gap Risk (5 cols) */}
-      <article className="wl-card wl-card--peach wl-col-5" aria-label="Overnight Gap Risk">
+      {/* Widget 13 — Overnight Gap Risk (6 cols) */}
+      <article className="wl-card wl-card--peach wl-col-6" aria-label="Overnight Gap Risk">
         <WatchlistHeading
           line1="OVERNIGHT"
           line2="GAP RISK"
@@ -624,8 +624,8 @@ export function RiskAnalysisWorkspace({ entries, exposure, selectedSymbol, onSel
         <span className="wl-meta-note">1D Gap = next-session ≥2% gap-down probability. 21D Gap Regime = 21-session elevated gap regime probability.</span>
       </article>
 
-      {/* Widget 14 — Delivery & Trading Activity (7 cols) */}
-      <article className="wl-card wl-col-7" aria-label="Delivery and Trading Activity">
+      {/* Widget 14 — Delivery & Trading Activity (6 cols) */}
+      <article className="wl-card wl-col-6" aria-label="Delivery and Trading Activity">
         <WatchlistHeading
           line1="DELIVERY & TRADING"
           line2="ACTIVITY"

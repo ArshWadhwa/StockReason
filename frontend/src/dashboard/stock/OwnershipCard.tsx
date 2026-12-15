@@ -45,7 +45,7 @@ export function OwnershipCard({
       : null
 
   return (
-    <article className="st-card st-surf-white st-span-5" aria-label="Ownership Structure">
+    <article className="st-card st-surf-white st-span-6" aria-label="Ownership Structure">
       <StockHeading
         line1="OWNERSHIP"
         line2="STRUCTURE"

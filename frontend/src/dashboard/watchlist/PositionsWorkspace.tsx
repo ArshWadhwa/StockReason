@@ -133,7 +133,7 @@ export function PositionsWorkspace({
   }, [exposure, stressMode, manualShockPct, activeSingleSymbol, singleShockPct])
 
   return (
-    <div className="wl-bento">
+    <div className="wl-bento wl-bento--even">
       {/* Widget 17 — Tracked Exposure Summary (12 cols) */}
       <article className="wl-card wl-card--warm wl-col-12" aria-label="Tracked Exposure">
         <WatchlistHeading

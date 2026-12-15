@@ -44,7 +44,7 @@ export function GapRiskCard({
   }
 
   return (
-    <article className="st-card st-surf-lavender st-span-3" aria-label="Overnight Gap Risk">
+    <article className="st-card st-surf-lavender st-span-6" aria-label="Overnight Gap Risk">
       <StockHeading
         line1="OVERNIGHT"
         line2="GAP RISK"
