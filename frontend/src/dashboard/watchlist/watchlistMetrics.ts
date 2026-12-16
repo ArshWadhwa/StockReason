@@ -1,7 +1,8 @@
-import type { Row } from '../selectors.ts'
+import { swing, type Row } from '../selectors.ts'
 import { bands } from '../constants.ts'
 import { valid } from '../format.ts'
 import type { Prediction } from '../predictionTypes.ts'
+import type { Cohort } from '../types.ts'
 
 export type PeriodSessions = 1 | 5 | 21 | 63 | 126
 
@@ -14,6 +15,7 @@ export type WatchlistAnalyticsItem = {
   close: number | null
   cohort: 'liquid' | 'full'
   modules: Prediction['modules']
+  volatility_percentile?: number | null
   beta_60: number | null
   beta_reason: string | null
   ownership: Prediction['ownership'] & {
@@ -22,8 +24,8 @@ export type WatchlistAnalyticsItem = {
     public_pct?: number | null
     public_change_qoq?: number | null
   }
-  extras: Record<string, number | boolean | null>
-  volatility_warning: { date: string; reason: string } | null
+  extras: Record<string, number | boolean | null> & { vol_ratio_20d?: number | null }
+  volatility_warning: Row['volatility_warning']
   anomaly_date: string | null
   rank: { rank: number; size: number; quintile: number; percentile: number } | null
   ranked_summary: {
@@ -43,6 +45,28 @@ export type WatchlistAnalyticsItem = {
   }
   prices: PricePoint[]
   rank_history: RankPoint[]
+}
+
+export function watchlistAnalyticsPath(symbols: string[], cohort: Cohort) {
+  if (!symbols.length) return ''
+  const csv = symbols.slice(0, 100).join(',')
+  return `/watchlist-analytics?symbols=${encodeURIComponent(csv)}&cohort=${cohort}&points=260`
+}
+
+export function watchedRisk(row: Row | undefined, item: WatchlistAnalyticsItem | undefined) {
+  return {
+    volatility_warning: row?.volatility_warning ?? item?.volatility_warning,
+    volatility_percentile: row?.volatility_percentile ?? item?.volatility_percentile,
+    daily_rms_return: row?.daily_rms_return ?? item?.modules.pairwise_risk_ranking.prediction,
+    raw_return_floor: row?.raw_return_floor ?? item?.modules.raw_downside_floor.prediction,
+    liquidity_probability: row?.liquidity_probability ?? item?.modules.liquidity_regime.prediction,
+    settlement_delivery_probability: row?.settlement_delivery_probability ?? item?.modules.delivery_churn.prediction,
+  }
+}
+
+export function watchlistRegime(row: Row | undefined, item: WatchlistAnalyticsItem | undefined) {
+  const tier = swing(watchedRisk(row, item))
+  return tier === null ? 'unavailable' : (['calm', 'normal', 'turbulent'] as const)[tier]
 }
 
 export const MIN_CORR_SAMPLES = 30
@@ -76,7 +100,7 @@ function swingTier(r: Partial<Row>): 0 | 1 | 2 | null {
   return !valid(v) || r.volatility_warning ? null : v <= bands.calm ? 0 : v >= bands.turbulent ? 2 : 1
 }
 
-export function getRiskDistribution(rows: (Row | undefined)[], totalWatchCount: number) {
+export function getRiskDistribution(rows: (Partial<Row> | undefined)[], totalWatchCount: number) {
   let calm = 0
   let normal = 0
   let turbulent = 0
@@ -565,120 +589,6 @@ export function computeHistoricalPortfolioRisk(
     betaCoveragePct,
     riskContributions,
   }
-}
-
-export type ObservationKind =
-  | 'data_quality'
-  | 'rank_move'
-  | 'volume_delivery'
-  | 'liquidity'
-  | 'model_disagreement'
-  | 'ownership_shift'
-
-export type StockObservationItem = {
-  kind: ObservationKind
-  title: string
-  detail: string
-  supportingValue: string
-}
-
-export type GroupedObservation = {
-  symbol: string
-  name: string | null
-  asOf: string | null
-  items: StockObservationItem[]
-  priority: number
-}
-
-export function buildPersonalObservations(
-  rows: Row[],
-  analyticsBySymbol: Map<string, WatchlistAnalyticsItem>,
-  asOf: string | null,
-): GroupedObservation[] {
-  const groups: GroupedObservation[] = []
-
-  for (const r of rows) {
-    const a = analyticsBySymbol.get(r.symbol)
-    const items: StockObservationItem[] = []
-    let priority = 0
-
-    if (r.volatility_warning) {
-      priority = Math.max(priority, 100)
-      items.push({
-        kind: 'data_quality',
-        title: 'Split / data-quality quarantine',
-        detail: r.volatility_warning.reason,
-        supportingValue: r.volatility_warning.date,
-      })
-    } else {
-      if (valid(r.rank_change) && Math.abs(r.rank_change) >= 15) {
-        priority = Math.max(priority, 60)
-        const dir = r.rank_change > 0 ? 'improved' : 'deteriorated'
-        items.push({
-          kind: 'rank_move',
-          title: `Relative-return rank ${dir}`,
-          detail: `Moved ${Math.abs(r.rank_change)} places (${r.prior_rank ?? '—'} → ${r.rank ?? '—'}).`,
-          supportingValue: `${r.rank_change > 0 ? '+' : ''}${r.rank_change}`,
-        })
-      }
-
-      if (r.breakout_watch || (valid(r.volume_ratio) && r.volume_ratio >= 1.8)) {
-        priority = Math.max(priority, 75)
-        const delivProb = valid(r.settlement_delivery_probability)
-          ? `${(r.settlement_delivery_probability * 100).toFixed(0)}% high-delivery prob.`
-          : null
-        items.push({
-          kind: 'volume_delivery',
-          title: 'Unusual trading volume',
-          detail: delivProb
-            ? `Trading volume elevated relative to 20d baseline; ${delivProb}`
-            : 'Trading volume elevated relative to 20d baseline.',
-          supportingValue: valid(r.volume_ratio) ? `${r.volume_ratio.toFixed(2)}× vol` : 'Flagged',
-        })
-      }
-
-      if (valid(r.liquidity_probability) && r.liquidity_probability >= 0.6) {
-        priority = Math.max(priority, 70)
-        items.push({
-          kind: 'liquidity',
-          title: 'Elevated trading-impact probability',
-          detail: 'Primary liquidity engine places this stock in the High impact band (>60%).',
-          supportingValue: `${(r.liquidity_probability * 100).toFixed(1)}%`,
-        })
-      }
-
-      const promQoq = a?.ownership?.promoter_change_qoq
-      const fiiQoq = a?.ownership?.fii_change_qoq
-      if ((valid(promQoq) && Math.abs(promQoq) >= 0.5) || (valid(fiiQoq) && Math.abs(fiiQoq) >= 1.0)) {
-        priority = Math.max(priority, 40)
-        const parts: string[] = []
-        if (valid(promQoq) && Math.abs(promQoq) >= 0.5) {
-          parts.push(`Promoter ${promQoq > 0 ? '+' : ''}${promQoq.toFixed(2)} pp`)
-        }
-        if (valid(fiiQoq) && Math.abs(fiiQoq) >= 1.0) {
-          parts.push(`FII ${fiiQoq > 0 ? '+' : ''}${fiiQoq.toFixed(2)} pp`)
-        }
-        items.push({
-          kind: 'ownership_shift',
-          title: 'Quarterly ownership filing change',
-          detail: 'Reported QoQ holding shift in eligible filings.',
-          supportingValue: parts.join(' · '),
-        })
-      }
-    }
-
-    if (items.length > 0) {
-      groups.push({
-        symbol: r.symbol,
-        name: r.name,
-        asOf,
-        items,
-        priority,
-      })
-    }
-  }
-
-  return groups.sort((a, b) => b.priority - a.priority || a.symbol.localeCompare(b.symbol))
 }
 
 export function validatePositionInput(

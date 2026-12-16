@@ -798,3 +798,22 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+.wl-table-sort {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: inherit;
+}
+
+.wl-empty-results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  color: var(--wl-ink-muted);
+}

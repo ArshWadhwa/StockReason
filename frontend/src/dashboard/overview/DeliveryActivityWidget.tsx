@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from '../ui'
 import { count, rank, valid, volumeMultiple } from '../format'
+import { median } from '../quantMetrics'
 import { href } from '../paths'
 import type { Row } from '../selectors'
 import type { Cohort } from '../types'
@@ -16,14 +17,14 @@ export function DeliveryActivityWidget({
   rows: Row[]
   onSelectStock: (symbol: string) => void
 }) {
-  const { flagged, medianDelivProb } = useMemo(() => {
+  const { flagged, medianDelivProb, covered } = useMemo(() => {
     const validDeliv = rows.filter((r) => !r.volatility_warning && valid(r.settlement_delivery_probability))
-    const sortedProbs = validDeliv.map((r) => r.settlement_delivery_probability!).sort((a, b) => a - b)
-    const med = sortedProbs.length ? sortedProbs[Math.floor(sortedProbs.length / 2)] : null
+    const med = median(validDeliv.map((r) => r.settlement_delivery_probability!))
+    const covered = validDeliv.filter((r) => r.breakout_watch != null).length
     const watchList = rows
       .filter((r) => r.breakout_watch && !r.volatility_warning)
       .sort((a, b) => (b.volume_ratio ?? 0) - (a.volume_ratio ?? 0))
-    return { flagged: watchList, medianDelivProb: med }
+    return { flagged: watchList, medianDelivProb: med, covered }
   }, [rows])
 
   return (
@@ -39,9 +40,9 @@ export function DeliveryActivityWidget({
       />
 
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-        <span className="sr-hero-num">{count(flagged.length)}</span>
+        <span className="sr-hero-num">{covered ? count(flagged.length) : '—'}</span>
         <div className="sr-ed-subline">
-          unusual-volume &amp; low high-delivery prob
+          volume alerts
           {medianDelivProb !== null && ` · ${(medianDelivProb * 100).toFixed(0)}% cohort median`}
         </div>
       </div>
@@ -79,7 +80,9 @@ export function DeliveryActivityWidget({
           )
         })}
         {flagged.length === 0 && (
-          <div className="sr-ed-subline">No listings currently meet the unusual-volume &amp; low-delivery condition.</div>
+          <div className="sr-ed-subline">{covered
+            ? `No volume alerts among ${count(covered)} covered listings.`
+            : 'Verified volume and delivery forecasts are required to calculate alerts.'}</div>
         )}
       </div>
 

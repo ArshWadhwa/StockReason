@@ -1,4 +1,4 @@
-"""Verified, read-only December 2026 six-engine release-candidate predictions."""
+"""Verified, read-only six-engine release-candidate predictions."""
 
 from functools import lru_cache
 from hashlib import sha256
@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pandas as pd
 
+from scripts.refresh.hold import active_hold
+
 ROOT = Path(__file__).resolve().parents[1]
-SNAPSHOT = ROOT / "data/refresh/rc_snapshots/2026-12-11"
+SNAPSHOTS = ROOT / "data/refresh/rc_snapshots"
 RELEASE = ROOT / "models/releases/v0.14.1-rc1/release_manifest.json"
 FEATURES = ROOT / "data/derived/prospective_features_corrected_v1.parquet"
 DIST = ROOT / "config/distribution_manifest.json"
@@ -27,11 +29,28 @@ def _sha(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-@lru_cache(maxsize=1)
+def source(metadata, artifact="predictions.parquet"):
+    return (SNAPSHOTS / metadata["market_date"] / artifact).relative_to(ROOT).as_posix()
+
+
 def load():
-    metadata = json.loads((SNAPSHOT / "run_metadata.json").read_text())
+    hold = active_hold(ROOT)
+    folders = [SNAPSHOTS / hold.as_of] if hold else sorted(SNAPSHOTS.glob("????-??-??"), reverse=True)
+    for folder in folders:
+        metadata = folder / "run_metadata.json"
+        predictions = folder / "predictions.parquet"
+        if metadata.is_file() and predictions.is_file():
+            return _load(folder, metadata.stat().st_mtime_ns, predictions.stat().st_mtime_ns)
+    raise FileNotFoundError("No completed release-candidate snapshot")
+
+
+@lru_cache(maxsize=2)
+def _load(folder, metadata_version, predictions_version):
+    metadata = json.loads((folder / "run_metadata.json").read_text())
+    if metadata["market_date"] != folder.name:
+        raise ValueError("Release-candidate date disagrees with its folder")
     manifest = json.loads(RELEASE.read_text())
-    predictions = SNAPSHOT / "predictions.parquet"
+    predictions = folder / "predictions.parquet"
     if metadata["model_release_version"] != manifest["release_version"]:
         raise ValueError("Release-candidate snapshot has a different model release")
     if metadata["predictions_sha256"] != _sha(predictions):
@@ -56,42 +75,63 @@ def value(row, column):
     return None if pd.isna(x) else float(x)
 
 
-@lru_cache(maxsize=1)
-def feature_context():
-    metadata, _, _ = load()
+def feature_context(day=None):
+    return _feature_context(day or load()[0]["market_date"])
+
+
+@lru_cache(maxsize=2)
+def _feature_context(day):
     dist = json.loads(DIST.read_text())
     entry = next(x for x in dist['required_runtime_data'] if x['path'] == 'data/derived/prospective_features_corrected_v1.parquet')
     if _sha(FEATURES) != entry['sha256']:
         raise ValueError('Release-candidate feature context failed SHA-256 verification')
     frame = pd.read_parquet(FEATURES)
-    frame = frame.loc[pd.to_datetime(frame.date).dt.strftime('%Y-%m-%d') == metadata['market_date']]
+    frame = frame.loc[pd.to_datetime(frame.date).dt.strftime('%Y-%m-%d') == day]
     if frame.symbol.duplicated().any():
         raise ValueError('Duplicate release-candidate feature context')
     fields = ('close', 'ret_21d', 'ret_63d', 'vol_20d', 'vol_60d',
               'delivery_pct', 'promoter_pct', 'fii_pct')
     return {row.symbol: {**{key: value(row, key) if key in frame else None for key in fields},
-                         'close_date': metadata['market_date']}
+                         'close_date': day}
             for _, row in frame.iterrows()}
 
 
-@lru_cache(maxsize=128)
-def price_history(symbol):
+def price_history(symbol, day=None):
+    return _price_history(symbol, day or load()[0]["market_date"])
+
+
+@lru_cache(maxsize=256)
+def _price_history(symbol, day):
     # The distributed feature table carries thirteen genuine recent closes.
-    feature_context()  # Verify its distribution hash first.
+    feature_context(day)  # Verify its distribution hash first.
     frame = pd.read_parquet(FEATURES, columns=['date', 'symbol', 'close'])
-    rows = frame.loc[frame.symbol == symbol].sort_values('date')
+    rows = frame.loc[(frame.symbol == symbol) & (pd.to_datetime(frame.date) <= pd.Timestamp(day))].sort_values('date')
     return [{'date': pd.Timestamp(row.date).strftime('%Y-%m-%d'), 'close': float(row.close)}
             for row in rows.itertuples(index=False) if pd.notna(row.close)]
 
 
-def ranking_rows(cohort, context=None):
-    metadata, manifest, frame = load()
+def rank_stats(rank, size):
+    return {
+        "rank": rank,
+        "size": size,
+        "quintile": max(1, 5 - (rank - 1) * 5 // size),
+        "percentile": 100 * (size - rank + 1) / size,
+    }
+
+
+def market_context(day, descriptions=None):
+    context = dict(descriptions or {})
+    for symbol, features in feature_context(day).items():
+        context[symbol] = {**context.get(symbol, {}), **{k: v for k, v in features.items() if v is not None}}
+    return context
+
+
+def ranking_rows(cohort, context=None, snapshot=None):
+    metadata, _, frame = snapshot or load()
     rank_column = "return_rank_liquid" if cohort == "liquid" else "return_rank_full"
     ranked = frame.loc[frame[rank_column].notna()].sort_values(rank_column)
     count = len(ranked)
-    feature_rows = feature_context()
-    context = {symbol: {**(context or {}).get(symbol, {}), **features}
-               for symbol, features in feature_rows.items()}
+    context = market_context(metadata["market_date"], context)
     rows = []
     for _, row in ranked.iterrows():
         rank = int(row[rank_column])
@@ -103,16 +143,14 @@ def ranking_rows(cohort, context=None):
                           'promoter_pct_percentile', 'fii_pct_percentile')
         rows.append({**{key: info.get(key) for key in context_fields},
                      "date": metadata["market_date"], "symbol": row.symbol, "name": info.get("name"),
-                     "liquid": bool(row.liquid), "rank": rank, "size": count,
-                     "quintile": min(5, 1 + (rank - 1) * 5 // max(count, 1)),
-                     "percentile": 100 * (count - rank) / max(count - 1, 1),
+                     "liquid": bool(row.liquid), **rank_stats(rank, count),
                      "rank_change": None, "prior_rank": None,
                      "return_ranking_score": value(row, "return_ranking_score")})
     return rows
 
 
-def prediction(symbol):
-    metadata, manifest, frame = load()
+def prediction(symbol, snapshot=None):
+    metadata, manifest, frame = snapshot or load()
     symbol = symbol.upper()
     if symbol not in frame.index:
         return None
@@ -124,7 +162,8 @@ def prediction(symbol):
         engines[engine] = {"status": "available" if number is not None else "unavailable",
                            "value": number, "unit": spec["output_units"],
                            "horizon_sessions": spec["horizon_sessions"],
-                           "artifact_sha256": spec["sha256"]}
+                           "artifact_sha256": spec["sha256"],
+                           "event_threshold_pct": (spec.get("calibration") or {}).get("event_threshold_pct")}
     return {"symbol": symbol, "market_date": metadata["market_date"],
             "snapshot_id": metadata["snapshot_id"], "release_version": metadata["model_release_version"],
             "qualification": "release_candidate_prospective_pending", "liquid": bool(row.liquid),

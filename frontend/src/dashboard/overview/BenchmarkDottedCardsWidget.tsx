@@ -35,6 +35,7 @@ export function BenchmarkDottedCardsWidget({ pulse }: { pulse: Pulse | undefined
   const nifty = useData<NiftySeries>('/benchmark/nifty50')
   const [hoveredDot, setHoveredDot] = useState<{ period: string; date: string; close: number } | null>(null)
   const series = nifty.value?.data.series ?? []
+  const close = series.at(-1)
   const m = pulse?.macro
 
   const periods = [
@@ -79,7 +80,7 @@ export function BenchmarkDottedCardsWidget({ pulse }: { pulse: Pulse | undefined
             <span className="sr-ed-subline sr-tabular">
               {hoveredDot
                 ? `${hoveredDot.period} · ${dateText(hoveredDot.date)}: ${fixed(hoveredDot.close, 1)}`
-                : `Close ${m?.nifty_close != null ? whole(m.nifty_close) : '—'}`}
+                : close ? `Close ${whole(close.close)} · ${dateText(close.date)}` : 'Close unavailable'}
             </span>
             <Link href="/trends" className="sr-icon-btn" aria-label="Open Market Trends">
               <ArrowUpRight size={15} />
@@ -153,7 +154,7 @@ export function BenchmarkDottedCardsWidget({ pulse }: { pulse: Pulse | undefined
           India VIX <strong>{vix != null ? fixed(vix, 2) : '—'}</strong>
           {vixChange != null && (
             <span style={{ color: vixChange <= 0 ? 'var(--positive)' : 'var(--warning)' }}>
-              {' '}({change(vixChange)} 5D)
+              {' '}({indexPoints(vixChange, true)} pts 5D)
             </span>
           )}
         </span>

@@ -8,6 +8,7 @@ import {
   Moon,
   Sun,
   CodeXml,
+  Cpu,
   ArrowUpRight,
   Home as HomeIcon,
   Bookmark,
@@ -21,7 +22,6 @@ import {
   Eye,
   EyeOff,
   AlertTriangle,
-  Cpu,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react'
@@ -60,7 +60,7 @@ const sidebarSections = [
   {
     title: 'Research & Intelligence',
     items: [
-      { to: '/#risk-engines', label: 'Risk Intelligence', icon: Cpu },
+      { to: '/engines', label: 'Model Engines', icon: Cpu },
       { to: '/track-record', label: 'Track Record', icon: Award },
       { to: '/how-it-works', label: 'How It Works', icon: BookOpen },
     ],
@@ -73,6 +73,7 @@ const Home = lazy(() => import('./Overview')),
   Stocks = lazy(() => import('./Rankings')),
   Stock = lazy(() => import('./Stock')),
   Proof = lazy(() => import('./Track')),
+  Engines = lazy(() => import('./Engines')),
   How = lazy(() => import('./How')),
   Developer = lazy(() => import('./Developer'))
 const aliases: Record<string, string> = {
@@ -85,6 +86,10 @@ const aliases: Record<string, string> = {
 function address() {
   const url = new URL(location.href),
     q = url.searchParams
+  if (url.pathname === '/' && url.hash === '#risk-engines') {
+    url.pathname = '/engines'
+    url.hash = ''
+  }
   if (aliases[url.pathname]) {
     if (url.pathname === '/risk' && !q.has('view')) q.set('view', 'Risk')
     if (q.has('quintiles')) q.set('group', q.get('quintiles')!)
@@ -496,17 +501,21 @@ function AlertsBell({ cohort }: { cohort: Cohort }) {
   )
 }
 function DataDateChip({ meta, date, collapsed }: { meta?: Meta; date?: string; collapsed?: boolean }) {
-  const status = meta?.refresh,
-    delay =
-      (status?.sessions_behind ?? 0) > 0 ||
-      (!!status && status.status !== 'fresh') ||
-      !!(date && status?.last_completed_session && status.last_completed_session > date)
+  const status = meta?.refresh
+  const paused = status?.status === 'paused'
+  const delay = !paused && (
+    (status?.sessions_behind ?? 0) > 0 ||
+    (!!status && status.status !== 'fresh') ||
+    !!(date && status?.last_completed_session && status.last_completed_session > date)
+  )
   const full = date
-    ? delay
-      ? copy.updateDelayedShowing + dateText(date, true)
-      : copy.data + dateText(date, true) + copy.closeSuffix
+    ? paused
+      ? `Updates paused · ${dateText(date, true)} snapshot`
+      : delay
+        ? copy.updateDelayedShowing + dateText(date, true)
+        : copy.data + dateText(date, true) + copy.closeSuffix
     : copy.checkingDate
-  const behind = status?.sessions_behind ?? 0
+  const behind = status?.sessions_behind
   return (
     <div className={`bento-fresh-card${collapsed ? ' collapsed' : ''}`}>
       <button
@@ -514,7 +523,7 @@ function DataDateChip({ meta, date, collapsed }: { meta?: Meta; date?: string; c
         className="sr-fresh-trigger"
         aria-label={full}
         popoverTarget="updated"
-        title={`${delay ? 'Delayed' : 'Verified'} · ${dateText(date) ?? 'Checking'}`}
+        title={`${paused ? 'Updates paused' : delay ? 'Delayed' : 'Verified'} · ${dateText(date) ?? 'Checking'}`}
       >
         <span className={`sr-fresh-icon${delay ? ' delayed' : ''}`} aria-hidden="true">
           <CalendarDays size={15} />
@@ -522,13 +531,13 @@ function DataDateChip({ meta, date, collapsed }: { meta?: Meta; date?: string; c
         {!collapsed && (
           <span className="sr-fresh-copy">
             <strong>{dateText(date) ?? 'Checking'}</strong>
-            <small>{delay ? `${count(behind)} behind` : 'Verified close · Summary'}</small>
+            <small>{paused ? 'Updates paused' : delay ? (behind ? `${count(behind)} behind` : 'Update delayed') : 'Verified close · Summary'}</small>
           </span>
         )}
       </button>
       <div id="updated" popover="auto" className="pop">
         <strong>{dateText(date)}</strong>
-        <p>{copy.updatedAfterMarketCloseThisIsNot}</p>
+        <p>{paused ? `Updates paused until ${indiaTime(status?.paused_until)}.` : status?.warning ?? copy.updatedAfterMarketCloseThisIsNot}</p>
         <dl>
           <div>
             <dt>Last completed session</dt>
@@ -538,10 +547,12 @@ function DataDateChip({ meta, date, collapsed }: { meta?: Meta; date?: string; c
             <dt>Last verified refresh</dt>
             <dd>{indiaTime(status?.last_successful_refresh)}</dd>
           </div>
-          <div>
-            <dt>Sessions behind</dt>
-            <dd>{count(status?.sessions_behind)}</dd>
-          </div>
+          {!paused && (
+            <div>
+              <dt>Sessions behind</dt>
+              <dd>{count(status?.sessions_behind)}</dd>
+            </div>
+          )}
         </dl>
         <Link href="/how-it-works#updates">How updates work →</Link>
       </div>
@@ -583,13 +594,7 @@ export default function Dashboard() {
           {sIdx > 0 && <div className="bento-nav-divider" />}
           {!collapsed && <div className="bento-nav-section-label">{section.title}</div>}
           {section.items.map(({ to, label, icon: Icon, countKey }) => {
-            const isHashItem = to.includes('#')
-            const [itemPath, itemHash] = to.split('#')
-            const isCurrent = isHashItem
-              ? path === (itemPath || '/') && url.hash === '#' + itemHash
-              : to === '/'
-                ? path === '/' && url.hash !== '#risk-engines'
-                : path === to || (stock && to === '/stocks')
+            const isCurrent = path === to || (stock && to === '/stocks')
             return (
               <Link
                 key={to}
@@ -845,6 +850,8 @@ export default function Dashboard() {
                       <Home />
                     ) : path === '/stocks' ? (
                       <Stocks />
+                    ) : path === '/engines' ? (
+                      <Engines />
                     ) : path === '/track-record' ? (
                       <Proof />
                     ) : path === '/how-it-works' ? (

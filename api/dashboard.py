@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from api.refresh_status import local_refresh_status
 from api.risk_anomalies import ANOMALIES
 from api.stock_context import context as stock_context
+from scripts.refresh.hold import active_hold
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT/'data/derived/dashboard'
@@ -248,8 +249,13 @@ def refreshed_store(path):
 def active_dashboard(default):
     if default is not dashboard_store:
         return default
+    parent=ROOT/'data/refresh/accepted'
+    if hold := active_hold(ROOT):
+        pinned = (ROOT / hold.bundle).resolve()
+        if not pinned.is_relative_to(parent.resolve()):
+            raise ValueError('Refresh hold must reference an accepted dashboard bundle.')
+        return refreshed_store(pinned)
     try:
-        parent=ROOT/'data/refresh/accepted'
         pointer=json.loads((parent/'current.json').read_text())
         bundle=(ROOT/pointer['bundle']).resolve()
         if not bundle.is_relative_to(parent.resolve()):
@@ -296,7 +302,7 @@ def current_ranking(store, cohort):
 
 @router.get('/meta')
 def meta(request: Request):
-    from api.rc_snapshot import load, ranking_rows
+    from api.rc_snapshot import load, source
     store=_store(request)
     try:
         m=store.verified()
@@ -311,40 +317,43 @@ def meta(request: Request):
             data['refresh']=local_refresh_status(store.root,m)
         if request.app.state.dashboard_store is not dashboard_store:
             return envelope(store, 'meta', data, [bundle_manifest_path(store)])
-        rc, _, _ = load()
+        snapshot = load()
+        rc = snapshot[0]
         data['release_candidate'] = {'snapshot_id': rc['snapshot_id'],
             'market_date': rc['market_date'], 'release_version': rc['model_release_version'],
             'qualification': 'release_candidate_prospective_pending',
             'predictions_sha256': rc['predictions_sha256']}
+        data['market_archive'] = {'as_of': m['as_of'], 'sha256': store.manifest_hash}
         data['manifest_hash'] = rc['predictions_sha256']
         data['counts'] = {'full': rc['engine_eligibility']['return_ranking_v1'],
-                          'liquid': len(ranking_rows('liquid'))}
+                          'liquid': int(snapshot[2]['return_rank_liquid'].notna().sum())}
         data['lineage'] = {**data['lineage'], 'model': 'v0.14.1-rc1 / p04_t1_58f',
                            'calendar_training_end': '2026-11-11',
                            'last_fit_observation': '2026-11-11', 'horizon': 21}
         return {'status': 'available', 'as_of': rc['market_date'],
                 'snapshot_sha256': rc['predictions_sha256'],
                 'qualification': 'release_candidate_prospective_pending',
-                'source': ['data/refresh/rc_snapshots/2026-12-11/predictions.parquet'],
+                'source': [source(rc)],
                 'definition': DEFINITIONS['meta'], 'data': data}
-    except DashboardUnavailable as error:
+    except (OSError, ValueError, KeyError, DashboardUnavailable) as error:
         return problem(str(error),'meta')
 
 
 @router.get('/rankings')
 def rankings(request: Request, cohort: Cohort='full'):
     if request.app.state.dashboard_store is dashboard_store:
-        from api.rc_snapshot import load, ranking_rows
+        from api.rc_snapshot import load, ranking_rows, source
         try:
-            metadata, _, _ = load()
+            snapshot = load()
+            metadata = snapshot[0]
             store = _store(request)
             context = {r['symbol']: r for r in current_ranking(store, cohort)[1]} if store.verified()['as_of'] == metadata['market_date'] else {}
-            rows = ranking_rows(cohort, context)
+            rows = ranking_rows(cohort, context, snapshot)
             return {'status': 'available', 'as_of': metadata['market_date'],
                     'snapshot_id': metadata['snapshot_id'], 'snapshot_sha256': metadata['predictions_sha256'],
                     'release_version': metadata['model_release_version'],
                     'qualification': 'release_candidate_prospective_pending',
-                    'source': ['data/refresh/rc_snapshots/2026-12-11/predictions.parquet'],
+                    'source': [source(metadata)],
                     'definition': DEFINITIONS['rankings'],
                     'data': {'cohort': cohort, 'rows': rows, 'prior_date': None}}
         except (OSError, ValueError, KeyError, DashboardUnavailable) as error:
@@ -363,32 +372,45 @@ def rankings(request: Request, cohort: Cohort='full'):
 @router.get('/stocks/{symbol}')
 def stocks(request: Request, symbol: str, cohort: Cohort='full'):
     if request.app.state.dashboard_store is dashboard_store:
-        from api.rc_snapshot import load, ranking_rows, prediction, price_history
+        from api.rc_snapshot import load, market_context, ranking_rows, prediction, price_history, source
         symbol = symbol.upper()
         if not SYMBOL.fullmatch(symbol):
             return problem('Unknown symbol.', 'stocks', 404)
         try:
-            metadata, _, _ = load()
+            snapshot = load()
+            metadata = snapshot[0]
+            day = metadata['market_date']
+            model = prediction(symbol, snapshot)
+            if model is None:
+                return problem('Unknown symbol.', 'stocks', 404)
             store = _store(request)
-            same_day = store.verified()['as_of'] == metadata['market_date']
+            manifest = store.verified()
+            same_day = manifest['as_of'] == day
             context = {r['symbol']: r for r in current_ranking(store, 'full')[1]} if same_day else {}
-            ranked = ranking_rows(cohort, context)
-            identity = next((r for r in ranking_rows('full', context) if r['symbol'] == symbol), None)
-            if identity is None:
-                return problem('Unknown or ineligible symbol.', 'stocks', 404)
-            selected = next((r for r in ranked if r['symbol'] == symbol), None)
-            prices, history = store.series(symbol, cohort) if same_day else (price_history(symbol), [])
-            data = {'cohort': cohort, 'identity': {k: identity[k] for k in ('symbol','name','liquid')},
-                    'ranked': selected, 'prior_date': None, 'prices': prices, 'history': history,
-                    'pilot': None, 'pilot_news_end': None, 'volatility_warning': None,
-                    'rank_history_warning_from': None, 'institutional_pct': None,
-                    'price_activity': None, 'corporate_actions': [],
-                    'prediction': prediction(symbol)}
-            return {'status': 'available', 'as_of': metadata['market_date'],
+            quote = market_context(day, context).get(symbol, {})
+            identity = {'symbol': symbol, 'name': quote.get('name'), 'liquid': model['liquid']}
+            selected = next((r for r in ranking_rows(cohort, context, snapshot) if r['symbol'] == symbol), None)
+            archive_prices, _ = store.series(symbol, cohort)
+            prices = [p for p in archive_prices if p['date'] <= day] or price_history(symbol, day)
+            history = [{k: selected[k] for k in ('date', 'rank', 'percentile', 'size')}] if selected else []
+            warning = ANOMALIES.get(day, {}).get(symbol)
+            ownership, activity, actions = None, None, []
+            if same_day:
+                try:
+                    ownership, activity, actions = stock_context(store.root, manifest, symbol, prices)
+                except (OSError, ValueError, KeyError):
+                    pass
+            data = {'cohort': cohort, 'identity': identity, 'ranked': selected, 'prior_date': None,
+                    'quote': {k: quote.get(k) for k in ('close', 'close_date', 'ret_21d', 'delivery_pct', 'vol_20d', 'vol_60d')},
+                    'prices': prices, 'history': history, 'pilot': None, 'pilot_news_end': None,
+                    'volatility_warning': warning, 'rank_history_warning_from': warning['date'] if warning else None,
+                    'institutional_pct': ownership, 'price_activity': activity, 'corporate_actions': actions,
+                    'prediction': model}
+            return {'status': 'available', 'as_of': day,
                     'snapshot_id': metadata['snapshot_id'], 'snapshot_sha256': metadata['predictions_sha256'],
                     'release_version': metadata['model_release_version'],
                     'qualification': 'release_candidate_prospective_pending',
-                    'source': ['data/refresh/rc_snapshots/2026-12-11/predictions.parquet'],
+                    'source': [source(metadata), describe_fields(manifest)['price_history']['source']],
                     'definition': DEFINITIONS['stocks'], 'data': data}
         except (OSError, ValueError, KeyError, DashboardUnavailable) as error:
             return problem(f'Release-candidate stock unavailable: {error}', 'stocks')

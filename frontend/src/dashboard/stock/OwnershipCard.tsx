@@ -11,13 +11,13 @@ export function OwnershipCard({
   institutionalPct,
   asOf,
 }: {
-  row: Row
+  row?: Pick<Row, 'promoter_pct' | 'fii_pct' | 'promoter_change_qoq' | 'fii_change_qoq' | 'dii_change_qoq'>
   ownership: Prediction['ownership'] | undefined
   institutionalPct: number | null | undefined
   asOf: string
 }) {
-  const promoter = ownership?.promoter_pct ?? row.promoter_pct
-  const fii = ownership?.fii_pct ?? row.fii_pct
+  const promoter = ownership?.promoter_pct ?? row?.promoter_pct
+  const fii = ownership?.fii_pct ?? row?.fii_pct
   const dii = ownership?.dii_pct ?? null
   const rawOther = ownership?.other_pct ?? null
 
@@ -31,9 +31,9 @@ export function OwnershipCard({
       : rawOther
 
   const categories = [
-    { label: 'Promoters', value: promoter, qoq: ownership?.promoter_change_qoq ?? row.promoter_change_qoq, color: COLORS[0] },
-    { label: 'Foreign inst. (FII)', value: fii, qoq: ownership?.fii_change_qoq ?? row.fii_change_qoq, color: COLORS[1] },
-    { label: 'Domestic inst. (DII)', value: dii, qoq: ownership?.dii_change_qoq ?? row.dii_change_qoq, color: COLORS[2] },
+    { label: 'Promoters', value: promoter, qoq: ownership?.promoter_change_qoq ?? row?.promoter_change_qoq, color: COLORS[0] },
+    { label: 'Foreign inst. (FII)', value: fii, qoq: ownership?.fii_change_qoq ?? row?.fii_change_qoq, color: COLORS[1] },
+    { label: 'Domestic inst. (DII)', value: dii, qoq: ownership?.dii_change_qoq ?? row?.dii_change_qoq, color: COLORS[2] },
     { label: 'Public & other', value: other, qoq: null, color: COLORS[3] },
   ]
 
@@ -51,7 +51,7 @@ export function OwnershipCard({
         line2="STRUCTURE"
         right={
           <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--card-muted)' }}>
-            Filing as of {dateText(asOf, true)}
+            Snapshot {dateText(asOf, true)}
           </span>
         }
       />

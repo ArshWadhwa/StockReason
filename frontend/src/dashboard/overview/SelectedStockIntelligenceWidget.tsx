@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from '../ui'
 import { useData } from '../client'
+import { State } from '../shared'
 import { stockPath } from '../context'
 import { change, cleanName, count, fixed, priceInr, rank, valid } from '../format'
 import type { Prediction } from '../predictionTypes'
@@ -20,16 +21,21 @@ function percentileOf(val: number | null | undefined, sortedAsc: number[]): numb
   return Number(capped.toFixed(1))
 }
 
+export type StockIntelligenceTab = 'profile' | 'activity' | 'models'
+
 export function SelectedStockIntelligenceWidget({
   cohort,
   rows,
   row,
+  tab,
+  onChangeTab,
 }: {
   cohort: Cohort
   rows: Row[]
   row: Row | null
+  tab: StockIntelligenceTab
+  onChangeTab: (tab: StockIntelligenceTab) => void
 }) {
-  const [tab, setTab] = useState<'profile' | 'activity' | 'models'>('profile')
   const [activeAxisIdx, setActiveAxisIdx] = useState<number>(0)
 
   const detail = useData<Stock>(
@@ -53,7 +59,7 @@ export function SelectedStockIntelligenceWidget({
 
   if (!row) {
     return (
-      <article className="sr-card sr-profile-card" aria-label="Selected Stock Profile">
+      <article id="overview-stock-profile" tabIndex={-1} className="sr-card sr-profile-card" aria-label="Selected Stock Profile">
         <WidgetHeading line1="SELECTED STOCK" line2="PROFILE" />
         <div className="sr-ed-subline">Select a stock from the explorer, panels, or watchlist to inspect its profile.</div>
       </article>
@@ -159,7 +165,7 @@ export function SelectedStockIntelligenceWidget({
   const overnightVol = modEntries?.volatility_yz
 
   return (
-    <article className="sr-card sr-profile-card" aria-label="Selected Stock Profile">
+    <article id="overview-stock-profile" tabIndex={-1} className="sr-card sr-profile-card" aria-label="Selected Stock Profile">
       <WidgetHeading
         line1="SELECTED STOCK"
         line2="PROFILE"
@@ -173,7 +179,7 @@ export function SelectedStockIntelligenceWidget({
                   role="tab"
                   aria-selected={tab === t}
                   className={tab === t ? 'active' : ''}
-                  onClick={() => setTab(t)}
+                  onClick={() => onChangeTab(t)}
                 >
                   {t === 'profile' ? 'Profile' : t === 'activity' ? 'Activity' : 'Models'}
                 </button>
@@ -433,16 +439,21 @@ export function SelectedStockIntelligenceWidget({
               ))}
             </div>
           ) : (
-            <div className="sr-ed-subline">Loading 45-session price history…</div>
+            detail.value
+              ? <div className="sr-ed-subline">At least two verified closes are needed to calculate daily returns.</div>
+              : <State request={detail} />
           )}
-          <div className="sr-ed-subline">
-            Adjusted close-to-close daily returns over the last {dailyReturns.length || 45} verified NSE sessions.
-          </div>
+          {dailyReturns.length > 0 && (
+            <div className="sr-ed-subline">
+              Adjusted close-to-close daily returns over the last {dailyReturns.length} verified NSE sessions.
+            </div>
+          )}
         </div>
       )}
 
       {tab === 'models' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {!predictions.value && <State request={predictions} />}
           {[
             ['Expected daily RMS', valid(row.daily_rms_return) ? `±${(row.daily_rms_return * 100).toFixed(2)}%` : '—'],
             ['21-session downside (10th pct)', change(row.raw_return_floor) ?? '—'],

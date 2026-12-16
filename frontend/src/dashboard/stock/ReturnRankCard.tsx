@@ -20,10 +20,10 @@ export function ReturnRankCard({
   const delta = !quarantined && valid(row.rank_change) ? row.rank_change : null
 
   return (
-    <article className="st-card st-surf-blue st-span-4" aria-label="Return Rank">
+    <article className="st-card st-surf-peach" aria-label="Return Rank">
       <StockHeading
-        line1="RETURN"
-        line2="RANK"
+        line1="BROAD RETURN"
+        line2="RANKING"
         right={
           <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--card-muted)' }}>
             {outside || cohort === 'full' ? universe.full : universe.liquid}
@@ -58,15 +58,15 @@ export function ReturnRankCard({
             )}
           </div>
 
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--card-ink)' }}>
-            {delta === null
-              ? 'No prior rank comparison'
-              : delta > 0
+          {delta !== null && priorDate && (
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--card-ink)' }}>
+              {delta > 0
                 ? `↑ Moved up ${count(delta)} places since ${dateText(priorDate, true)}`
                 : delta < 0
                   ? `↓ Moved down ${count(Math.abs(delta))} places since ${dateText(priorDate, true)}`
                   : `Unchanged since ${dateText(priorDate, true)}`}
-          </div>
+            </div>
+          )}
 
           {/* Gradient Rank Position Scale */}
           {pctVal !== null && (
@@ -88,7 +88,7 @@ export function ReturnRankCard({
                     height: 14,
                     borderRadius: 9999,
                     background: 'var(--card-ink)',
-                    border: '2.5px solid var(--st-surf-blue)',
+                    border: '2.5px solid var(--st-surf-peach)',
                     transform: 'translate(-50%, -50%)',
                   }}
                 />
@@ -102,7 +102,7 @@ export function ReturnRankCard({
           )}
 
           <p className="st-subline">
-            58-input relative return rank; reflects cross-sectional placement, not expected return %.
+            Relative return rank over the next 21 trading sessions.
           </p>
         </>
       )}

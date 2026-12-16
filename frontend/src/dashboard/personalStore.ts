@@ -63,6 +63,9 @@ export function toggleWatch(symbol: string) {
       : [...state.watch, { symbol, mode: 'amount', quantity: null }],
   })
 }
+export function clearWatch() {
+  set({ ...state, watch: [] })
+}
 export function seedWatch(symbols: string[]) {
   set({
     ...state,

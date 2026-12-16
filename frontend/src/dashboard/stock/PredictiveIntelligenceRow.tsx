@@ -1,8 +1,9 @@
 import { useId, useMemo } from 'react'
 import { swings } from '../copy'
 import { fixed, ordinal, pct, priceInr, probability, share, signed, traded, valid } from '../format'
+import { median } from '../quantMetrics'
 import type { Prediction } from '../predictionTypes'
-import { swing, type Row } from '../selectors'
+import { hideFund, swing, type Row } from '../selectors'
 import { StockHeading } from './StockHeading'
 import { classifyLiquidityRisk, percentileOf } from './stockMetrics'
 
@@ -13,7 +14,9 @@ export function PredictiveIntelligenceRow({
   medianDownsideFloor,
   predictions,
 }: {
-  row: Row
+  row: Partial<Pick<Row, 'volatility_warning' | 'daily_rms_return' | 'vol_20d' | 'vol_60d' |
+    'raw_return_floor' | 'close' | 'liquidity_probability' | 'delivery_pct' | 'overnight_volatility' |
+    'settlement_delivery_probability' | 'volatility_percentile' | 'breakout_watch' | 'turnover_value' | 'volume_ratio'>>
   cohortRows: Row[]
   medianDailyRms: number | null | undefined
   medianDownsideFloor: number | null | undefined
@@ -56,15 +59,21 @@ export function PredictiveIntelligenceRow({
   const liqBand = classifyLiquidityRisk(liqProb, quarantined)
   const liqThreshold = predictions?.modules.liquidity_regime.threshold
 
-  // 4. Settlement delivery calculations
+  const overnight = quarantined ? null : row.overnight_volatility
+  const medianOvernight = useMemo(() => median(cohortRows.flatMap((r) =>
+    !r.volatility_warning && !hideFund(r) && valid(r.overnight_volatility) ? [r.overnight_volatility] : [],
+  )), [cohortRows])
+  const overnightScale = Math.max(overnight ?? 0, medianOvernight ?? 0, 0.0001) * 1.12
+
+  // Settlement delivery calculations
   const obsDeliv = valid(row.delivery_pct) ? row.delivery_pct : null
-  const predDeliv = valid(row.settlement_delivery_probability) ? row.settlement_delivery_probability : null
+  const predDeliv = !quarantined && valid(row.settlement_delivery_probability) ? row.settlement_delivery_probability : null
   const delivCutoff = predictions?.modules.delivery_churn.threshold ?? 55.22
 
   return (
     <>
       {/* 1. EXPECTED / VOLATILITY */}
-      <article className="st-card st-surf-yellow st-span-3" aria-label="Expected Volatility">
+      <article className="st-card st-surf-yellow" aria-label="Expected Volatility">
         <StockHeading
           line1="EXPECTED"
           line2="VOLATILITY"
@@ -127,7 +136,7 @@ export function PredictiveIntelligenceRow({
       </article>
 
       {/* 2. DOWNSIDE / OUTLOOK */}
-      <article className="st-card st-surf-lavender st-span-3" aria-label="Downside Outlook">
+      <article className="st-card st-surf-lavender" aria-label="Downside Outlook">
         <StockHeading
           line1="DOWNSIDE"
           line2="OUTLOOK"
@@ -230,7 +239,7 @@ export function PredictiveIntelligenceRow({
       </article>
 
       {/* 3. LIQUIDITY / RISK */}
-      <article className="st-card st-surf-lime st-span-3" aria-label="Liquidity Risk">
+      <article className="st-card st-surf-lime" aria-label="Liquidity Risk">
         <StockHeading
           line1="LIQUIDITY"
           line2="RISK"
@@ -335,8 +344,37 @@ export function PredictiveIntelligenceRow({
         )}
       </article>
 
-      {/* 4. SETTLEMENT / DELIVERY */}
-      <article className="st-card st-surf-peach st-span-3" aria-label="Settlement Delivery">
+      {valid(overnight) && (
+        <article className="st-card st-surf-blue" aria-label="Overnight Swing Volatility">
+          <StockHeading line1="OVERNIGHT SWING" line2="VOLATILITY" right={<span className="st-subline">21 sessions</span>} />
+          <div>
+            <div className="st-hero-num">
+              <span className="st-sign">±</span>
+              {fixed(overnight * 100)}
+              <span className="st-unit">% / day</span>
+            </div>
+            <div className="st-subline">Expected close-to-next-open swing</div>
+          </div>
+          {medianOvernight !== null && (
+            <div className="st-bar-list" aria-label="Overnight forecast against cohort median">
+              {[{ label: 'Stock forecast', value: overnight }, { label: 'Cohort median', value: medianOvernight }].map(
+                ({ label, value }, index) => (
+                  <div className="st-bar-row" key={label}>
+                    <span>{label}</span>
+                    <div className="st-bar-track">
+                      <div className={`st-bar-fill${index === 1 ? ' muted' : ''}`} style={{ width: `${value / overnightScale * 100}%` }} />
+                    </div>
+                    <strong>{pct(value)}</strong>
+                  </div>
+                ),
+              )}
+            </div>
+          )}
+          <p className="st-subline">Predicted RMS magnitude of overnight price moves across the next 21 sessions.</p>
+        </article>
+      )}
+
+      <article className="st-card st-surf-cream" aria-label="Settlement Delivery">
         <StockHeading
           line1="SETTLEMENT"
           line2="DELIVERY"

@@ -11,6 +11,7 @@ export type RiskStock = {
   liquidity_probability: number | null
   raw_return_floor: number | null
   daily_rms_return: number | null
+  overnight_volatility?: number | null
   volatility_rank: number | null
   volatility_percentile: number | null
   volume_ratio: number | null

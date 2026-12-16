@@ -2,15 +2,14 @@ import { useMemo, useState } from 'react'
 import { ArrowUpRight, GitCompareArrows, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { WatchlistHeading } from '../WatchlistHeading'
 import type { WatchlistEntry } from '../useWatchlistData'
-import { getPeriodReturn, type PeriodSessions, type PricePoint } from '../watchlistMetrics'
+import { getPeriodReturn, watchedRisk, type PeriodSessions, type PricePoint } from '../watchlistMetrics'
 import type { RiskFilter } from '../OverviewWorkspace'
 import type { PortfolioExposure } from '../../portfolioExposure'
-import { sortRows, swing } from '../../selectors'
+import { swing } from '../../selectors'
 import { cleanName, dailyMove, fixed, pct, priceInr, rank as fmtRank, signed, valid, wholeInr } from '../../format'
 import { Link } from '../../ui'
 import { stockPath } from '../../context'
-import { toggleCompare } from '../../personalStore'
-import type { Field } from '../../copy'
+import { setCompare, toggleCompare } from '../../personalStore'
 
 function MiniSpark({ prices, positive }: { prices: PricePoint[]; positive: boolean | null }) {
   const pts = prices.slice(-21)
@@ -36,9 +35,35 @@ function MiniSpark({ prices, positive }: { prices: PricePoint[]; positive: boole
   )
 }
 
+const sortLabels = {
+  company: 'Company',
+  close: 'Close',
+  return: 'Return',
+  rank: 'Rank',
+  rank_change: 'Move',
+  daily_rms_return: 'Expected daily move',
+  raw_return_floor: '21D downside',
+}
+
+type SortKey = keyof typeof sortLabels
+
+function sortValue(entry: WatchlistEntry, field: SortKey, period: PeriodSessions) {
+  const { holding, row, analytics } = entry
+  const risk = watchedRisk(row, analytics)
+  switch (field) {
+    case 'company': return row?.name ?? analytics?.name ?? holding.symbol
+    case 'close': return row?.close ?? analytics?.close
+    case 'return': return getPeriodReturn(row, analytics, period)
+    case 'rank': return !risk.volatility_warning ? row?.rank : null
+    case 'rank_change': return !risk.volatility_warning ? row?.rank_change : null
+    case 'daily_rms_return': return !risk.volatility_warning ? risk.daily_rms_return : null
+    case 'raw_return_floor': return !risk.volatility_warning ? risk.raw_return_floor : null
+  }
+}
+
 type Props = {
   entries: WatchlistEntry[]
-  obsSymbols: Set<string>
+  watch: WatchlistEntry[]
   posValueBySymbol: Map<string, PortfolioExposure['positions'][number]>
   exposureSizedCount: number
   riskFilter: RiskFilter
@@ -52,7 +77,7 @@ type Props = {
 
 export function WatchlistTableCard({
   entries,
-  obsSymbols,
+  watch,
   posValueBySymbol,
   exposureSizedCount,
   riskFilter,
@@ -64,9 +89,8 @@ export function WatchlistTableCard({
   onRemoveStock,
 }: Props) {
   const [search, setSearch] = useState('')
-  const [sortKey, setSortKey] = useState<Field>('rank')
+  const [sortKey, setSortKey] = useState<SortKey>('company')
   const [sortDesc, setSortDesc] = useState(false)
-  const [obsOnlyFilter, setObsOnlyFilter] = useState(false)
   const [showColPicker, setShowColPicker] = useState(false)
   const [extraCols, setExtraCols] = useState<Record<string, boolean>>({
     liquidity: false,
@@ -74,55 +98,67 @@ export function WatchlistTableCard({
     beta: false,
     position: exposureSizedCount > 0,
   })
-  const [selectedMulti, setSelectedMulti] = useState<string[]>([])
-  const [page, setPage] = useState(1)
+  const [checkedSymbols, setSelectedMulti] = useState<string[]>([])
+  const selectedMulti = checkedSymbols.filter((symbol) => watch.some((e) => e.holding.symbol === symbol))
+  const addable = selectedMulti.filter((symbol) => !compare.includes(symbol))
+  const canAdd = Math.min(addable.length, 4 - compare.length)
+  const [page, setPage] = useState({ index: 1, filter: riskFilter })
+  const goToPage = (index: number) => setPage({ index, filter: riskFilter })
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const base = entries.filter((e) => {
-      if (q) {
-        const name = e.row?.name ?? e.analytics?.name ?? ''
-        if (!e.holding.symbol.toLowerCase().includes(q) && !name.toLowerCase().includes(q)) return false
-      }
-      if (riskFilter !== 'all') {
-        const t = e.row ? swing(e.row) : null
-        if (riskFilter === 'calm' && t !== 0) return false
-        if (riskFilter === 'normal' && t !== 1) return false
-        if (riskFilter === 'turbulent' && t !== 2) return false
-        if (riskFilter === 'unavailable' && t !== null) return false
-      }
-      if (obsOnlyFilter && !obsSymbols.has(e.holding.symbol)) return false
-      return true
-    })
-    const withRow = base.filter((e) => e.row)
-    const withoutRow = base.filter((e) => !e.row)
-    const sortedRows = sortRows(
-      withRow.map((e) => e.row!),
-      sortKey,
-      sortDesc,
-    )
-    const entryMap = new Map(withRow.map((e) => [e.holding.symbol, e]))
-    return [...sortedRows.map((r) => entryMap.get(r.symbol)!), ...withoutRow]
-  }, [entries, search, riskFilter, obsOnlyFilter, obsSymbols, sortKey, sortDesc])
+    return entries
+      .filter(({ holding, row, analytics }) =>
+        holding.symbol.toLowerCase().includes(q) || (row?.name ?? analytics?.name ?? '').toLowerCase().includes(q),
+      )
+      .map((entry) => ({ entry, value: sortValue(entry, sortKey, period) }))
+      .sort((a, b) => {
+        if (a.value == null) return b.value == null ? 0 : 1
+        if (b.value == null) return -1
+        const difference = typeof a.value === 'number' && typeof b.value === 'number'
+          ? a.value - b.value
+          : String(a.value).localeCompare(String(b.value))
+        return (sortDesc ? -difference : difference) || a.entry.holding.symbol.localeCompare(b.entry.holding.symbol)
+      })
+      .map(({ entry }) => entry)
+  }, [entries, search, period, sortKey, sortDesc])
 
   const pageSize = 15
   const totalPages = Math.max(1, Math.ceil(filteredEntries.length / pageSize))
-  const safePage = Math.min(page, totalPages)
+  const safePage = page.filter === riskFilter ? Math.min(page.index, totalPages) : 1
   const pagedEntries = filteredEntries.slice((safePage - 1) * pageSize, safePage * pageSize)
 
-  const toggleSort = (field: Field) => {
+  const toggleSort = (field: SortKey) => {
     if (sortKey === field) setSortDesc((d) => !d)
     else {
       setSortKey(field)
-      setSortDesc(field !== 'rank' && field !== 'company')
+      setSortDesc(!['rank', 'company', 'raw_return_floor'].includes(field))
     }
+    goToPage(1)
   }
+
+  const setChecked = (symbol: string, checked: boolean) =>
+    setSelectedMulti(checked ? [...new Set([...selectedMulti, symbol])] : selectedMulti.filter((s) => s !== symbol))
+  const showRank = filteredEntries.some(({ row }) => row && !row.volatility_warning && valid(row.rank))
+  const showMove = filteredEntries.some(({ row }) => row && !row.volatility_warning && valid(row.rank_change))
+  const mobileSortKeys = (Object.keys(sortLabels) as SortKey[]).filter((key) =>
+    key === sortKey || ((key !== 'rank' || showRank) && (key !== 'rank_change' || showMove)),
+  )
+
+  const sortHeading = (field: SortKey, label = sortLabels[field]) => (
+    <th className={field === 'company' ? undefined : 'wl-num-col'}
+      aria-sort={sortKey === field ? (sortDesc ? 'descending' : 'ascending') : undefined}>
+      <button type="button" className="wl-table-sort" onClick={() => toggleSort(field)}>
+        {label}{sortKey === field && <span aria-hidden="true">{sortDesc ? ' ↓' : ' ↑'}</span>}
+      </button>
+    </th>
+  )
 
   return (
     <article className="wl-card wl-col-12" aria-label="My Stocks Workspace">
       <WatchlistHeading
-        line1="MY STOCKS"
-        line2="WORKSPACE"
+        line1="WATCHED"
+        line2="STOCKS"
         right={
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             {riskFilter !== 'all' && (
@@ -144,7 +180,7 @@ export function WatchlistTableCard({
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value)
-                  setPage(1)
+                  goToPage(1)
                 }}
                 style={{
                   padding: '7px 10px 7px 30px',
@@ -157,14 +193,6 @@ export function WatchlistTableCard({
                 }}
               />
             </div>
-            <button
-              type="button"
-              className="wl-btn-secondary"
-              onClick={() => setObsOnlyFilter((v) => !v)}
-              aria-pressed={obsOnlyFilter}
-            >
-              Observations ({obsSymbols.size})
-            </button>
             <div className="wl-popover-wrap">
               <button
                 type="button"
@@ -198,23 +226,38 @@ export function WatchlistTableCard({
               )}
             </div>
             {selectedMulti.length > 0 && (
-              <button
-                type="button"
-                className="wl-btn-primary"
-                onClick={() => {
-                  for (const sym of selectedMulti) {
-                    if (!compare.includes(sym)) toggleCompare(sym)
-                  }
-                  setSelectedMulti([])
-                }}
-              >
-                <GitCompareArrows size={14} /> Add {selectedMulti.length} to Compare ({compare.length}/4)
-              </button>
+              <>
+                <button type="button" className="wl-btn-secondary" onClick={() => setSelectedMulti([])}>
+                  Clear checked stocks
+                </button>
+                <button
+                  type="button"
+                  className="wl-btn-primary"
+                  disabled={canAdd === 0}
+                  onClick={() => {
+                    setCompare([...compare, ...addable.slice(0, canAdd)])
+                    setSelectedMulti(addable.slice(canAdd))
+                  }}
+                >
+                  <GitCompareArrows size={14} /> {canAdd ? `Add ${canAdd} to Compare` : addable.length ? 'Compare is full' : 'Checked stocks already in Compare'}
+                </button>
+              </>
             )}
           </div>
         }
       />
 
+      {!filteredEntries.length ? (
+        <div className="wl-empty-results">
+          <span>No watched stocks match the current filters.</span>
+          <button type="button" className="wl-btn-secondary" onClick={() => {
+            setSearch('')
+            onChangeRiskFilter('all')
+            goToPage(1)
+          }}>Clear filters</button>
+        </div>
+      ) : (
+        <>
       <div className="wl-table-wrap">
         <table className="wl-table">
           <thead>
@@ -225,19 +268,21 @@ export function WatchlistTableCard({
                   aria-label="Select visible stocks"
                   checked={pagedEntries.length > 0 && pagedEntries.every((e) => selectedMulti.includes(e.holding.symbol))}
                   onChange={(e) => {
-                    if (e.target.checked) setSelectedMulti(pagedEntries.map((x) => x.holding.symbol))
-                    else setSelectedMulti([])
+                    const visible = pagedEntries.map((x) => x.holding.symbol)
+                    setSelectedMulti(e.target.checked
+                      ? [...new Set([...selectedMulti, ...visible])]
+                      : selectedMulti.filter((symbol) => !visible.includes(symbol)))
                   }}
                 />
               </th>
-              <th onClick={() => toggleSort('company')} style={{ cursor: 'pointer' }}>Company</th>
+              {sortHeading('company')}
               <th>21D Trend</th>
-              <th className="wl-num-col" onClick={() => toggleSort('close')} style={{ cursor: 'pointer' }}>Close</th>
-              <th className="wl-num-col">{period}D Return</th>
-              <th className="wl-num-col" onClick={() => toggleSort('rank')} style={{ cursor: 'pointer' }}>Rank</th>
-              <th className="wl-num-col" onClick={() => toggleSort('rank_change')} style={{ cursor: 'pointer' }}>Move</th>
-              <th className="wl-num-col" onClick={() => toggleSort('daily_rms_return')} style={{ cursor: 'pointer' }}>Expected daily move</th>
-              <th className="wl-num-col" onClick={() => toggleSort('raw_return_floor')} style={{ cursor: 'pointer' }}>21D Downside</th>
+              {sortHeading('close')}
+              {sortHeading('return', `${period}D Return`)}
+              {showRank && sortHeading('rank')}
+              {showMove && sortHeading('rank_change')}
+              {sortHeading('daily_rms_return')}
+              {sortHeading('raw_return_floor')}
               {extraCols.liquidity && <th className="wl-num-col">Cost risk</th>}
               {extraCols.delivery && <th className="wl-num-col">Delivery Prob.</th>}
               {extraCols.beta && <th className="wl-num-col">Beta 60D</th>}
@@ -250,6 +295,7 @@ export function WatchlistTableCard({
               const sym = e.holding.symbol
               const r = e.row
               const a = e.analytics
+              const risk = watchedRisk(r, a)
               const ret = getPeriodReturn(r, a, period)
               const pos = posValueBySymbol.get(sym)
               const isSel = selectedSymbol === sym
@@ -260,24 +306,30 @@ export function WatchlistTableCard({
                   className={isSel ? 'is-selected' : ''}
                   style={{ cursor: 'pointer' }}
                   onClick={() => onSelectSymbol(sym)}
+                  tabIndex={0}
+                  aria-selected={isSel}
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
+                      event.preventDefault()
+                      onSelectSymbol(sym)
+                    }
+                  }}
                 >
                   <td onClick={(ev) => ev.stopPropagation()}>
                     <input
                       type="checkbox"
                       aria-label={`Select ${sym}`}
                       checked={selectedMulti.includes(sym)}
-                      onChange={(ev) => {
-                        setSelectedMulti((prev) =>
-                          ev.target.checked ? [...prev, sym] : prev.filter((s) => s !== sym),
-                        )
-                      }}
+                      onChange={(ev) => setChecked(sym, ev.target.checked)}
                     />
                   </td>
                   <td>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <strong>{sym}</strong>
-                        {r?.volatility_warning && <span className="wl-pill wl-pill--warn">Quarantined</span>}
+                        <Link href={stockPath(sym)} onClick={(event) => event.stopPropagation()}>
+                          <strong>{sym}</strong>
+                        </Link>
+                        {risk.volatility_warning && <span className="wl-pill wl-pill--warn">Quarantined</span>}
                       </div>
                       <span className="wl-meta-note" style={{ fontSize: 11.5 }}>
                         {cleanName(r?.name ?? a?.name ?? sym)}
@@ -291,33 +343,31 @@ export function WatchlistTableCard({
                   <td className="wl-num-col wl-num" style={{ color: ret === null ? 'var(--wl-ink-muted)' : ret >= 0 ? 'var(--wl-pos)' : 'var(--wl-neg)', fontWeight: 600 }}>
                     {ret !== null ? signed(ret) : '—'}
                   </td>
-                  <td className="wl-num-col wl-num">
-                    {r && !r.volatility_warning && valid(r.rank) ? `${fmtRank(r.rank)} / ${r.size}` : '—'}
-                  </td>
-                  <td className="wl-num-col wl-num">
+                  {showRank && <td className="wl-num-col wl-num">
+                    {r && !r.volatility_warning && valid(r.rank) ? `${fmtRank(r.rank)} / ${r.size}` : null}
+                  </td>}
+                  {showMove && <td className="wl-num-col wl-num">
                     {r && !r.volatility_warning && valid(r.rank_change) ? (
                       <span className={`wl-pill ${r.rank_change > 0 ? 'wl-pill--pos' : r.rank_change < 0 ? 'wl-pill--neg' : ''}`}>
                         {r.rank_change > 0 ? `+${r.rank_change}` : r.rank_change}
                       </span>
-                    ) : (
-                      '—'
-                    )}
+                    ) : null}
+                  </td>}
+                  <td className="wl-num-col wl-num">
+                    {!risk.volatility_warning ? dailyMove(risk.daily_rms_return) ?? '—' : '—'}
                   </td>
                   <td className="wl-num-col wl-num">
-                    {r && !r.volatility_warning ? dailyMove(r.daily_rms_return) ?? '—' : '—'}
-                  </td>
-                  <td className="wl-num-col wl-num">
-                    {r && !r.volatility_warning && valid(r.raw_return_floor) ? signed(r.raw_return_floor) : '—'}
+                    {!risk.volatility_warning && valid(risk.raw_return_floor) ? signed(risk.raw_return_floor) : '—'}
                   </td>
                   {extraCols.liquidity && (
                     <td className="wl-num-col wl-num">
-                      {r && !r.volatility_warning && valid(r.liquidity_probability) ? pct(r.liquidity_probability) : '—'}
+                      {!risk.volatility_warning && valid(risk.liquidity_probability) ? pct(risk.liquidity_probability) : '—'}
                     </td>
                   )}
                   {extraCols.delivery && (
                     <td className="wl-num-col wl-num">
-                      {r && !r.volatility_warning && valid(r.settlement_delivery_probability)
-                        ? pct(r.settlement_delivery_probability)
+                      {!risk.volatility_warning && valid(risk.settlement_delivery_probability)
+                        ? pct(risk.settlement_delivery_probability)
                         : '—'}
                     </td>
                   )}
@@ -335,6 +385,7 @@ export function WatchlistTableCard({
                         type="button"
                         className="wl-icon-btn"
                         title={inCompare ? 'In Compare basket' : compare.length >= 4 ? 'Compare basket full (4/4)' : 'Add to Compare'}
+                        disabled={compare.length >= 4 && !inCompare}
                         onClick={() => toggleCompare(sym)}
                         style={inCompare ? { borderColor: 'var(--wl-ink)', background: 'var(--wl-blue)' } : undefined}
                       >
@@ -362,15 +413,29 @@ export function WatchlistTableCard({
       </div>
 
       <div className="wl-mobile-cards" aria-label="Watched stocks list">
+        <div className="wl-mobile-card-actions">
+          <label>
+            Sort by{' '}
+            <select className="wl-btn-secondary" value={sortKey} onChange={(event) => toggleSort(event.target.value as SortKey)}>
+              {mobileSortKeys.map((key) => (
+                <option key={key} value={key}>{sortLabels[key]}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="wl-btn-secondary" onClick={() => toggleSort(sortKey)}>
+            {sortDesc ? 'Descending' : 'Ascending'}
+          </button>
+        </div>
         {pagedEntries.map((e) => {
           const sym = e.holding.symbol
           const r = e.row
           const a = e.analytics
+          const risk = watchedRisk(r, a)
           const ret = getPeriodReturn(r, a, period)
           const pos = posValueBySymbol.get(sym)
           const isSel = selectedSymbol === sym
           const inCompare = compare.includes(sym)
-          const regimeIdx = r ? swing(r) : null
+          const regimeIdx = swing(risk)
           const regimeLabel = regimeIdx === 0 ? 'Calm' : regimeIdx === 1 ? 'Normal' : regimeIdx === 2 ? 'Turbulent' : 'Unavailable'
           return (
             <div
@@ -381,11 +446,13 @@ export function WatchlistTableCard({
               <div className="wl-mobile-card-head">
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 15 }}>{sym}</strong>
+                    <Link href={stockPath(sym)} onClick={(event) => event.stopPropagation()}>
+                      <strong style={{ fontSize: 15 }}>{sym}</strong>
+                    </Link>
                     <span className={`wl-pill ${regimeIdx === 2 ? 'wl-pill--neg' : regimeIdx === 0 ? 'wl-pill--pos' : ''}`}>
                       {regimeLabel}
                     </span>
-                    {r?.volatility_warning && <span className="wl-pill wl-pill--warn">Quarantined</span>}
+                    {risk.volatility_warning && <span className="wl-pill wl-pill--warn">Quarantined</span>}
                   </div>
                   <div className="wl-meta-note" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {cleanName(r?.name ?? a?.name ?? sym)}
@@ -401,11 +468,11 @@ export function WatchlistTableCard({
               <div className="wl-mobile-card-metrics wl-num">
                 <div>
                   <span className="wl-meta-note">Expected daily move</span>
-                  <strong>{r && !r.volatility_warning ? dailyMove(r.daily_rms_return) ?? '—' : '—'}</strong>
+                  <strong>{!risk.volatility_warning ? dailyMove(risk.daily_rms_return) ?? '—' : '—'}</strong>
                 </div>
                 <div>
                   <span className="wl-meta-note">21D Downside</span>
-                  <strong>{r && !r.volatility_warning && valid(r.raw_return_floor) ? signed(r.raw_return_floor) : '—'}</strong>
+                  <strong>{!risk.volatility_warning && valid(risk.raw_return_floor) ? signed(risk.raw_return_floor) : '—'}</strong>
                 </div>
                 {pos && (
                   <div>
@@ -415,10 +482,13 @@ export function WatchlistTableCard({
                 )}
               </div>
               <div className="wl-mobile-card-actions" onClick={(ev) => ev.stopPropagation()}>
+                <input type="checkbox" aria-label={`Select ${sym}`}
+                  checked={selectedMulti.includes(sym)} onChange={(ev) => setChecked(sym, ev.target.checked)} />
                 <button
                   type="button"
                   className="wl-btn-secondary"
                   style={inCompare ? { borderColor: 'var(--wl-ink)', background: 'var(--wl-blue)' } : undefined}
+                  disabled={compare.length >= 4 && !inCompare}
                   onClick={() => toggleCompare(sym)}
                 >
                   <GitCompareArrows size={14} /> {inCompare ? 'In Compare' : 'Compare'}
@@ -443,16 +513,19 @@ export function WatchlistTableCard({
         })}
       </div>
 
+        </>
+      )}
+
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
           <span className="wl-meta-note wl-num">
             Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredEntries.length)} of {filteredEntries.length}
           </span>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="wl-btn-secondary" disabled={safePage <= 1} onClick={() => setPage((p) => p - 1)}>
+            <button type="button" className="wl-btn-secondary" disabled={safePage <= 1} onClick={() => goToPage(safePage - 1)}>
               Prev
             </button>
-            <button type="button" className="wl-btn-secondary" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <button type="button" className="wl-btn-secondary" disabled={safePage >= totalPages} onClick={() => goToPage(safePage + 1)}>
               Next
             </button>
           </div>

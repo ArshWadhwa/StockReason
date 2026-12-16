@@ -7,6 +7,8 @@ import { href } from '../paths'
 import { cost, swing, type Row } from '../selectors'
 import type { Cohort } from '../types'
 import { WidgetHeading } from './WidgetHeading'
+import { PredictionCoverageCards } from './PredictionCoverageCards'
+import { ForecastMetric } from './ForecastMetric'
 
 type EditorialPanelsProps = {
   cohort: Cohort
@@ -14,6 +16,7 @@ type EditorialPanelsProps = {
   medianDailyRms: number | null
   medianDownside: number | null
   onSelectStock: (symbol: string) => void
+  onInspectForecast: (symbol: string) => void
 }
 
 const bucketDefs = [
@@ -25,26 +28,13 @@ const bucketDefs = [
   { id: '3.0%+', label: '3%+', range: '≥ 3.0%/day', min: 0.03, max: Infinity },
 ]
 
-function SplitNum({ value }: { value: string | null }) {
-  if (!value || value === '—') return <span className="sr-hero-num">—</span>
-  const match = value.match(/^([±−\-+]?)(.+?)((?:%\/day|%)?)$/)
-  if (!match) return <span className="sr-hero-num">{value}</span>
-  const [, prefix, core, suffix] = match
-  return (
-    <span className="sr-hero-num">
-      {prefix && <span className="sr-num-prefix">{prefix}</span>}
-      <span>{core}</span>
-      {suffix && <span className="sr-num-suffix">{suffix}</span>}
-    </span>
-  )
-}
-
 export function EditorialAnalyticsPanels({
   cohort,
   rows,
   medianDailyRms,
   medianDownside,
   onSelectStock,
+  onInspectForecast,
 }: EditorialPanelsProps) {
   // --- 1. Yellow Volatility ---
   const [volMode, setVolMode] = useState<'buckets' | 'regimes'>('buckets')
@@ -159,7 +149,7 @@ export function EditorialAnalyticsPanels({
   const watchHighPct = liqBands[1].pct + liqBands[2].pct
 
   return (
-    <section className="sr-editorial-trio" aria-label="Core predictive intelligence">
+    <section className="sr-prediction-grid" aria-label="Core predictive intelligence">
       {/* 1. EXPECTED VOLATILITY */}
       <article className="sr-ed-card sr-ed-yellow">
         <WidgetHeading
@@ -196,7 +186,7 @@ export function EditorialAnalyticsPanels({
         />
 
         <div className="sr-ed-metric-band">
-          <SplitNum value={medianDailyRms === null ? '—' : `±${percent(medianDailyRms * 100)}/day`} />
+          <ForecastMetric value={medianDailyRms === null ? '—' : `±${percent(medianDailyRms * 100)}/day`} />
           <div className="sr-ed-subline">
             Median daily RMS · next 21 trading days · {count(volRows.length)} listings
           </div>
@@ -318,7 +308,7 @@ export function EditorialAnalyticsPanels({
         />
 
         <div className="sr-ed-metric-band">
-          <SplitNum value={change(medianDownside) ?? '—'} />
+          <ForecastMetric value={change(medianDownside) ?? '—'} />
           <div className="sr-ed-subline">
             Cross-sectional median · {count(belowThreshold.length)} ({belowPct.toFixed(1)}%) ≤ −{Math.abs(downThresholdPct)}%
           </div>
@@ -454,7 +444,7 @@ export function EditorialAnalyticsPanels({
         />
 
         <div className="sr-ed-metric-band">
-          <SplitNum value={validCostRows.length ? `${watchHighPct.toFixed(1)}%` : '—'} />
+          <ForecastMetric value={validCostRows.length ? `${watchHighPct.toFixed(1)}%` : '—'} />
           <div className="sr-ed-subline">Elevated impact risk (Watch + High) · {count(validCostRows.length)} valid</div>
         </div>
 
@@ -554,6 +544,7 @@ export function EditorialAnalyticsPanels({
           </Link>
         </div>
       </article>
+      <PredictionCoverageCards cohort={cohort} rows={rows} onSelectStock={onInspectForecast} />
     </section>
   )
 }

@@ -435,15 +435,8 @@
   gap: 18px;
 }
 
-.sr-row-top4 {
-  display: grid;
-  grid-template-columns: minmax(0, 8.2fr) minmax(0, 3.8fr);
-  gap: 14px;
-  align-items: start;
-}
-
-.sr-editorial-trio,
-main section.sr-editorial-trio {
+.sr-prediction-grid,
+main section.sr-prediction-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
@@ -472,7 +465,7 @@ main section.sr-editorial-trio {
   align-items: start;
 }
 
-/* ---------- 1-3: Editorial Analytical Trio ---------- */
+/* ---------- Prediction Cards ---------- */
 .sr-ed-card {
   border-radius: 22px;
   padding: 22px 20px 18px;
@@ -505,6 +498,120 @@ main section.sr-editorial-trio {
   --whead-l1: var(--sr-ink-liq);
   --whead-l2: var(--sr-muted-liq);
   --sr-card-line: var(--sr-line-liq);
+}
+
+.sr-ed-overnight {
+  background: var(--sr-surf-intel);
+  color: var(--sr-ink-intel);
+  --whead-l1: var(--sr-ink-intel);
+  --whead-l2: var(--sr-muted-intel);
+  --sr-card-line: var(--sr-line-intel);
+}
+
+.sr-ed-settlement {
+  background: var(--sr-surf-delivery);
+  color: var(--sr-ink-delivery);
+  --whead-l1: var(--sr-ink-delivery);
+  --whead-l2: var(--sr-muted-delivery);
+  --sr-card-line: var(--sr-line-delivery);
+}
+
+.sr-ed-ranking {
+  background: var(--sr-surf-track);
+  color: var(--sr-ink-track);
+  --whead-l1: var(--sr-ink-track);
+  --whead-l2: var(--sr-muted-track);
+  --sr-card-line: var(--sr-line-track);
+}
+
+.sr-ed-overnight .sr-vol-bars {
+  border-bottom-color: var(--sr-card-line);
+}
+
+.sr-ed-overnight .sr-vol-col {
+  border-right-color: var(--sr-card-line);
+}
+
+.sr-ed-overnight .sr-vol-lbl {
+  color: var(--whead-l2);
+}
+
+.sr-ed-overnight .sr-vol-bar {
+  background: color-mix(in srgb, currentColor 36%, transparent);
+}
+
+.sr-ed-overnight .sr-vol-col:is(.active, :hover) .sr-vol-bar {
+  background: currentColor;
+}
+
+.sr-delivery-forecast-bands {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sr-delivery-forecast-band {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 44px;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 9px;
+  border: 1px solid var(--sr-card-line);
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sr-delivery-forecast-band strong {
+  text-align: right;
+}
+
+.sr-delivery-forecast-band:is(:hover, [aria-pressed='true']) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.sr-delivery-forecast-track {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sr-card-line);
+}
+
+.sr-delivery-forecast-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0.65;
+}
+
+.sr-rank-leader {
+  font-size: clamp(24px, 2.65vw, 42px);
+  overflow-wrap: anywhere;
+}
+
+.sr-forecast-leaders .sr-delivery-row {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  min-height: 42px;
+  border-color: var(--sr-card-line);
+}
+
+.sr-forecast-leaders .sr-delivery-row:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.sr-forecast-popover {
+  left: 0;
+  right: auto;
+}
+
+.sr-forecast-popover .sr-delivery-row {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .sr-ed-metric-band {
@@ -1244,7 +1351,6 @@ main section.sr-editorial-trio {
 
 /* ---------- Responsive Breakpoints ---------- */
 @media (max-width: 1320px) {
-  .sr-row-top4,
   .sr-row-7-5,
   .sr-row-8-4,
   .sr-row-6-6 {
@@ -1253,8 +1359,8 @@ main section.sr-editorial-trio {
 }
 
 @media (max-width: 900px) {
-  .sr-editorial-trio,
-  main section.sr-editorial-trio {
+  .sr-prediction-grid,
+  main section.sr-prediction-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .sr-funnel-stages {

@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useData } from './client'
 import { useDashboard } from './context'
 import { copy, mismatch } from './copy'
+import { dateText } from './format'
 import { usePersonal } from './personalStore'
 import type { Prediction } from './predictionTypes'
 import { useScreener } from './risk_first_data'
@@ -38,7 +39,7 @@ export default function Stock({ symbol }: { symbol: string }) {
   const all = useData<Detail>(outside ? path + 'full' : '')
   const activeCohort = outside ? 'full' : cohort
   const cohortRows = useRows(activeCohort)
-  const risk = useScreener(outside)
+  const risk = useScreener(activeCohort === 'full')
   const detail = outside ? all : initial
   const d = detail.value?.data
 
@@ -76,12 +77,12 @@ export default function Stock({ symbol }: { symbol: string }) {
     )
   }
 
-  if (!d?.ranked || !risk.value || !meta) {
+  if (!d || !meta) {
     return (
       <div className="st-terminal-page">
         {back}
         <h1 className="st-company-title">{symbol}</h1>
-        <State request={!d?.ranked ? detail : risk} />
+        <State request={detail} />
         <div>
           <button type="button" className="st-action-btn" onClick={() => search()}>
             {copy.searchStocks}
@@ -91,14 +92,12 @@ export default function Stock({ symbol }: { symbol: string }) {
     )
   }
 
-  const riskRow = risk.value.data.rows.find((v) => v.symbol === symbol)
+  const riskRow = risk.value?.data.rows.find((v) => v.symbol === symbol)
   if (
-    detail.value?.as_of !== risk.value.as_of ||
-    d.ranked.symbol !== symbol ||
-    d.ranked.date !== detail.value?.as_of ||
-    risk.value.data.forward.available_through !== detail.value?.as_of ||
+    d.identity.symbol !== symbol ||
     d.cohort !== activeCohort ||
-    (riskRow && (riskRow.return_rank !== d.ranked.rank || riskRow.quintile !== d.ranked.quintile))
+    (d.ranked && d.ranked.date !== detail.value?.as_of) ||
+    (d.ranked && riskRow && (riskRow.return_rank !== d.ranked.rank || riskRow.quintile !== d.ranked.quintile))
   ) {
     return (
       <div className="st-terminal-page">
@@ -108,26 +107,46 @@ export default function Stock({ symbol }: { symbol: string }) {
     )
   }
 
-  const r = {
-    ...join(d.ranked, riskRow),
-    volatility_warning: d.volatility_warning ?? riskRow?.volatility_warning,
-  }
-  const warning = r.volatility_warning
-  const quarantined = Boolean(warning)
+  const warning = d.volatility_warning ?? riskRow?.volatility_warning
+  const r = d.ranked && { ...join(d.ranked, riskRow, risk.value?.data.instruments), volatility_warning: warning }
   const predData = predictions.value?.data
   const ext = predData?.extras ?? {}
+  const quarantined = Boolean(warning)
+  const latestPrice = d.prices.at(-1)
+  const quote = {
+    ...d.identity,
+    close: d.quote?.close ?? latestPrice?.close ?? null,
+    close_date: d.quote?.close_date ?? latestPrice?.date ?? null,
+    ret_21d: d.quote?.ret_21d ?? null,
+    is_fund: r?.is_fund,
+  }
+  const intelligence = {
+    ...(r ?? quote),
+    volatility_warning: warning,
+    daily_rms_return: r?.daily_rms_return ?? predData?.modules.pairwise_risk_ranking.prediction,
+    overnight_volatility: r?.overnight_volatility ?? predData?.modules.volatility_yz.prediction,
+    raw_return_floor: r?.raw_return_floor ?? predData?.modules.raw_downside_floor.prediction,
+    liquidity_probability: r?.liquidity_probability ?? predData?.modules.liquidity_regime.prediction,
+    settlement_delivery_probability: r?.settlement_delivery_probability ?? predData?.modules.delivery_churn.prediction,
+    vol_20d: r?.vol_20d ?? d.quote?.vol_20d,
+    vol_60d: r?.vol_60d ?? d.quote?.vol_60d,
+    delivery_pct: r?.delivery_pct ?? d.quote?.delivery_pct,
+    volatility_percentile: r?.volatility_percentile,
+    breakout_watch: r?.breakout_watch ?? predData?.modules.delivery_churn.breakout_watch,
+    volume_ratio: r?.volume_ratio ?? ext.vol_ratio_20d,
+  }
   const isWatched = watch.some((w) => w.symbol === symbol)
   const isCompared = compare.includes(symbol)
 
   return (
     <div className="st-terminal-page">
       {back}
-      <Warning row={r} />
+      <Warning row={intelligence} />
 
       <StockHeader
         symbol={symbol}
-        row={r}
-        outside={outside}
+        row={r ?? quote}
+        outside={outside && !d.identity.liquid}
         quarantined={quarantined}
         isWatched={isWatched}
         isCompared={isCompared}
@@ -135,47 +154,53 @@ export default function Stock({ symbol }: { symbol: string }) {
         onSearch={() => search()}
       />
 
-      {/* Clean 12-Column Bento Terminal */}
       <div className="st-bento-grid">
-        {/* Row 1: Full-Width Price Performance Chart (12 cols) */}
-        <CandlestickChart key={symbol} data={d} rawFloor={r.raw_return_floor} quarantined={quarantined} />
+        <section className="st-span-12 st-forecast-section" aria-labelledby="stock-forecast-heading">
+          <div className="st-forecast-heading">
+            <h2 id="stock-forecast-heading">Model Forecasts</h2>
+            <span>{dateText(detail.value?.as_of)} snapshot</span>
+          </div>
+          <div className="st-card-group">
+            <PredictiveIntelligenceRow
+              row={intelligence}
+              cohortRows={cohortRows.rows ?? []}
+              medianDailyRms={risk.value?.data.summary_stats?.median_daily_rms}
+              medianDownsideFloor={
+                risk.value?.data.summary_stats?.median_raw_return_floor ??
+                risk.value?.data.median_raw_return_floor
+              }
+              predictions={predData}
+            />
+            {r && !quarantined && (
+              <ReturnRankCard row={r} cohort={cohort} outside={outside} priorDate={d.prior_date} />
+            )}
+          </div>
+        </section>
 
-        {/* Row 2: 4-Up Core Predictive Intelligence */}
-        <PredictiveIntelligenceRow
-          row={r}
-          cohortRows={cohortRows.rows ?? []}
-          medianDailyRms={risk.value.data.summary_stats?.median_daily_rms}
-          medianDownsideFloor={
-            risk.value.data.summary_stats?.median_raw_return_floor ??
-            risk.value.data.median_raw_return_floor
-          }
-          predictions={predData}
-        />
+        <CandlestickChart key={symbol} data={d} rawFloor={intelligence.raw_return_floor} quarantined={quarantined} />
 
-        {/* Row 3: Return Rank + Risk Profile */}
-        <ReturnRankCard row={r} cohort={cohort} outside={outside} priorDate={d.prior_date} />
-        <RiskProfileCard row={r} cohortRows={cohortRows.rows ?? []} cohort={cohort} outside={outside} />
-
-        {/* Row 4: Position Simulator + Ownership Structure (6 + 6) */}
-        <PositionSimulatorCard
-          row={r}
-          mode={simMode}
-          setMode={setSimMode}
-          rawInput={simInput}
-          setRawInput={setSimInput}
-        />
-        <OwnershipCard
-          row={r}
-          ownership={predData?.ownership}
-          institutionalPct={d.institutional_pct}
-          asOf={detail.value?.as_of ?? d.prior_date}
-        />
-
-        {/* Row 5: Rank Trajectory */}
-        <RankTrajectoryCard data={d} />
-
-        {/* Row 6: Similar-Risk Peers */}
-        <SimilarPeersCard row={r} peerRows={peers.rows ?? []} />
+        <div className="st-span-12 st-card-group">
+          {r && !quarantined && (
+            <RiskProfileCard row={r} cohortRows={cohortRows.rows ?? []} cohort={cohort} outside={outside} />
+          )}
+          <PositionSimulatorCard
+            row={intelligence}
+            mode={simMode}
+            setMode={setSimMode}
+            rawInput={simInput}
+            setRawInput={setSimInput}
+          />
+          <OwnershipCard
+            row={r ?? undefined}
+            ownership={predData?.ownership}
+            institutionalPct={d.institutional_pct}
+            asOf={detail.value?.as_of ?? d.prior_date}
+          />
+        </div>
+        {r && !quarantined && d.history.filter((point) => !d.rank_history_warning_from || point.date < d.rank_history_warning_from).length >= 2 &&
+          <RankTrajectoryCard data={d} />
+        }
+        {r && !quarantined && <SimilarPeersCard row={r} peerRows={peers.rows ?? []} />}
       </div>
     </div>
   )

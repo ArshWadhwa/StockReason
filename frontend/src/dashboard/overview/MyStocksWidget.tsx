@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, Bookmark, GitCompareArrows, Undo2 } from 'lucide-react'
 import { Link } from '../ui'
+import { useData } from '../client'
 import { stockPath } from '../context'
 import { toggleCompare, toggleWatch, usePersonal } from '../personalStore'
 import { usePortfolioExposure } from '../portfolioExposure'
@@ -64,13 +65,19 @@ export function MyStocksWidget({
   }
 
   const fullMap = new Map((fullRows ?? rows).map((r) => [r.symbol, r]))
-  const watchRows = watch.map((h) => fullMap.get(h.symbol)).filter((r): r is Row => Boolean(r))
+  const needsQuotes = watch.some((h) => !fullMap.has(h.symbol))
+  const quotes = useData<Pick<Row, 'symbol' | 'name' | 'close'>[]>(needsQuotes ? '/search-index' : '')
+  const bySymbol = new Map(quotes.value?.data.map((row) => [row.symbol, row]))
+  const watchRows = watch.map(({ symbol }) =>
+    fullMap.get(symbol) ?? bySymbol.get(symbol) ?? { symbol, name: null, close: null },
+  )
   const calmPreview = rows
     .filter((r) => !r.volatility_warning && r.quintile === 5)
     .sort((a, b) => a.rank - b.rank)
     .slice(0, 5)
 
-  const displayRows = (watchRows.length > 0 ? watchRows : calmPreview).slice(0, 5)
+  const displayRows: (Partial<Row> & Pick<Row, 'symbol' | 'name' | 'close'>)[] =
+    (watchRows.length > 0 ? watchRows : calmPreview).slice(0, 5)
   const watchSet = new Set(watch.map((w) => w.symbol))
   const sparklines = useSparklines(displayRows.map((r) => r.symbol), 21)
   const isTruncated = watchRows.length > 5
@@ -115,15 +122,15 @@ export function MyStocksWidget({
               onMouseEnter={() => onHoverStock(r.symbol)}
               onMouseLeave={() => onHoverStock(null)}
             >
-              <button
-                type="button"
+              <Link
+                href={stockPath(r.symbol)}
                 className="sr-mystocks-sym-btn"
+                title={`Open ${r.symbol}`}
                 onClick={() => onSelectStock(r.symbol)}
-                title={`Inspect ${r.symbol}`}
               >
                 <strong>{r.symbol}</strong>
-                <small>{r.name ? cleanName(r.name) : r.symbol}</small>
-              </button>
+                {r.name && <small>{cleanName(r.name)}</small>}
+              </Link>
 
               <div style={{ width: 56 }}>
                 <Sparkline

@@ -80,20 +80,13 @@ export function NeedsAttentionWidget({
       }
     }
 
-    const shiftRows = rows
-      .filter(
-        (r) =>
-          !r.volatility_warning &&
-          !seen.has(r.symbol) &&
-          valid(r.daily_rms_return) &&
-          valid(r.vol_20d) &&
-          r.vol_20d > 0 &&
-          r.daily_rms_return - r.vol_20d > 0.004,
-      )
-      .sort((a, b) => b.daily_rms_return! - b.vol_20d! - (a.daily_rms_return! - a.vol_20d!))
-      .slice(0, 6)
-    for (const r of shiftRows) {
-      const diffPts = ((r.daily_rms_return! - r.vol_20d!) * 100).toFixed(2)
+    const shiftRows = rows.flatMap((r) => {
+      if (r.volatility_warning || seen.has(r.symbol) || !valid(r.daily_rms_return) || !valid(r.vol_20d)) return []
+      const dailyGap = r.daily_rms_return - r.vol_20d / Math.sqrt(252)
+      return dailyGap > 0.004 ? [{ row: r, dailyGap }] : []
+    }).sort((a, b) => b.dailyGap - a.dailyGap).slice(0, 6)
+    for (const { row: r, dailyGap } of shiftRows) {
+      const diffPts = (dailyGap * 100).toFixed(2)
       items.push({
         id: `shift-${r.symbol}`,
         category: 'shifts',
@@ -108,7 +101,7 @@ export function NeedsAttentionWidget({
     }
 
     const anomRows = rows
-      .filter((r) => r.breakout_watch && !seen.has(r.symbol))
+      .filter((r) => r.breakout_watch && !seen.has(r.symbol) && !r.volatility_warning)
       .sort((a, b) => (b.volume_ratio ?? 0) - (a.volume_ratio ?? 0))
       .slice(0, 6)
     for (const r of anomRows) {

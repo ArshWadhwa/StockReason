@@ -1,12 +1,11 @@
 import { useMemo } from 'react'
 import type { WatchlistEntry } from './useWatchlistData'
-import { buildPersonalObservations, getRiskDistribution, type PeriodSessions, type PricePoint } from './watchlistMetrics'
+import { getRiskDistribution, watchlistRegime, watchedRisk, type PeriodSessions, type PricePoint } from './watchlistMetrics'
 import type { PortfolioExposure } from '../portfolioExposure'
-import { swing } from '../selectors'
+import { valid } from '../format'
 import { WatchlistOverviewCard } from './widgets/WatchlistOverviewCard'
 import { RiskDistributionCard } from './widgets/RiskDistributionCard'
 import { PerformanceTreemapCard } from './widgets/PerformanceTreemapCard'
-import { PersonalObservationsCard } from './widgets/PersonalObservationsCard'
 import { WatchlistTableCard } from './widgets/WatchlistTableCard'
 import { RelativePerformanceCard } from './widgets/RelativePerformanceCard'
 import { RankMovementCard } from './widgets/RankMovementCard'
@@ -26,7 +25,6 @@ type Props = {
   onChangePeriod: (p: PeriodSessions) => void
   compare: string[]
   onRemoveStock: (symbol: string) => void
-  onOpenAddModal: () => void
   onGoToPositions: () => void
 }
 
@@ -45,47 +43,30 @@ export function OverviewWorkspace({
   onRemoveStock,
   onGoToPositions,
 }: Props) {
-  const analyticsBySymbol = useMemo(
-    () => new Map(entries.filter((e) => e.analytics).map((e) => [e.holding.symbol, e.analytics!])),
-    [entries],
-  )
   const posValueBySymbol = useMemo(
     () => new Map(exposure.positions.map((p) => [p.symbol, p])),
     [exposure.positions],
   )
 
-  const dist = useMemo(() => getRiskDistribution(entries.map((e) => e.row), entries.length), [entries])
-  const availableAnalyticsCount = useMemo(
-    () => entries.filter((e) => e.analytics && !e.row?.volatility_warning).length,
-    [entries],
-  )
-
-  const filteredEntries = useMemo(() => {
-    if (riskFilter === 'all') return entries
-    return entries.filter((e) => {
-      const t = e.row ? swing(e.row) : null
-      if (riskFilter === 'calm') return t === 0
-      if (riskFilter === 'normal') return t === 1
-      if (riskFilter === 'turbulent') return t === 2
-      return t === null
-    })
-  }, [entries, riskFilter])
-
-  const observations = useMemo(
-    () =>
-      buildPersonalObservations(
-        entries.map((e) => e.row).filter((r): r is NonNullable<typeof r> => Boolean(r)),
-        analyticsBySymbol,
-        asOf,
-      ),
-    [entries, analyticsBySymbol, asOf],
-  )
-  const obsSymbols = useMemo(() => new Set(observations.map((o) => o.symbol)), [observations])
+  const dist = useMemo(() => getRiskDistribution(entries.map((e) => watchedRisk(e.row, e.analytics)), entries.length), [entries])
+  const availableAnalyticsCount = entries.filter((e) => {
+    const risk = watchedRisk(e.row, e.analytics)
+    return !risk.volatility_warning && [
+      risk.daily_rms_return, risk.raw_return_floor, risk.liquidity_probability, risk.settlement_delivery_probability,
+    ].some(valid)
+  }).length
+  const filteredEntries = riskFilter === 'all'
+    ? entries
+    : entries.filter((e) => watchlistRegime(e.row, e.analytics) === riskFilter)
+  const filteredSelection = filteredEntries.some((entry) => entry.holding.symbol === selectedSymbol)
+    ? selectedSymbol
+    : null
 
   return (
     <div className="wl-bento wl-bento--even">
       <WatchlistOverviewCard
         entries={entries}
+        asOf={asOf}
         availableAnalyticsCount={availableAnalyticsCount}
         exposure={exposure}
         selectedSymbol={selectedSymbol}
@@ -99,27 +80,9 @@ export function OverviewWorkspace({
         onChangeRiskFilter={onChangeRiskFilter}
       />
 
-      <PerformanceTreemapCard
-        entries={filteredEntries}
-        exposure={exposure}
-        posValueBySymbol={posValueBySymbol}
-        asOf={asOf}
-        selectedSymbol={selectedSymbol}
-        onSelectSymbol={onSelectSymbol}
-        period={period}
-        onChangePeriod={onChangePeriod}
-        riskFilter={riskFilter}
-      />
-
-      <PersonalObservationsCard
-        observations={observations}
-        selectedSymbol={selectedSymbol}
-        onSelectSymbol={onSelectSymbol}
-      />
-
       <WatchlistTableCard
-        entries={entries}
-        obsSymbols={obsSymbols}
+        entries={filteredEntries}
+        watch={entries}
         posValueBySymbol={posValueBySymbol}
         exposureSizedCount={exposure.sizedCount}
         riskFilter={riskFilter}
@@ -131,17 +94,28 @@ export function OverviewWorkspace({
         onRemoveStock={onRemoveStock}
       />
 
+      <PerformanceTreemapCard
+        entries={filteredEntries}
+        posValueBySymbol={posValueBySymbol}
+        asOf={asOf}
+        selectedSymbol={selectedSymbol}
+        onSelectSymbol={onSelectSymbol}
+        period={period}
+        onChangePeriod={onChangePeriod}
+        riskFilter={riskFilter}
+      />
+
       <RelativePerformanceCard
         entries={filteredEntries}
         niftySeries={niftySeries}
         exposure={exposure}
-        selectedSymbol={selectedSymbol}
+        selectedSymbol={filteredSelection}
         riskFilter={riskFilter}
       />
 
       <RankMovementCard
-        entries={entries}
-        selectedSymbol={selectedSymbol}
+        entries={filteredEntries}
+        selectedSymbol={filteredSelection}
         onSelectSymbol={onSelectSymbol}
       />
     </div>

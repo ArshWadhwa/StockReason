@@ -8,6 +8,8 @@ from pathlib import Path
 import sys
 from zoneinfo import ZoneInfo
 
+from scripts.refresh.hold import active_hold
+
 IST = ZoneInfo("Asia/Kolkata")
 CHECK_TIMES = (time(22, 30), time(23, 15))
 logger = logging.getLogger("stockreason_api")
@@ -64,6 +66,10 @@ async def refresh_once(root):
 async def run_checks(root: Path):
     deadline = None
     while True:
+        hold = active_hold(root)
+        if hold:
+            await asyncio.sleep(min(60, (hold.until - datetime.now(IST)).total_seconds()))
+            continue
         if deadline is None or snapshot_date(root) != deadline.date().isoformat():
             try:
                 await refresh_once(root)

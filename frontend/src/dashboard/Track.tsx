@@ -66,35 +66,11 @@ export default function Track() {
           </>
         )}
       </p>
-      <div className="bento-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginBottom: 16 }}>
-        <article className="bento-kpi-card hero-accent" style={{ minHeight: 132 }}>
-          <div className="bento-kpi-foot"><strong>Delivery &amp; Trading Cost</strong></div>
-          <div className="bento-kpi-value" style={{ fontSize: 22 }}>86% &amp; 85% Accuracy</div>
-          <div className="bento-kpi-foot">
-            <span>Historical test accuracy across NSE listings</span>
-          </div>
-        </article>
-        <article className="bento-kpi-card" style={{ minHeight: 132 }}>
-          <div className="bento-kpi-foot"><strong style={{ color: 'var(--text-primary)' }}>Calibrated Sizing</strong></div>
-          <div className="bento-kpi-value" style={{ fontSize: 22 }}>Swings &amp; Bad-Case</div>
-          <div className="bento-kpi-foot">
-            <span>89.6% historical coverage vs 90% target</span>
-          </div>
-        </article>
-        <article className="bento-kpi-card" style={{ minHeight: 132 }}>
-          <div className="bento-kpi-foot"><strong style={{ color: 'var(--text-primary)' }}>Supporting Signal</strong></div>
-          <div className="bento-kpi-value" style={{ fontSize: 22 }}>Return Ranking</div>
-          <div className="bento-kpi-foot">
-            <span>52 of 82 periods: Top 10% beat Bottom 10%</span>
-          </div>
-        </article>
-      </div>
       <section id="forward" className="forward-band">
         <div style={{ marginBottom: 8 }}>
           <span className="bento-pill warn">PROSPECTIVE FORWARD TEST</span>
         </div>
         <LiveTestCard small />
-        <p>Expected first settlement: ~12 Jan 2027.</p>
       </section>
       <section>
         <div className="line">

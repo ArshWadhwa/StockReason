@@ -34,28 +34,28 @@ async function read<T>(path: string) {
     const mocked = mod?.getMockEnvelope<T>(path)
     if (mocked) return mocked
   }
-  try {
-    const response = await fetch('/api/v2' + path, { cache: 'no-store' })
-    if (response.status === 404) throw Error('unknown')
-    if (!response.ok) {
-      if (response.status === 503) {
-        const mod = await loadMock()
-        const mocked = mod?.getMockEnvelope<T>(path)
-        if (mocked) return mocked
-      }
-      throw Error(response.status === 503 ? 'check' : 'failed')
-    }
-    const body: Envelope<T> = await response.json()
-    if (body.status !== 'available' || !body.data) throw Error('check')
-    return body
-  } catch (err) {
-    if (err instanceof Error && err.message === 'unknown') throw err
-    const mod = await loadMock()
-    const mocked = mod?.getMockEnvelope<T>(path)
-    if (mocked) return mocked
-    throw err
+  const response = await fetch('/api/v2' + path, { cache: 'no-store' })
+  if (response.status === 404) throw Error('unknown')
+  if (!response.ok) throw Error(response.status === 503 ? 'check' : 'failed')
+  const body: Envelope<T> = await response.json()
+  if (body.status !== 'available') throw Error('check')
+  if (path === '/engines') {
+    // The engine catalogue is release metadata, independent of the daily snapshot.
+    return { ...body, data: body as unknown as T }
   }
+  if (body.data == null) throw Error('check')
+  return body
 }
+
+function snapshotMatches(path: string, value: Envelope<unknown>, meta: Envelope<Meta>) {
+  const archive = meta.data.market_archive
+  const archivePath =
+    path === '/evidence' || path === '/limits' || path.startsWith('/risk?') || path.startsWith('/sparklines?')
+  const date = archivePath && archive ? archive.as_of : meta.as_of
+  const hash = archivePath && archive ? archive.sha256 : meta.data.manifest_hash
+  return value.as_of === date && (!value.snapshot_sha256 || value.snapshot_sha256 === hash)
+}
+
 let epoch = 0
 function reset() {
   epoch++
@@ -76,13 +76,21 @@ function fetchData(path: string, force = false): Promise<void> {
       if (generation !== epoch) return
       if (path === '/meta') {
         if (
-          (start && (start.data.manifest_hash !== value.data.manifest_hash || start.as_of !== value.as_of)) ||
+          (start && (
+            start.data.manifest_hash !== value.data.manifest_hash ||
+            start.as_of !== value.as_of ||
+            start.data.market_archive?.sha256 !== value.data.market_archive?.sha256
+          )) ||
           cache.get(path)?.error
         )
           reset()
-      } else if (path !== '/risk-evidence') {
-        if (value.as_of !== start?.as_of) throw Error('check')
-        if (value.snapshot_sha256 && value.snapshot_sha256 !== start?.data.manifest_hash) throw Error('check')
+      } else if (path !== '/risk-evidence' && path !== '/engines') {
+        if (!start || !snapshotMatches(path, value, start)) {
+          // A publication can land between the metadata and data requests.
+          await fetchData('/meta', true)
+          if (generation !== epoch) return
+          throw Error('check')
+        }
         if (path === '/risk-forward') {
           const next = (value.data as unknown as { current_receipt_sha256?: string }).current_receipt_sha256
           const previous = peek<{ current_receipt_sha256?: string }>(path)?.data.current_receipt_sha256

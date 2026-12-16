@@ -5,7 +5,7 @@ import { useData } from '../client'
 import { useDashboard } from '../context'
 import { usePortfolioExposure } from '../portfolioExposure'
 import type { Row } from '../selectors'
-import type { PricePoint, WatchlistAnalyticsItem } from './watchlistMetrics'
+import { watchlistAnalyticsPath, type PricePoint, type WatchlistAnalyticsItem } from './watchlistMetrics'
 
 export type WatchlistAnalyticsPayload = {
   items: WatchlistAnalyticsItem[]
@@ -21,22 +21,11 @@ export type WatchlistEntry = {
 export function useWatchlistData() {
   const { cohort, asOf } = useDashboard()
   const { watch, compare } = usePersonal()
-  const { rows, state: rowsState } = useRows('full', true)
+  const { rows, state: rowsState } = useRows('full')
   const exposure = usePortfolioExposure()
 
-  const symbolsCsv = useMemo(
-    () =>
-      watch
-        .map((h) => h.symbol)
-        .slice(0, 100)
-        .join(','),
-    [watch],
-  )
-
   const analyticsReq = useData<WatchlistAnalyticsPayload>(
-    symbolsCsv
-      ? `/watchlist-analytics?symbols=${encodeURIComponent(symbolsCsv)}&cohort=${cohort}&points=260`
-      : '',
+    watchlistAnalyticsPath(watch.map((h) => h.symbol), cohort),
   )
 
   const niftyReq = useData<{ series: PricePoint[] }>(watch.length > 0 ? '/benchmark/nifty50' : '')
@@ -63,17 +52,10 @@ export function useWatchlistData() {
     watch,
     compare,
     entries,
-    rowMap,
-    analyticsMap,
-    analyticsItems: analyticsReq.value?.data.items ?? [],
-    missingSymbols: analyticsReq.value?.data.missing ?? [],
     niftySeries: niftyReq.value?.data.series ?? [],
     exposure,
-    loading: !rows || (Boolean(symbolsCsv) && !analyticsReq.value && !analyticsReq.error),
-    error: analyticsReq.error ?? (!rows && rowsState && 'error' in rowsState ? rowsState.error : null),
-    retry: () => {
-      analyticsReq.retry()
-      niftyReq.retry()
-    },
+    loading: !rows && !analyticsReq.value && !rowsState.error && !analyticsReq.error,
+    error: analyticsReq.error ?? niftyReq.error ?? (!rows ? rowsState.error : null),
+    retry: analyticsReq.retry,
   }
 }

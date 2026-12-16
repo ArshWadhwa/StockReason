@@ -10,6 +10,7 @@ export type RefreshAttempt = {
   rejected: { date: string; reasons: string[] }[]
 }
 export type RefreshStatus = {
+  paused_until?: string
   warning?: string | null
   status: string
   sessions_behind: number | null
@@ -18,6 +19,7 @@ export type RefreshStatus = {
   attempts: RefreshAttempt[]
 }
 export type Meta = {
+  market_archive?: { as_of: string; sha256: string }
   artifacts?: {label:string;path:string;as_of?:string;rows?:number;bytes?:number;sha256?:string}[]
   sources: SourceAge[]
   counts: Record<string, number>
@@ -99,6 +101,7 @@ export type Stock = {
   corporate_actions?: {date:string;type:string}[]
   cohort: Cohort
   identity: Pick<RankRow, 'symbol' | 'name' | 'liquid'>
+  quote?: Pick<RankRow, 'close' | 'close_date' | 'ret_21d' | 'delivery_pct' | 'vol_20d' | 'vol_60d'>
   ranked: RankRow | null
   prior_date: string
   prices: Price[]

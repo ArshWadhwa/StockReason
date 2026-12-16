@@ -17,7 +17,7 @@ export function useSparklines(symbols: string[], points = 21) {
   const unique = [...new Set(symbols.filter(Boolean))].sort().slice(0, 24)
   const path = unique.length
     ? `/sparklines?symbols=${encodeURIComponent(unique.join(','))}&points=${points}`
-    : '/sparklines?symbols=&points=' + points
+    : ''
   const req = useData<SparklinesPayload>(path)
   return req.value?.data.sparklines ?? {}
 }

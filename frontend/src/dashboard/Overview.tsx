@@ -15,13 +15,11 @@ import './overview/overview.css'
 import { BenchmarkDottedCardsWidget } from './overview/BenchmarkDottedCardsWidget'
 import { DeliveryActivityWidget } from './overview/DeliveryActivityWidget'
 import { EditorialAnalyticsPanels } from './overview/EditorialAnalyticsPanels'
-import { ModelTrackRecordWidget } from './overview/ModelTrackRecordWidget'
 import { MyStocksWidget } from './overview/MyStocksWidget'
 import { NeedsAttentionWidget } from './overview/NeedsAttentionWidget'
 import { PositionExposureWidget } from './overview/PositionExposureWidget'
-import { RiskFlowerNavigator } from './overview/RiskFlowerNavigator'
 import { RiskReturnExplorerWidget } from './overview/RiskReturnExplorerWidget'
-import { SelectedStockIntelligenceWidget } from './overview/SelectedStockIntelligenceWidget'
+import { SelectedStockIntelligenceWidget, type StockIntelligenceTab } from './overview/SelectedStockIntelligenceWidget'
 import { StockDiscoveryFunnelWidget } from './overview/StockDiscoveryFunnelWidget'
 
 export default function Home() {
@@ -31,6 +29,16 @@ export default function Home() {
   const exposure = usePortfolioExposure()
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null)
   const [hoveredSymbol, setHoveredSymbol] = useState<string | null>(null)
+  const [stockTab, setStockTab] = useState<StockIntelligenceTab>('profile')
+  const inspectForecast = (symbol: string) => {
+    setSelectedSymbol(symbol)
+    setStockTab('models')
+    requestAnimationFrame(() => {
+      const profile = document.getElementById('overview-stock-profile')
+      profile?.scrollIntoView({ block: 'start' })
+      profile?.focus({ preventScroll: true })
+    })
+  }
 
   const pulse = useData<Pulse>('/market-pulse?cohort=' + cohort)
   const list = rows && filterRows(rows, new URLSearchParams())
@@ -93,9 +101,6 @@ export default function Home() {
           <Link href={href('/stocks', { universe: cohort })} className="sr-btn-primary">
             Explore Stocks <ArrowRight size={15} />
           </Link>
-          <a href="#risk-engines" className="sr-btn-secondary">
-            Explore Models
-          </a>
         </div>
       </div>
 
@@ -103,17 +108,14 @@ export default function Home() {
         <State request={state} />
       ) : (
         <div className="sr-bento-flow">
-          {/* Row 1: Aligned Top-4 Analytical Cards (Yellow / Lavender / Mint + Powder-Blue Risk Intelligence) */}
-          <div className="sr-row-top4">
-            <EditorialAnalyticsPanels
-              cohort={cohort}
-              rows={list}
-              medianDailyRms={medianDailyRms}
-              medianDownside={medianDownside}
-              onSelectStock={setSelectedSymbol}
-            />
-            <RiskFlowerNavigator />
-          </div>
+          <EditorialAnalyticsPanels
+            cohort={cohort}
+            rows={list}
+            medianDailyRms={medianDailyRms}
+            medianDownside={medianDownside}
+            onSelectStock={setSelectedSymbol}
+            onInspectForecast={inspectForecast}
+          />
 
           {/* Row 2: Misty-Lavender Risk-Return Explorer (7) + Soft-Mint Selected Stock Profile (5) */}
           <div className="sr-row-7-5">
@@ -123,7 +125,7 @@ export default function Home() {
               hoveredSymbol={hoveredSymbol}
               onSelectStock={setSelectedSymbol}
             />
-            <SelectedStockIntelligenceWidget cohort={cohort} rows={list} row={activeRow} />
+            <SelectedStockIntelligenceWidget cohort={cohort} rows={list} row={activeRow} tab={stockTab} onChangeTab={setStockTab} />
           </div>
 
           {/* Row 3: Stock Discovery Funnel (7.6) + Warm-Cream Delivery & Trading Activity (4.4) */}
@@ -145,11 +147,7 @@ export default function Home() {
             />
           </div>
 
-          {/* Row 5: NIFTY 50 Performance (6) + Soft-Peach Model Track Record (6) */}
-          <div className="sr-row-6-6">
-            <BenchmarkDottedCardsWidget pulse={pulse.value?.data} />
-            <ModelTrackRecordWidget cohort={cohort} />
-          </div>
+          <BenchmarkDottedCardsWidget pulse={pulse.value?.data} />
 
           {/* Conditional Position Exposure (only when positions are sized) */}
           {exposure.sizedCount > 0 && <PositionExposureWidget />}

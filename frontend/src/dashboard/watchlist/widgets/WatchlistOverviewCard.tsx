@@ -1,10 +1,11 @@
 import { WatchlistHeading } from '../WatchlistHeading'
 import type { WatchlistEntry } from '../useWatchlistData'
 import type { PortfolioExposure } from '../../portfolioExposure'
-import { cleanName } from '../../format'
+import { cleanName, dateText } from '../../format'
 
 type Props = {
   entries: WatchlistEntry[]
+  asOf: string | null
   availableAnalyticsCount: number
   exposure: PortfolioExposure
   selectedSymbol: string | null
@@ -14,6 +15,7 @@ type Props = {
 
 export function WatchlistOverviewCard({
   entries,
+  asOf,
   availableAnalyticsCount,
   exposure,
   selectedSymbol,
@@ -25,11 +27,12 @@ export function WatchlistOverviewCard({
       <WatchlistHeading
         line1="WATCHLIST"
         line2="OVERVIEW"
+        right={asOf && <time className="wl-meta-note" dateTime={asOf}>{dateText(asOf)}</time>}
       />
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
         <span className="wl-hero-num wl-num">{entries.length}</span>
         <span className="wl-meta-note">
-          watched stocks · {availableAnalyticsCount}/{entries.length} with active risk models
+          watched stocks · {availableAnalyticsCount}/{entries.length} with risk estimates
         </span>
       </div>
       <div className="wl-monograms" aria-label="Watched stock identities">
@@ -38,8 +41,9 @@ export function WatchlistOverviewCard({
             key={e.holding.symbol}
             type="button"
             className={`wl-monogram ${selectedSymbol === e.holding.symbol ? 'is-selected' : ''}`}
+            aria-pressed={selectedSymbol === e.holding.symbol}
             onClick={() => onSelectSymbol(e.holding.symbol)}
-            title={cleanName(e.row?.name ?? e.holding.symbol)}
+            title={cleanName(e.row?.name ?? e.analytics?.name ?? e.holding.symbol)}
           >
             {e.holding.symbol}
           </button>

@@ -54,6 +54,11 @@ export function RankTrajectoryCard({ data }: { data: Stock }) {
             No saved rank observations are available outside the review window.
           </p>
         </div>
+      ) : recentRanks.length === 1 ? (
+        <div>
+          <div className="st-sec-num">#{count(latest?.rank)} / {count(latest?.size)}</div>
+          <p className="st-subline">{dateText(latest?.date, true)} · Rank movement requires a second snapshot from the same model release.</p>
+        </div>
       ) : (
         <>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>

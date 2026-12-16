@@ -14,8 +14,13 @@ type Props = {
 }
 
 export function RelativePerformanceCard({ entries, niftySeries, exposure, selectedSymbol, riskFilter = 'all' }: Props) {
-  const [relMode, setRelMode] = useState<'watchlist' | 'stock' | 'drawdown'>('watchlist')
-  const [relWeightMode, setRelWeightMode] = useState<'equal' | 'position'>('equal')
+  const [mode, setRelMode] = useState<'watchlist' | 'stock' | 'drawdown'>('watchlist')
+  const relMode = mode === 'stock' && !selectedSymbol ? 'watchlist' : mode
+  const [weightMode, setRelWeightMode] = useState<'equal' | 'position'>('equal')
+  const hasSized = exposure.positions.some((p) => entries.some((e) =>
+    e.holding.symbol === p.symbol && (e.analytics?.prices.length ?? 0) >= 2 && !e.analytics?.volatility_warning,
+  ))
+  const relWeightMode = hasSized ? weightMode : 'equal'
   const [relLookback, setRelLookback] = useState<21 | 63 | 126 | 252>(63)
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
 
@@ -26,7 +31,7 @@ export function RelativePerformanceCard({ entries, niftySeries, exposure, select
       return buildRelativePerformanceSeries(one, niftySeries, relLookback)
     }
     const weights =
-      relWeightMode === 'position' && exposure.sizedCount > 0
+      relWeightMode === 'position'
         ? Object.fromEntries(exposure.positions.map((p) => [p.symbol, p.value]))
         : undefined
     return buildRelativePerformanceSeries(items, niftySeries, relLookback, weights)
@@ -43,14 +48,14 @@ export function RelativePerformanceCard({ entries, niftySeries, exposure, select
               <button type="button" role="tab" aria-selected={relMode === 'watchlist'} onClick={() => setRelMode('watchlist')}>
                 vs NIFTY
               </button>
-              <button type="button" role="tab" aria-selected={relMode === 'stock'} onClick={() => setRelMode('stock')}>
+              <button type="button" role="tab" aria-selected={relMode === 'stock'} disabled={!selectedSymbol} onClick={() => setRelMode('stock')}>
                 {selectedSymbol ?? 'Stock'}
               </button>
               <button type="button" role="tab" aria-selected={relMode === 'drawdown'} onClick={() => setRelMode('drawdown')}>
                 Drawdown
               </button>
             </div>
-            {exposure.sizedCount > 0 && relMode !== 'stock' && (
+            {hasSized && relMode !== 'stock' && (
               <div className="wl-seg" role="tablist" aria-label="Weighting mode">
                 <button type="button" role="tab" aria-selected={relWeightMode === 'equal'} onClick={() => setRelWeightMode('equal')}>
                   Equal
@@ -71,7 +76,9 @@ export function RelativePerformanceCard({ entries, niftySeries, exposure, select
         }
       />
       {relPerf.points.length < 2 ? (
-        <div className="wl-meta-note">Insufficient aligned trading history across watched stocks and NIFTY 50.</div>
+        <div className="wl-meta-note">
+          {entries.length ? 'Insufficient aligned trading history for this selection and NIFTY 50.' : 'No stocks match the selected volatility regime.'}
+        </div>
       ) : (
         <>
           {(() => {

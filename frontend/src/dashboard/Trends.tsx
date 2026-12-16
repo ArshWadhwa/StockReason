@@ -151,6 +151,7 @@ export function Movers({
   const fmt = (r: Mover) => {
     const v = r.value
     const full = rowMap.get(r.symbol)
+    if (kind === 'rank_leaders') return `#${count(v)}`
     if (kind.startsWith('rank')) {
       const action = v >= 0 ? `▲${count(Math.abs(v))}` : `▼${count(Math.abs(v))}`
       const ret1m = valid(full?.ret_21d) ? ` · ${change(full!.ret_21d)}` : ''
@@ -191,7 +192,7 @@ export function Movers({
             }
           >
             {fmt(r)}
-            <i style={{ width: (100 * Math.abs(r.value)) / peak + '%' }} />
+            {kind !== 'rank_leaders' && <i style={{ width: (100 * Math.abs(r.value)) / peak + '%' }} />}
           </b>
           <span className="stock-actions">
             <StockActions compact symbol={r.symbol} />
@@ -217,9 +218,9 @@ export function Movers({
 
 const cards = [
   {
-    title: 'Biggest Model Rank Movers',
-    subtitle: 'Stocks that climbed or fell the most in relative ranking over the past 1 month (21 trading days).',
-    tabs: { rank_up: 'Biggest Climbers', rank_down: 'Biggest Fallers' },
+    title: 'Model Return Rankings',
+    subtitle: 'Current return-rank leaders and changes over 21 trading sessions when comparable ranks are available.',
+    tabs: { rank_leaders: 'Current Leaders', rank_up: 'Biggest Climbers', rank_down: 'Biggest Fallers' },
   },
   {
     title: 'Volatility Shift Radar',
@@ -258,7 +259,12 @@ function MoverCard({
   pulse: Pulse
   onPeek: (symbol: string) => void
 }) {
-  const [tab, setTab] = useState(Object.keys(tabs)[0])
+  const visibleTabs = Object.entries(tabs).filter(([key]) =>
+    (key !== 'rank_up' && key !== 'rank_down') || Boolean(pulse.movers[key]?.length),
+  )
+  const [requestedTab, setTab] = useState(visibleTabs[0]?.[0])
+  const tab = visibleTabs.some(([key]) => key === requestedTab) ? requestedTab : visibleTabs[0]?.[0]
+  if (!tab) return null
   return (
     <article className="bento-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
@@ -266,7 +272,7 @@ function MoverCard({
         <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>{subtitle}</p>
       </div>
       <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 4, overflowX: 'auto' }} className="bento-seg-pill">
-        {Object.entries(tabs).map(([k, v]) => (
+        {visibleTabs.map(([k, v]) => (
           <button key={k} type="button" style={{ whiteSpace: 'nowrap' }} aria-pressed={k === tab} onClick={() => setTab(k)}>
             {v}
           </button>

@@ -98,59 +98,64 @@ def loader(request):
 
 
 def verified_instruments(m, day):
-    pointer = read(ROOT / "data/refresh/accepted/current.json")
-    source = pointer["adjusted_prices"]
+    source = m["refresh"]["adjusted_prices"]
     return source, instruments(under(ROOT, source), m["sources"][source]["sha256"], day)
 
 
 @router.get("/risk-screener")
 def screener(request: Request, cohort: Cohort = "full", research: bool = False):
-    from api.rc_snapshot import load, ranking_rows, prediction
+    from api.rc_snapshot import prediction, source
     try:
-        metadata, _, _ = load()
-        store = _store(request)
-        context = {r['symbol']: r for r in current_ranking(store, cohort)[1]} if store.verified()['as_of'] == metadata['market_date'] else {}
-        ranked = ranking_rows(cohort, context)
-        rows = []
+        metadata, day, store, same_day, _, rows, features, snapshot = _rc_context(request, cohort)
+        funds, flags = verified_instruments(store.verified(), day)[1] if same_day else ({}, {})
+        ranked = [row for row in rows.values() if row.get("rank") is not None]
+        frame = snapshot[2]
+        risk_scores = frame.loc[frame.symbol.isin(rows), "overall_volatility"].dropna()
+        volatility_ranks = risk_scores.rank(method="min").astype(int).to_dict()
+        result = []
         research_rows = {}
         for rank in ranked:
-            pred = prediction(rank['symbol'])
-            engines = pred['engines']
-            get = lambda engine: engines[engine]['value']
-            rows.append({**rank, 'return_rank': rank['rank'],
-                         'daily_rms_return': get('overall_volatility_v1'),
-                         'overnight_volatility': get('overnight_volatility_v1'),
-                         'liquidity_probability': get('liquidity_risk_v1'),
-                         'settlement_delivery_probability': get('settlement_delivery_v1'),
-                         'raw_return_floor': get('downside_floor_v1'),
-                         'volatility_rank': None, 'volatility_percentile': None,
-                         'volume_ratio': None, 'breakout_watch': None,
-                         'missing_lookback': False, 'instrument': None, 'is_fund': None,
-                         'volatility_warning': None})
+            symbol = rank["symbol"]
+            item = prediction(symbol, snapshot)
+            feature = features.get(symbol, {})
+            modules = _rc_modules(item, rank, feature)
+            vol_rank = volatility_ranks.get(symbol)
+            result.append({
+                **rank, "return_rank": rank["rank"],
+                "daily_rms_return": modules["pairwise_risk_ranking"]["prediction"],
+                "overnight_volatility": modules["volatility_yz"]["prediction"],
+                "liquidity_probability": modules["liquidity_regime"]["prediction"],
+                "settlement_delivery_probability": modules["delivery_churn"]["prediction"],
+                "raw_return_floor": modules["raw_downside_floor"]["prediction"],
+                "volatility_rank": vol_rank,
+                "volatility_percentile": 100 * vol_rank / len(risk_scores) if vol_rank is not None else None,
+                "volume_ratio": feature.get("vol_ratio_20d"),
+                "breakout_watch": modules["delivery_churn"]["breakout_watch"],
+                "missing_lookback": vol_rank is None,
+                "instrument": funds.get(symbol), "is_fund": flags.get(symbol),
+                "volatility_warning": ANOMALIES.get(day, {}).get(symbol),
+            })
             if research:
-                research_rows[rank['symbol']] = {
-                    'pairwise_risk_ranking': get('overall_volatility_v1'),
-                    'volatility_yz': get('overnight_volatility_v1'),
-                    'liquidity_regime': get('liquidity_risk_v1'),
-                    'delivery_churn': get('settlement_delivery_v1'),
-                    'raw_downside_floor': get('downside_floor_v1')}
-        data = {'rows': rows, 'research': research_rows if research else None,
-                'summary_stats': None, 'median_raw_return_floor': None,
-                'hidden_liquid_debt_count': 0, 'all_fund_count': 0,
-                'breadth_count': len(rows), 'joint_risk_count': len(rows),
-                'lookback_count': len(rows), 'instruments': {},
-                'forward': {'first_receipt_at_ist': None, 'sessions_matured': 0,
-                            'horizon_sessions': 21, 'non_overlapping_matured_windows': 0,
-                            'minimum_windows_for_review': 6,
-                            'available_through': metadata['market_date']}}
-        return JSONResponse({'status': 'available', 'as_of': metadata['market_date'],
-                             'snapshot_id': metadata['snapshot_id'],
-                             'snapshot_sha256': metadata['predictions_sha256'],
-                             'release_version': metadata['model_release_version'],
-                             'qualification': 'release_candidate_prospective_pending',
-                             'source': ['data/refresh/rc_snapshots/2026-12-11/predictions.parquet'],
-                             'definition': DEFINITION, 'data': data},
-                            headers={'Cache-Control': 'no-store'})
+                research_rows[symbol] = {key: modules[key]["prediction"] for key in SHADOW}
+        eligible = [row for row in result if not row["is_fund"] and not row["volatility_warning"]]
+        moves = [row["daily_rms_return"] for row in eligible if row["daily_rms_return"] is not None]
+        floors = [row["raw_return_floor"] for row in eligible if row["raw_return_floor"] is not None]
+        stats = {
+            "median_daily_rms": median(moves) if moves else None,
+            "median_raw_return_floor": median(floors) if floors else None,
+            "severe_floor_count_lt_15pct": sum(value < -.15 for value in floors),
+        }
+        data = {"rows": result, "research": research_rows if research else None,
+                "summary_stats": stats, "median_raw_return_floor": stats["median_raw_return_floor"],
+                "hidden_liquid_debt_count": sum(row["instrument"] == "liquid_debt" for row in result),
+                "all_fund_count": sum(row["is_fund"] is True for row in result),
+                "breadth_count": len(result), "joint_risk_count": sum(
+                    row["daily_rms_return"] is not None and row["raw_return_floor"] is not None for row in result),
+                "lookback_count": len(risk_scores), "instruments": funds,
+                "forward": {"first_receipt_at_ist": None, "sessions_matured": 0,
+                            "horizon_sessions": 21, "non_overlapping_matured_windows": 0,
+                            "minimum_windows_for_review": 6, "available_through": day}}
+        return _rc_envelope(metadata, data, [source(metadata)])
     except (OSError, ValueError, KeyError, DashboardUnavailable):
         return failure()
 
@@ -212,7 +217,7 @@ def six_engines():
 
 @router.get("/risk-forward")
 def risk_forward(request: Request):
-    from api.rc_snapshot import load
+    from api.rc_snapshot import load, source
     try:
         metadata, _, _ = load()
         data = {'summary': {'first_receipt_at_ist': None, 'sessions_matured': 0,
@@ -227,7 +232,7 @@ def risk_forward(request: Request):
                 'qualification': 'release_candidate_prospective_pending'}
         return JSONResponse({'status': 'available', 'as_of': metadata['market_date'],
                              'snapshot_sha256': metadata['predictions_sha256'],
-                             'source': ['data/refresh/rc_snapshots/2026-12-11/run_metadata.json'],
+                             'source': [source(metadata, 'run_metadata.json')],
                              'definition': DEFINITION, 'data': data},
                             headers={'Cache-Control': 'no-store'})
     except (OSError, ValueError, KeyError):
@@ -253,19 +258,19 @@ def risk_forward(request: Request):
 @router.get("/search-index")
 def search_index(request: Request):
     """Search all published listings without transferring ranking histories or risk scores."""
-    from api.rc_snapshot import load, ranking_rows
+    from api.rc_snapshot import source
     try:
-        metadata, _, _ = load()
-        store = _store(request)
-        context = {r['symbol']: r for r in current_ranking(store, 'full')[1]} if store.verified()['as_of'] == metadata['market_date'] else {}
-        rows = ranking_rows('full', context)
-        data = [{**{k: r.get(k) for k in ('symbol', 'name', 'liquid', 'close', 'quintile')},
-                 'instrument': None, 'has_warning': False} for r in rows]
-        return JSONResponse({'status': 'available', 'as_of': metadata['market_date'],
-                             'snapshot_sha256': metadata['predictions_sha256'],
-                             'qualification': 'release_candidate_prospective_pending',
-                             'source': ['data/refresh/rc_snapshots/2026-12-11/predictions.parquet'],
-                             'definition': DEFINITION, 'data': data})
+        metadata, day, store, same_day, rows, _, _, snapshot = _rc_context(request, "full")
+        funds = verified_instruments(store.verified(), day)[1][0] if same_day else {}
+        warnings = ANOMALIES.get(day, {})
+        data = [
+            {"symbol": symbol, "name": rows[symbol].get("name"),
+             "liquid": bool(entry.liquid), "close": rows[symbol].get("close"),
+             "quintile": rows[symbol].get("quintile", 0),
+             "instrument": funds.get(symbol), "has_warning": symbol in warnings}
+            for symbol, entry in snapshot[2].iterrows()
+        ]
+        return _rc_envelope(metadata, data, [source(metadata)])
     except (OSError, ValueError, KeyError, DashboardUnavailable):
         return failure()
 
@@ -332,39 +337,113 @@ def stock_predictions(rank, manifest, day, features, index, unavailable):
     }
 
 
+_RC_ENGINE_MAPPING = {
+    "pairwise_risk_ranking": "overall_volatility_v1",
+    "volatility_yz": "overnight_volatility_v1",
+    "liquidity_regime": "liquidity_risk_v1",
+    "delivery_churn": "settlement_delivery_v1",
+    "raw_downside_floor": "downside_floor_v1",
+    "return_ranking": "return_ranking_v1",
+}
+
+
+def _volume_alert(ratio, probability):
+    if ratio is None or probability is None:
+        return None
+    return ratio >= 2 and probability < .5
+
+
+def _rc_modules(item, row, feature):
+    modules = {}
+    for alias, engine in _RC_ENGINE_MAPPING.items():
+        entry = item["engines"][engine]
+        modules[alias] = {
+            "status": entry["status"],
+            "reason": None if entry["value"] is not None else "No eligible saved score for this listing.",
+            "prediction": entry["value"],
+            "baselines": {},
+            "threshold": entry["event_threshold_pct"],
+            "horizon_sessions": entry["horizon_sessions"],
+            "breakout_watch": None,
+            "unit": entry["unit"],
+            "artifact_sha256": entry["artifact_sha256"],
+        }
+    vol60 = number(row.get("vol_60d"))
+    if vol60 is not None:
+        modules["pairwise_risk_ranking"]["baselines"]["vol60"] = vol60 / (252 ** .5)
+    ratio = feature.get("vol_ratio_20d")
+    delivery = modules["delivery_churn"]
+    delivery["breakout_watch"] = _volume_alert(ratio, delivery["prediction"])
+    return modules
+
+
+def _rc_envelope(metadata, data, sources):
+    return JSONResponse(
+        {
+            "status": "available",
+            "as_of": metadata["market_date"],
+            "snapshot_id": metadata["snapshot_id"],
+            "snapshot_sha256": metadata["predictions_sha256"],
+            "release_version": metadata["model_release_version"],
+            "qualification": "release_candidate_prospective_pending",
+            "current_receipt_sha256": None,
+            "source": sources,
+            "definition": DEFINITION,
+            "data": data,
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def _rc_ownership_and_extras(row, features, symbol, warning):
+    ownership = {key: number(row.get(key)) for key in ("promoter_pct", "fii_pct")}
+    feature = features.get(symbol, {})
+    dii = feature.get("dii_pct")
+    institutional = feature.get("institutional_pct")
+    if dii is None and institutional is not None and ownership["fii_pct"] is not None:
+        delta = institutional - ownership["fii_pct"]
+        dii = delta if 0 <= delta <= 100 else None
+    ownership["dii_pct"] = dii
+    parts = list(ownership.values())
+    ownership["other_pct"] = (
+        max(0, 100 - sum(parts))
+        if all(p is not None and 0 <= p <= 100 for p in parts) and sum(parts) <= 100.01
+        else None
+    )
+    for key in OWNERSHIP_DELTAS:
+        ownership[key] = feature.get(key)
+    split_sensitive = (
+        "ret_1d", "ret_5d", "ret_10d", "ret_126d",
+        "excess_ret_market_1d", "excess_ret_market_21d",
+        "risk_momentum_21", "risk_momentum_63",
+        "rsi_14", "macd_pct", "atr_pct", "hl_spread",
+        "dist_ma20", "dist_ma50", "dist_ma200", "proximity_high_252",
+    )
+    extras = {
+        key: None if (warning and key in split_sensitive) else feature.get(key)
+        for key in STOCK_EXTRAS
+    }
+    return ownership, extras
+
+
 @router.get("/stocks/{symbol}/predictions")
 def predictions(request: Request, symbol: str):
-    from api.rc_snapshot import load, prediction
+    from api.rc_snapshot import prediction, source
     try:
-        item = prediction(symbol)
+        metadata, day, _, _, rows, _, features, snapshot = _rc_context(request, "full")
+        item = prediction(symbol, snapshot)
         if item is None:
-            return JSONResponse({'reason': 'Unknown symbol'}, status_code=404)
-        mapping = {'pairwise_risk_ranking': 'overall_volatility_v1',
-                   'volatility_yz': 'overnight_volatility_v1',
-                   'liquidity_regime': 'liquidity_risk_v1',
-                   'delivery_churn': 'settlement_delivery_v1',
-                   'raw_downside_floor': 'downside_floor_v1',
-                   'return_ranking': 'return_ranking_v1'}
-        modules = {}
-        for alias, engine in mapping.items():
-            entry = item['engines'][engine]
-            modules[alias] = {'status': entry['status'], 'reason': None if entry['value'] is not None else 'No eligible saved score for this listing.',
-                              'prediction': entry['value'], 'baselines': {}, 'threshold': None,
-                              'horizon_sessions': entry['horizon_sessions'], 'breakout_watch': None,
-                              'unit': entry['unit'], 'artifact_sha256': entry['artifact_sha256']}
-        rank = item['ranking']['full_rank']
-        total = load()[0]['engine_eligibility']['return_ranking_v1']
-        data = {'symbol': item['symbol'], 'modules': modules, 'engines': item['engines'],
-                'agreement': None, 'ownership': {'promoter_pct': None, 'fii_pct': None, 'dii_pct': None, 'other_pct': None},
-                'extras': {}, 'volatility_warning': None, 'anomaly_date': None,
-                'rank': None if rank is None else {'rank': rank, 'size': total,
-                    'quintile': min(5, 1 + (rank - 1) * 5 // total),
-                    'percentile': 100 * (total - rank) / max(total - 1, 1)}}
-        return JSONResponse({'status': 'available', 'as_of': item['market_date'],
-                             'snapshot_id': item['snapshot_id'], 'release_version': item['release_version'],
-                             'qualification': item['qualification'], 'data': data},
-                            headers={'Cache-Control': 'no-store'})
-    except (OSError, ValueError, KeyError):
+            return JSONResponse({"reason": "Unknown symbol"}, status_code=404)
+        symbol = item["symbol"]
+        row = rows[symbol]
+        warning = ANOMALIES.get(day, {}).get(symbol)
+        ownership, extras = _rc_ownership_and_extras(row, features, symbol, warning)
+        rank = {k: row[k] for k in ("rank", "size", "quintile", "percentile")} if row.get("rank") is not None else None
+        data = {"symbol": symbol, "modules": _rc_modules(item, row, features.get(symbol, {})), "engines": item["engines"],
+                "agreement": None, "ownership": ownership, "extras": extras,
+                "volatility_warning": warning, "anomaly_date": warning["date"] if warning else None, "rank": rank}
+        return _rc_envelope(metadata, data, [source(metadata)])
+    except (OSError, ValueError, KeyError, DashboardUnavailable):
         return failure()
 
     try:
@@ -381,67 +460,125 @@ def predictions(request: Request, symbol: str):
         return failure()
 
 
+def _rc_context(request, cohort):
+    from api.rc_snapshot import load, market_context, ranking_rows
+    snapshot = load()
+    metadata, _, frame = snapshot
+    day = metadata["market_date"]
+    store = _store(request)
+    manifest = store.verified()
+    same_day = manifest["as_of"] == day
+    descriptive_fields = (
+        "name", "close", "close_date", "ret_21d", "ret_63d", "vol_20d", "vol_60d",
+        "delivery_pct", "turnover_value", "promoter_pct", "fii_pct",
+        "turnover_percentile", "ret_21d_percentile", "ret_63d_percentile", "vol_20d_percentile",
+        "vol_60d_percentile", "delivery_pct_percentile", "promoter_pct_percentile", "fii_pct_percentile",
+    )
+    descriptions = {
+        row["symbol"]: {key: row.get(key) for key in descriptive_fields}
+        for row in current_ranking(store, "full")[1]
+    } if same_day else {}
+    quotes = market_context(day, descriptions)
+    features = accepted_features(ROOT, manifest, day) if same_day else {}
+    full_rows = {symbol: quotes.get(symbol, {}) for symbol in frame.index}
+    full_rows.update({r["symbol"]: r for r in ranking_rows("full", descriptions, snapshot)})
+    if cohort == "full":
+        selected_rows = full_rows
+    else:
+        selected_rows = {symbol: quotes.get(symbol, {}) for symbol in frame.index[frame.liquid]}
+        selected_rows.update({r["symbol"]: r for r in ranking_rows(cohort, descriptions, snapshot)})
+    return metadata, day, store, same_day, full_rows, selected_rows, features, snapshot
+
+
+def _rc_stock_entry(day, store, full_rows, selected_rows, features, symbol, cohort, item):
+    from api.rc_snapshot import price_history
+    scope = cohort if symbol in selected_rows else "full"
+    row = selected_rows.get(symbol) or full_rows.get(symbol, {})
+    warning = ANOMALIES.get(day, {}).get(symbol)
+    ownership, extras = _rc_ownership_and_extras(row, features, symbol, warning)
+    archive_prices, _ = store.series(symbol, scope)
+    prices = [p for p in archive_prices if p["date"] <= day] or price_history(symbol, day)
+    rank = {key: row[key] for key in ("rank", "size", "quintile", "percentile")} if row.get("rank") is not None else None
+    history = [{"date": day, **rank}] if rank else []
+    entry = {
+        "symbol": symbol,
+        "modules": _rc_modules(item, row, features.get(symbol, {})),
+        "engines": item["engines"],
+        "agreement": None,
+        "beta_60": None if warning else features.get(symbol, {}).get("beta_60"),
+        "beta_reason": warning["reason"] if warning else None,
+        "ownership": ownership,
+        "extras": extras,
+        "volatility_warning": warning,
+        "anomaly_date": warning["date"] if warning else None,
+        "rank": rank,
+        "name": row.get("name"),
+        "close": row.get("close"),
+        "cohort": scope,
+    }
+    return entry, row, prices, history, warning
+
+
 @router.get("/compare")
 def compare_stocks(request: Request, symbols: str, cohort: Cohort = "full"):
+    from api.rc_snapshot import prediction, source
     names = list(dict.fromkeys(x.strip().upper() for x in symbols.split(",") if x.strip()))
     if not 1 <= len(names) <= 4 or any(not re.fullmatch(r"[A-Z0-9&._-]{1,32}", x) for x in names):
         return JSONResponse({"reason": "Provide one to four unique stock symbols."}, status_code=422)
     try:
-        store, manifest, day, sha, folder = loader(request)
-        full = {r["symbol"]: r for r in current_ranking(store, "full")[1] if r["symbol"] in names}
-        selected = {r["symbol"]: r for r in current_ranking(store, cohort)[1] if r["symbol"] in full}
-        if set(names) != set(full):
+        metadata, day, store, _, full_rows, selected_rows, features, snapshot = _rc_context(request, cohort)
+        items = {symbol: prediction(symbol, snapshot) for symbol in names}
+        if any(v is None for v in items.values()):
             return JSONResponse({"reason": "Unknown stock symbol."}, status_code=404)
-        receipt_hash, (index, unavailable) = verified_predictions(folder, day, sha)
-        features = accepted_features(ROOT, manifest, day)
         output = []
         for symbol in names:
-            scope = cohort if symbol in selected else "full"
-            row = selected.get(symbol, full[symbol])
-            data = stock_predictions(row, manifest, day, features, index, unavailable)
-            prices, history = store.series(symbol, scope)
-            when = data["anomaly_date"]
+            entry, row, prices, history, warning = _rc_stock_entry(
+                day, store, full_rows, selected_rows, features, symbol, cohort, items[symbol]
+            )
             output.append({
-                **data, "name": row.get("name"), "close": row.get("close"), "cohort": scope,
+                **entry,
+                "activity": {
+                    "ret_21d": None if warning else row.get("ret_21d"),
+                    "ret_63d": None if warning else row.get("ret_63d"),
+                    "vol_20d": None if warning else row.get("vol_20d"),
+                    "turnover_value": row.get("turnover_value"),
+                    "volume_ratio": features.get(symbol, {}).get("vol_ratio_20d"),
+                },
                 "normalized_prices": normalize_prices(prices),
-                "rank_history": [point for point in history if not when or point["date"] < when],
-                "peers": {k: v for k, v in row.items() if k.endswith("_percentile")
-                          and not (when and k.startswith(("vol_", "ret_")))},
+                "rank_history": [point for point in history if not warning or point["date"] < warning["date"]],
+                "peers": {
+                    k: v for k, v in row.items()
+                    if k.endswith("_percentile") and not (warning and k.startswith(("vol_", "ret_")))
+                },
             })
-        assert_snapshot(store, day, sha)
-        return response(day, output, ["Accepted risk receipt and stock history"], snapshot_sha256=sha,
-                        current_receipt_sha256=receipt_hash)
+        return _rc_envelope(metadata, output, [source(metadata)])
     except (OSError, ValueError, KeyError, TypeError, StopIteration, DashboardUnavailable):
         return failure()
 
 
 @router.get("/watchlist-analytics")
 def watchlist_analytics(request: Request, symbols: str, cohort: Cohort = "full", points: int = 260):
+    from api.rc_snapshot import prediction, source
     names = list(dict.fromkeys(x.strip().upper() for x in symbols.split(",") if x.strip()))
     if not 1 <= len(names) <= 100 or any(not re.fullmatch(r"[A-Z0-9&._-]{1,32}", x) for x in names):
         return JSONResponse({"reason": "Provide one to one hundred valid stock symbols."}, status_code=422)
     points = max(1, min(points, 800))
     try:
-        store, manifest, day, sha, folder = loader(request)
-        full = {r["symbol"]: r for r in current_ranking(store, "full")[1] if r["symbol"] in names}
-        selected = {r["symbol"]: r for r in current_ranking(store, cohort)[1] if r["symbol"] in full}
-        receipt_hash, (index, unavailable) = verified_predictions(folder, day, sha)
-        features = accepted_features(ROOT, manifest, day)
+        metadata, day, store, _, full_rows, selected_rows, features, snapshot = _rc_context(request, cohort)
+        volatility = snapshot[2]["overall_volatility"].rank(method="min", pct=True) * 100
         items = []
         missing = []
         for symbol in names:
-            if symbol not in full:
+            item = prediction(symbol, snapshot)
+            if item is None:
                 missing.append(symbol)
                 continue
-            scope = cohort if symbol in selected else "full"
-            row = selected.get(symbol, full[symbol])
-            data = stock_predictions(row, manifest, day, features, index, unavailable)
-            prices, history = store.series(symbol, scope)
+            entry, row, prices, history, _ = _rc_stock_entry(
+                day, store, full_rows, selected_rows, features, symbol, cohort, item
+            )
             items.append({
-                **data,
-                "name": row.get("name"),
-                "close": row.get("close"),
-                "cohort": scope,
+                **entry,
+                "volatility_percentile": number(volatility.get(symbol)),
                 "ranked_summary": {
                     k: row.get(k)
                     for k in (
@@ -452,13 +589,10 @@ def watchlist_analytics(request: Request, symbols: str, cohort: Cohort = "full",
                 "prices": prices[-points:],
                 "rank_history": history,
             })
-        assert_snapshot(store, day, sha)
-        return response(
-            day,
+        return _rc_envelope(
+            metadata,
             {"items": items, "missing": missing},
-            ["Accepted risk receipt and stock history"],
-            snapshot_sha256=sha,
-            current_receipt_sha256=receipt_hash,
+            [source(metadata)],
         )
     except (OSError, ValueError, KeyError, TypeError, StopIteration, DashboardUnavailable):
         return failure()
@@ -466,55 +600,62 @@ def watchlist_analytics(request: Request, symbols: str, cohort: Cohort = "full",
 
 @router.get("/market-pulse")
 def market_pulse(request: Request, cohort: Cohort = "full"):
+    from api.rc_snapshot import source, value
     try:
-        store, manifest, day, sha, folder = loader(request)
-        features = accepted_features(ROOT, manifest, day)
-        ranks = current_ranking(store, cohort)[1]
-        _, (funds, _) = verified_instruments(manifest, day)
-        receipt_hash, (index, unavailable) = verified_predictions(folder, day, sha)
+        metadata, day, store, same_day, _, ranks, features, snapshot = _rc_context(request, cohort)
+        manifest = store.verified()
+        frame = snapshot[2]
+        funds = verified_instruments(manifest, day)[1][0] if same_day else {}
         rows = []
-        for rank in ranks:
-            symbol = rank["symbol"]
-            if symbol in funds:
+        for symbol, rank in ranks.items():
+            if symbol in funds or rank.get("rank") is None:
                 continue
-            bundle, _ = prediction_rows(symbol, day, index, unavailable)
+            swings = value(frame.loc[symbol], "overall_volatility") if symbol in frame.index else None
             anomaly = ANOMALIES.get(day, {}).get(symbol)
-            swings = bundle["pairwise_risk_ranking"]["prediction"]
             recent = number(rank.get("vol_20d"))
+            volume_ratio = features.get(symbol, {}).get("vol_ratio_20d")
+            delivery = value(frame.loc[symbol], "settlement_delivery") if symbol in frame.index else None
             rows.append({
-                "symbol": symbol, "name": rank.get("name"), "close": rank.get("close"), "quintile": rank.get("quintile") if not anomaly else None,
+                "symbol": symbol, "name": rank.get("name"), "close": rank.get("close"),
+                "quintile": rank.get("quintile") if not anomaly else None,
                 "rank_change": None if anomaly else number(rank.get("rank_change")),
                 "ret_21d": None if anomaly else number(rank.get("ret_21d")),
                 "ret_63d": None if anomaly else number(rank.get("ret_63d")),
                 "volatility_delta": swings - recent / (252 ** .5) if swings is not None and recent is not None else None,
-                "volume_ratio": index["delivery_churn"][1].get(symbol, {}).get("volume_ratio") if "delivery_churn" in index else None,
-                "breakout": bundle["delivery_churn"]["breakout_watch"],
+                "volume_ratio": None if anomaly else volume_ratio,
+                "breakout": not anomaly and _volume_alert(volume_ratio, delivery),
             })
         def movers(key, direction, positive_only=False, selected=rows):
             valid = [r for r in selected if r[key] is not None and
                      (not positive_only or r[key] * direction > 0)]
             return [{"symbol": r["symbol"], "name": r["name"], "value": r[key]} for r in
                     sorted(valid, key=lambda r: (-direction*r[key], r["symbol"]))[:8]]
+        leaders = sorted(
+            (r for r in ranks.values() if r.get("rank") is not None and r["symbol"] not in funds
+             and not ANOMALIES.get(day, {}).get(r["symbol"])),
+            key=lambda r: r["rank"],
+        )[:8]
         data = {"macro": market_metrics(ROOT, manifest, day, features), "movers": {
+            "rank_leaders": [{"symbol": r["symbol"], "name": r["name"], "value": r["rank"]} for r in leaders],
             "rank_up": movers("rank_change", 1, True), "rank_down": movers("rank_change", -1, True),
             "momentum_up": movers("ret_21d", 1, True), "momentum_down": movers("ret_21d", -1, True),
             "momentum3_up": movers("ret_63d", 1, True), "momentum3_down": movers("ret_63d", -1, True),
             "heating": movers("volatility_delta", 1, True), "cooling": movers("volatility_delta", -1, True),
             "volume": movers("volume_ratio", 1, selected=[r for r in rows if r["breakout"]]),
         }}
-        assert_snapshot(store, day, sha)
-        return response(day, data, ["Accepted market features and risk receipt"], snapshot_sha256=sha,
-                        current_receipt_sha256=receipt_hash)
+        return _rc_envelope(metadata, data, [source(metadata)])
     except (OSError, ValueError, KeyError, TypeError, StopIteration, DashboardUnavailable):
         return failure()
 
 
 @router.get("/benchmark/nifty50")
 def benchmark_nifty50(request: Request):
+    from api.rc_snapshot import load, source
     try:
+        metadata, _, _ = load()
         store, manifest, day, sha, _ = loader(request)
-        series = market_series(ROOT, manifest, day)
+        series = market_series(ROOT, manifest, min(day, metadata["market_date"]))
         assert_snapshot(store, day, sha)
-        return response(day, {"series": series}, ["Accepted index history"], snapshot_sha256=sha)
+        return _rc_envelope(metadata, {"series": series}, ["Accepted index history"])
     except (OSError, ValueError, KeyError, TypeError, StopIteration, DashboardUnavailable):
         return failure()

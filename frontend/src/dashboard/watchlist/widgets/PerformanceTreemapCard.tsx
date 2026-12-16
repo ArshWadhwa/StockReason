@@ -19,7 +19,6 @@ function tileBackground(ret: number | null): { bg: string; fg: string } {
 
 type Props = {
   entries: WatchlistEntry[]
-  exposure: PortfolioExposure
   posValueBySymbol: Map<string, PortfolioExposure['positions'][number]>
   asOf: string | null
   selectedSymbol: string | null
@@ -31,7 +30,6 @@ type Props = {
 
 export function PerformanceTreemapCard({
   entries,
-  exposure,
   posValueBySymbol,
   asOf,
   selectedSymbol,
@@ -40,17 +38,19 @@ export function PerformanceTreemapCard({
   onChangePeriod,
   riskFilter = 'all',
 }: Props) {
-  const [treemapMode, setTreemapMode] = useState<'equal' | 'capital'>('equal')
+  const [mode, setTreemapMode] = useState<'equal' | 'capital'>('equal')
+  const hasSized = entries.some((e) => posValueBySymbol.has(e.holding.symbol))
+  const treemapMode = hasSized ? mode : 'equal'
   const [hoveredTile, setHoveredTile] = useState<string | null>(null)
 
   const treemapTiles = useMemo(() => {
     const items = entries.map((e) => {
       const pos = posValueBySymbol.get(e.holding.symbol)
-      const weight = treemapMode === 'capital' && exposure.sizedCount > 0 ? pos?.value ?? 0 : 1
+      const weight = treemapMode === 'capital' ? pos?.value ?? 0 : 1
       return { symbol: e.holding.symbol, weight }
     })
     return computeTreemapTiles(items)
-  }, [entries, treemapMode, exposure.sizedCount, posValueBySymbol])
+  }, [entries, treemapMode, posValueBySymbol])
 
   return (
     <article className="wl-card wl-col-6" aria-label="Watchlist Performance">
@@ -72,7 +72,7 @@ export function PerformanceTreemapCard({
                 </button>
               ))}
             </div>
-            {exposure.sizedCount > 0 && (
+            {hasSized && (
               <div className="wl-seg" role="tablist" aria-label="Tile weighting">
                 <button
                   type="button"
@@ -143,7 +143,7 @@ export function PerformanceTreemapCard({
             </span>
           )}
           Trailing {period} trading {period === 1 ? 'session' : 'sessions'} ·{' '}
-          {treemapMode === 'capital' && exposure.sizedCount > 0 ? 'Area weighted by configured capital' : 'Equal tile area'}
+          {treemapMode === 'capital' ? 'Area weighted by configured capital' : 'Equal tile area'}
         </span>
         {hoveredTile && (
           <strong className="wl-num">

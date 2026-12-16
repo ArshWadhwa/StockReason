@@ -272,6 +272,41 @@
   align-items: stretch;
 }
 
+.st-forecast-section {
+  display: grid;
+  gap: 12px;
+}
+
+.st-forecast-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.st-forecast-heading h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.st-forecast-heading span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.st-card-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.st-card-group > .st-card {
+  flex: 1 1 calc((100% - 32px) / 3);
+  box-sizing: border-box;
+}
+
 .st-span-12 { grid-column: span 12; }
 .st-span-8 { grid-column: span 8; }
 .st-span-7 { grid-column: span 7; }
@@ -853,6 +888,7 @@
 
 /* ---------- Responsive Breakpoints ---------- */
 @media (max-width: 1240px) {
+  .st-card-group > .st-card { flex-basis: calc((100% - 16px) / 2); }
   .st-span-8 { grid-column: span 12; }
   .st-span-4.st-stack-col {
     grid-column: span 12;
@@ -883,6 +919,7 @@
 }
 
 @media (max-width: 640px) {
+  .st-card-group > .st-card { flex-basis: 100%; }
   .st-terminal-page {
     overflow-x: clip;
   }

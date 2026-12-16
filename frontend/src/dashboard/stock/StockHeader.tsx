@@ -6,7 +6,7 @@ import type { Row } from '../selectors'
 
 type Props = {
   symbol: string
-  row: Row
+  row: Pick<Row, 'name' | 'liquid' | 'is_fund' | 'close' | 'close_date' | 'ret_21d'>
   outside: boolean
   quarantined: boolean
   isWatched: boolean
@@ -94,7 +94,7 @@ export function StockHeader({
           </button>
           <button type="button" className="st-action-btn" onClick={onSearch}>
             <Search size={14} />
-            Open stock
+            Search stocks
           </button>
         </div>
       </div>

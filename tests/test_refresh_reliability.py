@@ -80,3 +80,31 @@ def test_same_provider_date_after_weekday_cutoff(tmp_path):
     monday = datetime(2026, 12, 14, 17, tzinfo=UTC)
     assert local_refresh_status(tmp_path, MANIFEST, monday - timedelta(minutes=1))['status'] == 'fresh'
     assert local_refresh_status(tmp_path, MANIFEST, monday)['status'] == 'stale'
+
+
+def test_refresh_hold_skips_upstream_and_expires(tmp_path):
+    from scripts.refresh.hold import active_hold
+
+    config = tmp_path / 'config'
+    config.mkdir()
+    expires = datetime.now(UTC) + timedelta(days=7)
+    (config / 'refresh_hold.json').write_text(json.dumps({
+        'as_of': MANIFEST['as_of'],
+        'bundle': 'data/refresh/accepted/saved/dashboard',
+        'until': expires.isoformat(),
+    }))
+
+    class NoUpstream:
+        def discover(self):
+            raise AssertionError('The refresh hold must skip upstream discovery.')
+
+    for report in (
+        refresh_scores.run(tmp_path, NoUpstream()),
+        refresh_scores.refresh_pipeline(tmp_path, NoUpstream()),
+    ):
+        assert report['status'] == 'paused'
+        assert report['rankings_as_of'] == MANIFEST['as_of']
+        assert report['added_sessions'] == 0
+    assert local_refresh_status(tmp_path, MANIFEST)['paused_until'] == expires.isoformat()
+    assert active_hold(tmp_path, expires - timedelta(seconds=1)) is not None
+    assert active_hold(tmp_path, expires) is None

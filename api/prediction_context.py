@@ -33,7 +33,7 @@ STOCK_EXTRAS = (
     "risk_momentum_21", "risk_momentum_63",
     "rsi_14", "macd_pct", "atr_pct", "hl_spread",
     "dist_ma20", "dist_ma50", "dist_ma200", "proximity_high_252",
-    "amihud_illiquidity", "abnormal_delivery_ratio", "delivery_pct_spread", "turnover_ratio_20d",
+    "amihud_illiquidity", "abnormal_delivery_ratio", "delivery_pct_spread", "turnover_ratio_20d", "vol_ratio_20d",
     "is_trading_resumption", "is_prolonged_suspension",
     "promoter_change_yoy", "institutional_change_qoq", "public_pct", "public_change_qoq", "smart_money_delta",
 )

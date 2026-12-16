@@ -3,6 +3,8 @@ from datetime import UTC, date, datetime, timedelta
 import json
 from zoneinfo import ZoneInfo
 
+from scripts.refresh.hold import active_hold
+
 STATES = {'published', 'no_new_session', 'blocked', 'validation_blocked', 'awaiting_feature_parity',
           'staged_pending_validation', 'new_session_available', 'refresh_started'}
 IST = ZoneInfo('Asia/Kolkata')
@@ -84,5 +86,9 @@ def local_refresh_status(root, manifest, now=None):
         status = 'stale'
     elif status == 'unavailable':
         warning = 'The latest completed session could not be confirmed.'
+    if hold := active_hold(root, now):
+        return dict(status='paused', warning=None, sessions_behind=None, last_completed_session=upstream,
+                    last_successful_refresh=refresh.get('last_successful_refresh'), attempts=history[:8],
+                    paused_until=hold.until.isoformat())
     return dict(status=status, warning=warning, sessions_behind=gap, last_completed_session=upstream,
                 last_successful_refresh=refresh.get('last_successful_refresh'), attempts=history[:8])

@@ -18,7 +18,7 @@ export function PositionSimulatorCard({
   rawInput,
   setRawInput,
 }: {
-  row: Row
+  row: Pick<Row, 'close' | 'volatility_warning' | 'daily_rms_return' | 'raw_return_floor'>
   mode: 'Amount' | 'Shares'
   setMode: (m: 'Amount' | 'Shares') => void
   rawInput: string

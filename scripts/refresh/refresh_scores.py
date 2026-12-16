@@ -18,6 +18,7 @@ sys.path.insert(0,str(ROOT))
 from scripts.refresh.sources import PublicSources, SourceError, market_paths
 
 from scripts.refresh.validation import compare_stage
+from scripts.refresh.hold import active_hold
 
 TAPE = 'results/dataset_experiments/baseline_scores.parquet'
 
@@ -38,6 +39,8 @@ def latest_score(root, frozen=False):
 
 
 def run(root, source, *, download=False):
+    if hold := active_hold(root):
+        return hold.report()
     started=datetime.now(UTC)
     run_id=started.strftime('%Y%m%dT%H%M%SZ')+'-'+uuid4().hex[:8]
     log=root/'logs/refresh'/f'{run_id}.json'
@@ -103,6 +106,8 @@ def refresh_pipeline(root, source):
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / 'refresh.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if hold := active_hold(root):
+            return hold.report()
         def event(status, reason=None):
             now = datetime.now(UTC)
             report = dict(status=status, reason=reason, ended_at=now.isoformat(), added_sessions=0)

@@ -9,13 +9,14 @@ type Props = {
 }
 
 export function RankMovementCard({ entries, selectedSymbol, onSelectSymbol }: Props) {
-  const [rankFilter, setRankFilter] = useState<'all' | 'gainers' | 'decliners' | 'selected'>('all')
+  const [filter, setRankFilter] = useState<'all' | 'gainers' | 'decliners' | 'selected'>('all')
+  const rankFilter = filter === 'selected' && !selectedSymbol ? 'all' : filter
 
   const rankTrajectories = useMemo(() => {
     const list = entries
       .map((e) => {
         const hist = (e.analytics?.rank_history ?? []).slice(-12)
-        if (hist.length < 2 || e.row?.volatility_warning) return null
+        if (hist.length < 2 || e.row?.volatility_warning || e.analytics?.volatility_warning) return null
         const first = hist[0]
         const last = hist[hist.length - 1]
         const delta = first.rank - last.rank
@@ -29,6 +30,10 @@ export function RankMovementCard({ entries, selectedSymbol, onSelectSymbol }: Pr
     return list.slice(0, 10)
   }, [entries, rankFilter, selectedSymbol])
 
+  if (!entries.some(({ row, analytics }) =>
+    !row?.volatility_warning && !analytics?.volatility_warning && (analytics?.rank_history.length ?? 0) >= 2
+  )) return null
+
   return (
     <article className="wl-card wl-card--mint wl-col-6" aria-label="Rank Movement">
       <WatchlistHeading
@@ -37,7 +42,7 @@ export function RankMovementCard({ entries, selectedSymbol, onSelectSymbol }: Pr
         right={
           <div className="wl-seg" role="tablist" aria-label="Rank trajectory filter">
             {(['all', 'gainers', 'decliners', 'selected'] as const).map((f) => (
-              <button key={f} type="button" role="tab" aria-selected={rankFilter === f} onClick={() => setRankFilter(f)}>
+              <button key={f} type="button" role="tab" aria-selected={rankFilter === f} disabled={f === 'selected' && !selectedSymbol} onClick={() => setRankFilter(f)}>
                 {f === 'all' ? 'All' : f === 'gainers' ? 'Gainers' : f === 'decliners' ? 'Decliners' : 'Selected'}
               </button>
             ))}
@@ -45,7 +50,7 @@ export function RankMovementCard({ entries, selectedSymbol, onSelectSymbol }: Pr
         }
       />
       {rankTrajectories.length === 0 ? (
-        <div className="wl-meta-note">No eligible saved rank trajectories for the current selection.</div>
+        <p className="wl-meta-note">No rank movements match this filter.</p>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {rankTrajectories.map((item) => {

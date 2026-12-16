@@ -9,19 +9,19 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { importPersonalWatchlist, usePersonal, seedWatch, setHolding, toggleCompare, toggleWatch, type Holding } from './personalStore'
+import { clearWatch, importPersonalWatchlist, usePersonal, seedWatch, setHolding, toggleCompare, toggleWatch, type Holding } from './personalStore'
 import { useRows } from './useRows'
 import { useData } from './client'
 import { saved, save } from './preferences'
 import { cleanName, dailyMove, priceInr, signed, valid } from './format'
 import { Link } from './ui'
 import { stockPath, useDashboard } from './context'
-import { State } from './shared'
+import { Modal, State } from './shared'
 import { useWatchlistData } from './watchlist/useWatchlistData'
 import { OverviewWorkspace, type RiskFilter } from './watchlist/OverviewWorkspace'
 import { RiskAnalysisWorkspace } from './watchlist/RiskAnalysisWorkspace'
 import { PositionsWorkspace } from './watchlist/PositionsWorkspace'
-import type { PeriodSessions } from './watchlist/watchlistMetrics'
+import { watchedRisk, watchlistRegime, type PeriodSessions } from './watchlist/watchlistMetrics'
 import './watchlist/watchlist.css'
 
 export const ONBOARD_KEY = 'stockreason.onboarded.v1'
@@ -36,7 +36,8 @@ function readTabFromUrl(): WorkspaceTab {
 export function OnboardingCard({ onDone }: { onDone: () => void }) {
   const [query, setQuery] = useState('')
   const { watch } = usePersonal()
-  const { rows } = useRows()
+  const index = useData<{ symbol: string; name: string | null; liquid: boolean }[]>('/search-index')
+  const rows = index.value?.data
   const watched = new Set(watch.map((x) => x.symbol))
   const term = query.trim().toLowerCase()
   const matches = term
@@ -94,11 +95,9 @@ export function OnboardingCard({ onDone }: { onDone: () => void }) {
           >
             Load 6 large-cap starters
           </button>
-          {watch.length > 0 && (
-            <button type="button" className="wl-btn-secondary" onClick={finish}>
-              Continue to workspace ({watch.length}) →
-            </button>
-          )}
+          <button type="button" className="wl-btn-secondary" onClick={finish}>
+            Continue to My Stocks
+          </button>
         </div>
         {matches.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -180,8 +179,8 @@ function AddStockModal({
           }}
         />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto' }}>
-          {hits.length === 0 ? (
-            <span className="wl-meta-note">No matching stocks not already in your watchlist.</span>
+          {!index.value ? <State request={index} /> : hits.length === 0 ? (
+            <span className="wl-meta-note">No matching stocks available to add.</span>
           ) : (
             hits.map((h) => (
               <button
@@ -227,10 +226,11 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
 
   const [onboarding, setOnboarding] = useState(() => !preview && watch.length === 0 && saved(ONBOARD_KEY) !== '1')
   const [tab, setTab] = useState<WorkspaceTab>(readTabFromUrl)
-  const selectedSymbol = watch[0]?.symbol ?? null
+  const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null)
   const [riskFilter, setRiskFilter] = useState<RiskFilter>('all')
   const [period, setPeriod] = useState<PeriodSessions>(21)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
   const [showHelpNote, setShowHelpNote] = useState(false)
   const [undoItem, setUndoItem] = useState<Holding | null>(null)
@@ -285,19 +285,22 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
     navigate(url.pathname + url.search)
   }
 
-  const activeSelected = useMemo(() => {
-    if (selectedSymbol && watch.some((w) => w.symbol === selectedSymbol)) return selectedSymbol
-    return watch[0]?.symbol ?? null
-  }, [selectedSymbol, watch])
-
-  const selectedEntry = useMemo(
-    () => entries.find((e) => e.holding.symbol === activeSelected) ?? null,
-    [entries, activeSelected],
-  )
+  const selectedEntry = entries.find((e) => e.holding.symbol === selectedSymbol)
+  const activeSelected = selectedEntry?.holding.symbol ?? null
+  const selectedRisk = watchedRisk(selectedEntry?.row, selectedEntry?.analytics)
+  const selectStock = (symbol: string) => {
+    const entry = entries.find((item) => item.holding.symbol === symbol)
+    if (entry && riskFilter !== 'all' && watchlistRegime(entry.row, entry.analytics) !== riskFilter) {
+      setRiskFilter('all')
+    }
+    setSelectedSymbol((current) => current === symbol ? null : symbol)
+  }
 
   const handleRemove = (symbol: string) => {
     const existing = watch.find((w) => w.symbol === symbol) ?? null
     toggleWatch(symbol)
+    if (activeSelected === symbol) setSelectedSymbol(null)
+    if (watch.length === 1) save(ONBOARD_KEY, '1')
     setUndoItem(existing)
   }
 
@@ -364,42 +367,6 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
 
   if (onboarding) return <OnboardingCard onDone={() => setOnboarding(false)} />
 
-  if (watch.length === 0) {
-    return (
-      <div className="wl-root">
-        <header className="wl-header">
-          <div className="wl-header-left">
-            <h1 className="wl-title">My Stocks</h1>
-            <p className="wl-subtitle">Personal watchlist and risk intelligence.</p>
-          </div>
-          <div className="wl-header-actions">
-            <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
-              <Plus size={15} /> Add Stock
-            </button>
-          </div>
-        </header>
-        <section className="wl-card wl-card--warm">
-          <p className="wl-meta-note" style={{ margin: 0, fontSize: 14 }}>
-            Your watchlist is empty. Add NSE stocks or load a starter set to inspect risk regimes, correlations, and hypothetical position exposure.
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
-              <Plus size={14} /> Add Stock
-            </button>
-            <button
-              type="button"
-              className="wl-btn-secondary"
-              disabled={starterSymbols.length === 0}
-              onClick={() => seedWatch(starterSymbols)}
-            >
-              Load 6 large-cap starters
-            </button>
-          </div>
-        </section>
-        {showAddModal && <AddStockModal watchSymbols={new Set()} onClose={() => setShowAddModal(false)} />}
-      </div>
-    )
-  }
 
   return (
     <div className="wl-root">
@@ -408,13 +375,13 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
         <div className="wl-header-left">
           <div className="wl-title-row">
             <h1 className="wl-title">My Stocks</h1>
-            <span className="wl-count-pill wl-num">{watch.length} watched</span>
+            {watch.length > 0 && <span className="wl-count-pill wl-num">{watch.length} watched</span>}
           </div>
           <p className="wl-subtitle">Personal watchlist and risk intelligence.</p>
         </div>
 
         <div className="wl-header-actions">
-          <nav className="wl-workspace-nav" role="tablist" aria-label="My Stocks workspaces">
+          {watch.length > 0 && <nav className="wl-workspace-nav" role="tablist" aria-label="My Stocks workspaces">
             {(
               [
                 ['overview', 'Overview'],
@@ -433,7 +400,7 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
                 {label}
               </button>
             ))}
-          </nav>
+          </nav>}
 
           <div className="wl-primary-actions">
             <button type="button" className="wl-btn-primary" onClick={() => setShowAddModal(true)}>
@@ -484,6 +451,19 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
                   >
                     Storage &amp; methodology note
                   </button>
+                  {watch.length > 0 && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="wl-btn-secondary"
+                      onClick={() => {
+                        setShowMenu(false)
+                        setConfirmClear(true)
+                      }}
+                    >
+                      Clear watchlist
+                    </button>
+                  )}
                 </div>
               )}
               <input
@@ -546,21 +526,24 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
 
       {error && <State request={{ error, retry }} />}
 
-      {/* Shared Selected Stock Context Strip — shown on Risk Analysis & Positions where Overview table is hidden */}
-      {tab !== 'overview' && selectedEntry && (
+      {selectedEntry && (
         <div className="wl-selected-strip" aria-label="Selected stock context">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
             <div>
               <strong style={{ fontSize: 15 }}>{selectedEntry.holding.symbol}</strong>{' '}
               <span className="wl-meta-note">{cleanName(selectedEntry.row?.name ?? selectedEntry.analytics?.name ?? '')}</span>
             </div>
-            <span className="wl-pill wl-num">Close: {priceInr(selectedEntry.row?.close ?? selectedEntry.analytics?.close)}</span>
-            {selectedEntry.row && !selectedEntry.row.volatility_warning && (
+            {valid(selectedEntry.row?.close ?? selectedEntry.analytics?.close) && (
+              <span className="wl-pill wl-num">Close {priceInr(selectedEntry.row?.close ?? selectedEntry.analytics?.close)}</span>
+            )}
+            {!selectedRisk.volatility_warning && (
               <>
-                <span className="wl-pill wl-num">Expected daily move: {dailyMove(selectedEntry.row.daily_rms_return) ?? '—'}</span>
-                <span className="wl-pill wl-num">
-                  21D Downside (10th pct): {valid(selectedEntry.row.raw_return_floor) ? signed(selectedEntry.row.raw_return_floor) : '—'}
-                </span>
+                {valid(selectedRisk.daily_rms_return) && (
+                  <span className="wl-pill wl-num">Expected daily move {dailyMove(selectedRisk.daily_rms_return)}</span>
+                )}
+                {valid(selectedRisk.raw_return_floor) && (
+                  <span className="wl-pill wl-num">21D downside {signed(selectedRisk.raw_return_floor)}</span>
+                )}
               </>
             )}
           </div>
@@ -569,6 +552,7 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
               type="button"
               className="wl-btn-secondary"
               onClick={() => toggleCompare(selectedEntry.holding.symbol)}
+              disabled={compare.length >= 4 && !compare.includes(selectedEntry.holding.symbol)}
             >
               <GitCompareArrows size={14} />
               {compare.includes(selectedEntry.holding.symbol)
@@ -580,14 +564,23 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
             <Link href={stockPath(selectedEntry.holding.symbol)} className="wl-btn-primary">
               Open stock <ArrowUpRight size={14} />
             </Link>
+            <button type="button" className="wl-icon-btn" aria-label="Clear selected stock" onClick={() => setSelectedSymbol(null)}>
+              <X size={16} />
+            </button>
           </div>
         </div>
       )}
 
-      {loading && entries.every((e) => !e.row) ? (
-        <div className="wl-card">
-          <span className="wl-meta-note">Loading watchlist intelligence…</span>
-        </div>
+      {loading && watch.length > 0 && <p className="wl-meta-note" role="status">Loading watchlist data…</p>}
+
+      {watch.length === 0 ? (
+        <section className="wl-card wl-card--warm">
+          <p className="wl-meta-note">Your watchlist is empty. Add a stock or import a saved watchlist from Secondary actions.</p>
+          <button type="button" className="wl-btn-secondary" disabled={!starterSymbols.length}
+            onClick={() => seedWatch(starterSymbols)}>
+            Load 6 large-cap starters
+          </button>
+        </section>
       ) : tab === 'overview' ? (
         <OverviewWorkspace
           entries={entries}
@@ -595,30 +588,27 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
           exposure={exposure}
           asOf={asOf}
           selectedSymbol={activeSelected}
-          onSelectSymbol={(sym) => navigate(stockPath(sym))}
+          onSelectSymbol={selectStock}
           riskFilter={riskFilter}
           onChangeRiskFilter={setRiskFilter}
           period={period}
           onChangePeriod={setPeriod}
           compare={compare}
           onRemoveStock={handleRemove}
-          onOpenAddModal={() => setShowAddModal(true)}
           onGoToPositions={() => switchTab('positions')}
         />
       ) : tab === 'risk' ? (
         <RiskAnalysisWorkspace
           entries={entries}
           exposure={exposure}
-          selectedSymbol={activeSelected}
-          onSelectSymbol={(sym) => navigate(stockPath(sym))}
-          onRetry={retry}
+          onSelectSymbol={selectStock}
         />
       ) : (
         <PositionsWorkspace
           entries={entries}
           exposure={exposure}
           selectedSymbol={activeSelected}
-          onSelectSymbol={(sym) => navigate(stockPath(sym))}
+          onSelectSymbol={selectStock}
           onGoToRiskAnalysis={() => switchTab('risk')}
         />
       )}
@@ -628,6 +618,26 @@ export default function Watchlist({ preview = false }: { preview?: boolean }) {
           watchSymbols={new Set(watch.map((w) => w.symbol))}
           onClose={() => setShowAddModal(false)}
         />
+      )}
+
+      {confirmClear && (
+        <Modal title="Clear watchlist?" close={() => setConfirmClear(false)}>
+          <p>Remove all {watch.length} watched stocks and their saved position sizes?</p>
+          <button
+            type="button"
+            className="wl-btn-primary"
+            onClick={() => {
+              save(ONBOARD_KEY, '1')
+              clearWatch()
+              setSelectedSymbol(null)
+              setUndoItem(null)
+              setRiskFilter('all')
+              setConfirmClear(false)
+            }}
+          >
+            Clear watchlist
+          </button>
+        </Modal>
       )}
 
       {pendingImport && (

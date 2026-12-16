@@ -14,6 +14,7 @@ import {
 import { setCompare, toggleCompare, toggleWatch, usePersonal } from '../personalStore'
 import { cost, swing, type Row } from '../selectors'
 import { Link } from '../ui'
+import { useSparklines } from '../Sparkline'
 import type { MatchReason } from './screenerFilters'
 
 interface StockInspectionDrawerProps {
@@ -27,7 +28,7 @@ function PriceHistoryChart({ points, positive }: { points: number[]; positive: b
   if (points.length < 2) {
     return (
       <div style={{ height: 64, display: 'flex', alignItems: 'center', fontSize: 12, color: 'var(--sc-muted-white)' }}>
-        Loading recent price series...
+Recent price history unavailable.
       </div>
     )
   }
@@ -156,7 +157,6 @@ export function StockInspectionDrawer({
   onClose,
 }: StockInspectionDrawerProps) {
   const { watch, compare } = usePersonal()
-  const [series, setSeries] = useState<number[]>([])
   const [showReplace, setShowReplace] = useState(false)
 
   useEffect(() => {
@@ -168,33 +168,7 @@ export function StockInspectionDrawer({
     return () => window.removeEventListener('keydown', onKey)
   }, [row, onClose])
 
-  const symbol = row?.symbol
-  useEffect(() => {
-    if (!symbol) return
-    let cancelled = false
-    fetch(`/api/v2/sparklines?symbols=${encodeURIComponent(symbol)}&points=63`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((res) => {
-        if (cancelled) return
-        const pts = res?.data?.sparklines?.[symbol] || res?.data?.series?.[symbol] || res?.series?.[symbol]
-        const arr = Array.isArray(pts) ? pts : (pts as { closes?: unknown[] })?.closes
-        if (Array.isArray(arr)) {
-          setSeries(
-            arr
-              .map((p) => (typeof p === 'number' ? p : (p as { close?: number })?.close))
-              .filter((n): n is number => typeof n === 'number' && Number.isFinite(n)),
-          )
-        } else {
-          setSeries([])
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setSeries([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [symbol])
+  const series = useSparklines(row ? [row.symbol] : [], 63)
 
   if (!row) return null
 
@@ -246,7 +220,7 @@ export function StockInspectionDrawer({
                 </span>
               )}
             </div>
-            <PriceHistoryChart points={series} positive={(row.ret_21d ?? 0) >= 0} />
+            <PriceHistoryChart points={series[row.symbol]?.closes ?? []} positive={(row.ret_21d ?? 0) >= 0} />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--sc-muted-white)' }}>
               <span>
                 Rank: <strong>{warn ? 'Withheld' : `#${count(row.rank)} of ${count(row.size)}`}</strong>

@@ -9,6 +9,7 @@ import {
   Star,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { useDashboard } from '../context'
 import { pageSize } from '../constants'
 import {
   cleanName,
@@ -111,12 +112,17 @@ function MiniSparkline({ points, positive }: { points?: number[]; positive: bool
   )
 }
 
+const noSparklines = new Map<string, number[]>()
+
 function useVisibleSparklines(symbols: string[], enabled: boolean) {
-  const [cache, setCache] = useState<Map<string, number[]>>(() => new Map())
+  const { meta } = useDashboard()
+  const hash = meta?.market_archive?.sha256 ?? meta?.manifest_hash
+  const [loaded, setLoaded] = useState<{ hash: string; series: Map<string, number[]> }>()
+  const cache = loaded && loaded.hash === hash ? loaded.series : noSparklines
   const key = symbols.join(',')
 
   useEffect(() => {
-    if (!enabled || !key) return
+    if (!enabled || !key || !hash) return
     const list = key.split(',').filter(Boolean)
     const missing = list.filter((s) => !cache.has(s))
     if (missing.length === 0) return
@@ -129,7 +135,7 @@ function useVisibleSparklines(symbols: string[], enabled: boolean) {
 
     Promise.all(
       chunks.map((chunk) =>
-        fetch(`/api/v2/sparklines?symbols=${encodeURIComponent(chunk.join(','))}&points=21`)
+        fetch(`/api/v2/sparklines?symbols=${encodeURIComponent(chunk.join(','))}&points=21`, { cache: 'no-store' })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
       ),
@@ -137,7 +143,8 @@ function useVisibleSparklines(symbols: string[], enabled: boolean) {
       if (cancelled) return
       const additions: Array<[string, number[]]> = []
       for (const res of results) {
-        const series = res?.data?.sparklines || res?.data?.series || res?.series
+        if (res?.snapshot_sha256 !== hash) continue
+        const series = res.data?.sparklines
         if (series && typeof series === 'object') {
           for (const [sym, pts] of Object.entries(series)) {
             const arr = Array.isArray(pts) ? pts : (pts as { closes?: unknown[] })?.closes
@@ -153,10 +160,10 @@ function useVisibleSparklines(symbols: string[], enabled: boolean) {
         }
       }
       if (additions.length > 0) {
-        setCache((prev) => {
-          const next = new Map(prev)
-          for (const [s, nums] of additions) next.set(s, nums)
-          return next
+        setLoaded((prev) => {
+          const series = new Map(prev?.hash === hash ? prev.series : undefined)
+          for (const [s, nums] of additions) series.set(s, nums)
+          return { hash, series }
         })
       }
     })
@@ -164,7 +171,7 @@ function useVisibleSparklines(symbols: string[], enabled: boolean) {
     return () => {
       cancelled = true
     }
-  }, [key, enabled, cache])
+  }, [key, enabled, hash, cache])
 
   return cache
 }

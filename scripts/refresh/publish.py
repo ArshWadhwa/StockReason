@@ -23,6 +23,7 @@ from scripts.refresh.fidelity import MODEL, digest
 from scripts.refresh.refresh_scores import TAPE, latest_score, write
 from scripts.refresh.sources import market_paths
 from scripts.refresh.rollover import NEXT
+from scripts.refresh.hold import active_hold
 
 POINTER='data/refresh/accepted/current.json'
 PANEL='data/processed/canonical_panel.parquet'
@@ -42,6 +43,8 @@ def switch_pointer(root, candidate, validator):
     temp=pointer.with_name('.current-'+uuid4().hex+'.json')
     try:
         write(temp,candidate)
+        if active_hold(root):
+            raise ValueError('Refresh publication is paused.')
         os.replace(temp,pointer)
     finally:
         temp.unlink(missing_ok=True)

@@ -1,6 +1,10 @@
 import { useMemo } from 'react'
 import { usePersonal } from './personalStore'
 import { useRows } from './useRows'
+import { useData } from './client'
+import { useDashboard } from './context'
+import { getPeriodReturn, watchedRisk, watchlistAnalyticsPath } from './watchlist/watchlistMetrics'
+import type { WatchlistAnalyticsPayload } from './watchlist/useWatchlistData'
 import { valid } from './format'
 import type { Row } from './selectors'
 
@@ -37,10 +41,16 @@ export type PortfolioExposure = {
  */
 export function usePortfolioExposure(): PortfolioExposure {
   const { watch } = usePersonal()
-  const { rows } = useRows('full', Boolean(watch.length))
+  const { rows } = useRows('full')
+  const { cohort } = useDashboard()
+  const needsAnalytics = watch.some((h) => h.quantity != null && !rows?.some((r) => r.symbol === h.symbol))
+  const { value: analytics } = useData<WatchlistAnalyticsPayload>(
+    needsAnalytics ? watchlistAnalyticsPath(watch.map((h) => h.symbol), cohort) : '',
+  )
 
   return useMemo(() => {
     const rowMap = new Map((rows ?? []).map((r) => [r.symbol, r]))
+    const bySymbol = new Map(analytics?.data.items.map((item) => [item.symbol, item]))
     let totalValue = 0
     let sizedCount = 0
     let coveredRiskCount = 0
@@ -56,21 +66,23 @@ export function usePortfolioExposure(): PortfolioExposure {
     for (const h of watch) {
       const r = rowMap.get(h.symbol)
       if (h.quantity == null) continue
+      const item = bySymbol.get(h.symbol)
+      const close = r?.close ?? item?.close
       const val =
         h.mode === 'amount'
           ? h.quantity
-          : r && valid(r.close)
-            ? h.quantity * r.close
+          : valid(close)
+            ? h.quantity * close
             : 0
       if (val <= 0) continue
 
       sizedCount += 1
       totalValue += val
 
-      const safe = r && !r.volatility_warning ? r : undefined
-      const ret21d = safe && valid(safe.ret_21d) ? safe.ret_21d : null
-      const dailyRms = safe && valid(safe.daily_rms_return) ? safe.daily_rms_return : null
-      const downsideFloor = safe && valid(safe.raw_return_floor) ? safe.raw_return_floor : null
+      const risk = watchedRisk(r, item)
+      const ret21d = getPeriodReturn(r, item, 21)
+      const dailyRms = !risk.volatility_warning && valid(risk.daily_rms_return) ? risk.daily_rms_return : null
+      const downsideFloor = !risk.volatility_warning && valid(risk.raw_return_floor) ? risk.raw_return_floor : null
 
       if (ret21d !== null) {
         retWeight += val
@@ -118,7 +130,7 @@ export function usePortfolioExposure(): PortfolioExposure {
       simultaneousDownsideAmount: coveredRiskCount > 0 ? downsideSum : null,
       simultaneousDownsidePct: totalValue > 0 && coveredRiskCount > 0 ? downsideSum / totalValue : null,
       positions,
-      ready: Boolean(rows),
+      ready: Boolean(rows) && (!needsAnalytics || Boolean(analytics)),
     }
-  }, [watch, rows])
+  }, [watch, rows, analytics, needsAnalytics])
 }

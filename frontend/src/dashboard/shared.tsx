@@ -212,7 +212,7 @@ export function PositionRuler({
     </span>
   )
 }
-export function Warning({ row }: { row: Row }) {
+export function Warning({ row }: { row: Pick<Row, "volatility_warning"> }) {
   const w = row.volatility_warning
   return w ? (
     <aside className="notice amber">

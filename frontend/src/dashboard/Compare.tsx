@@ -10,13 +10,13 @@ import { StockActions } from './PersonalActions'
 import { ComparisonValue } from './PredictionDossier'
 import { estimatorLabels, primary, type Estimator, type Prediction } from './predictionTypes'
 import type { NiftySeries } from './types'
-import { useRows } from './useRows'
 import { cleanName, change, share, dailyMove, fixed, money, pct, signed, tone, valid } from './format'
 import { Columns } from './QuantCharts'
 type Compared = Prediction & {
   name: string | null
   cohort: 'full' | 'liquid'
   close: number | null
+  activity: Record<'ret_21d' | 'ret_63d' | 'vol_20d' | 'turnover_value' | 'volume_ratio', number | null>
   normalized_prices: { date: string; value: number }[]
   rank_history: { date: string; percentile: number }[]
   peers: Record<string, number | null>
@@ -190,25 +190,20 @@ const groupHeadStyle: React.CSSProperties = {
 function Scorecard({
   rows,
   ids,
-  lookup,
-  safes,
   diffsOnly = false,
 }: {
   rows: Compared[]
   ids: readonly Estimator[]
-  lookup: Map<string, NonNullable<ReturnType<typeof useRows>['rows']>[number]>
-  safes: (NonNullable<ReturnType<typeof useRows>['rows']>[number] | undefined)[]
   diffsOnly?: boolean
 }) {
-  const extra = rows.map((r, i) => {
-    const row = lookup.get(r.symbol),
-      safe = safes[i]
+  const extra = rows.map((r) => {
+    const row = r.activity
     return {
       'Latest close': money(r.close),
-      '1-Month Return': change(safe?.ret_21d),
-      '3-Month Return': change(safe?.ret_63d),
-      'Model rank': r.rank ? '#' + r.rank.rank + ' / ' + r.rank.size : 'Under review',
-      'Recent 20-Day Swing': dailyMove(valid(safe?.vol_20d) ? safe.vol_20d / Math.sqrt(252) : null),
+      '1-Month Return': change(row?.ret_21d),
+      '3-Month Return': change(row?.ret_63d),
+      'Model rank': r.rank ? '#' + r.rank.rank + ' / ' + r.rank.size : null,
+      'Recent 20-Day Swing': dailyMove(valid(row?.vol_20d) ? row.vol_20d / Math.sqrt(252) : null),
       'Volume vs usual': valid(row?.volume_ratio) ? fixed(row.volume_ratio) + '×' : null,
       'Daily Traded Value (₹ Crore)': valid(row?.turnover_value)
         ? '₹' +
@@ -226,8 +221,8 @@ function Scorecard({
     const validVals = vals.filter(valid)
     return validVals.length > 1 ? (high ? Math.max(...validVals) : Math.min(...validVals)) : null
   }
-  const best1M = bestNum(safes.map((s) => s?.ret_21d), true)
-  const best3M = bestNum(safes.map((s) => s?.ret_63d), true)
+  const best1M = bestNum(rows.map((r) => r.activity?.ret_21d), true)
+  const best3M = bestNum(rows.map((r) => r.activity?.ret_63d), true)
   const bestRank = bestNum(rows.map((r) => r.rank?.rank))
   const renderExtraRow = (k: keyof (typeof extra)[number]) => {
     if (diffsOnly && rows.length > 1 && new Set(extra.map((v) => v[k] ?? '—')).size <= 1) return null
@@ -236,11 +231,11 @@ function Scorecard({
         <th scope="row">{k}</th>
         {extra.map((v, i) => {
           const isBest =
-            (k === '1-Month Return' && best1M !== null && safes[i]?.ret_21d === best1M) ||
-            (k === '3-Month Return' && best3M !== null && safes[i]?.ret_63d === best3M) ||
+            (k === '1-Month Return' && best1M !== null && rows[i].activity?.ret_21d === best1M) ||
+            (k === '3-Month Return' && best3M !== null && rows[i].activity?.ret_63d === best3M) ||
             (k === 'Model rank' && bestRank !== null && rows[i].rank?.rank === bestRank)
         const toneClass =
-          k === '1-Month Return' ? tone(safes[i]?.ret_21d) : k === '3-Month Return' ? tone(safes[i]?.ret_63d) : ''
+          k === '1-Month Return' ? tone(rows[i].activity?.ret_21d) : k === '3-Month Return' ? tone(rows[i].activity?.ret_63d) : ''
         const cls = [toneClass, isBest ? 'compare-best' : ''].filter(Boolean).join(' ') || undefined
         return (
           <td key={rows[i].symbol} className={cls}>
@@ -328,7 +323,8 @@ function Scorecard({
           {ids === primary ? (
             <>
               {renderGroup('Price & Momentum')}
-              {(['Latest close', '1-Month Return', '3-Month Return', 'Model rank'] as const).map(renderExtraRow)}
+              {(['Latest close', '1-Month Return', '3-Month Return'] as const).map(renderExtraRow)}
+              {rows.every((row) => row.rank) && renderExtraRow('Model rank')}
               {renderGroup('21-Day Risk Estimates')}
               {ids.map(renderEstimatorRow)}
               {(['Recent 20-Day Swing', 'Volume vs usual', 'Daily Traded Value (₹ Crore)'] as const).map(
@@ -362,8 +358,6 @@ export default function Compare() {
   )
   const nifty = useData<NiftySeries>(showNifty ? '/benchmark/nifty50' : '')
   const d = resource.value?.data
-  const lookup = new Map(useRows('full').rows?.map((r) => [r.symbol, r]))
-  const safes = d ? d.map((r) => (r.anomaly_date ? undefined : lookup.get(r.symbol))) : []
   return (
     <div className="compare-page">
       <section className="compare-hero">
@@ -442,11 +436,7 @@ export default function Compare() {
                   <small style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {money(r.close) ?? '—'} · {r.cohort === 'liquid' ? 'Top 400' : 'All stocks'}
                   </small>
-                  <small>
-                    {r.rank
-                      ? 'Model position ' + r.rank.rank + ' / ' + r.rank.size
-                      : 'Model rank under review'}
-                  </small>
+                  {r.rank && <small>Model position {r.rank.rank} / {r.rank.size}</small>}
                 </article>
               ))}
               {d.length < 4 && (
@@ -483,7 +473,7 @@ export default function Compare() {
                   const calmest = pick((r) => r.modules.pairwise_risk_ranking.prediction)
                   const tightest = pick((r) => r.modules.raw_downside_floor.prediction, true)
                   const lowestCost = pick((r) => r.modules.liquidity_regime.prediction)
-                  const bestRank = pick((r) => r.rank?.rank)
+                  const bestRank = d.every((row) => row.rank) ? pick((r) => r.rank?.rank) : null
                   return (
                     <>
                       <article className="bento-kpi-card compare-leader-card" style={{ '--leader-accent': '#0d9488', minHeight: 124 } as React.CSSProperties}>
@@ -516,16 +506,18 @@ export default function Compare() {
                           <span>{lowestCost ? pct(lowestCost.val) : '—'}</span>
                         </div>
                       </article>
-                      <article className="bento-kpi-card compare-leader-card" style={{ '--leader-accent': '#7c3aed', minHeight: 124 } as React.CSSProperties}>
-                        <div className="bento-kpi-foot" style={{ justifyContent: 'space-between', width: '100%' }}>
-                          <strong>Highest Rank</strong>
-                          <span className="compare-leader-badge" aria-hidden="true"><Award size={14} /></span>
-                        </div>
-                        <div className="bento-kpi-value" style={{ fontSize: 24 }}>{bestRank?.symbol ?? '—'}</div>
-                        <div className="bento-kpi-foot">
-                          <span>{bestRank ? `Rank #${bestRank.val}` : '—'}</span>
-                        </div>
-                      </article>
+                      {bestRank && (
+                        <article className="bento-kpi-card compare-leader-card" style={{ '--leader-accent': '#7c3aed', minHeight: 124 } as React.CSSProperties}>
+                          <div className="bento-kpi-foot" style={{ justifyContent: 'space-between', width: '100%' }}>
+                            <strong>Highest Rank</strong>
+                            <span className="compare-leader-badge" aria-hidden="true"><Award size={14} /></span>
+                          </div>
+                          <div className="bento-kpi-value" style={{ fontSize: 24 }}>{bestRank.symbol}</div>
+                          <div className="bento-kpi-foot">
+                            <span>Rank #{bestRank.val}</span>
+                          </div>
+                        </article>
+                      )}
                     </>
                   )
                 })()}
@@ -554,12 +546,13 @@ export default function Compare() {
               </div>
               <p>Each series starts at 100 on its first observation in the chosen period.</p>
               <Trajectories rows={d} months={months} nifty={showNifty ? nifty.value?.data.series : undefined} />
-              <h2>Saved rank percentiles</h2>
-              <p>
-                Rank follows each listing’s stated universe. Earlier verified observations remain visible for
-                flagged stocks.
-              </p>
-              <Trajectories rows={d} months={months} rank />
+              {d.every((row) => row.rank_history.length >= 2) && (
+                <>
+                  <h2>Saved rank percentiles</h2>
+                  <p>Rank follows each listing’s stated universe.</p>
+                  <Trajectories rows={d} months={months} rank />
+                </>
+              )}
             </section>
             <section className="bento-card compare-section-card compare-section-scorecard">
               <div className="line">
@@ -578,11 +571,11 @@ export default function Compare() {
               <p>
                 Green highlights mark the more favorable reading for that measure. Lower risk reading ≠ a recommendation.
               </p>
-              <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} diffsOnly={diffsOnly} />
+              <Scorecard rows={d} ids={primary} diffsOnly={diffsOnly} />
             </section>
             <details className="prediction-tier">
               <summary>Approved engine details</summary>
-              <Scorecard rows={d} ids={primary} lookup={lookup} safes={safes} />
+              <Scorecard rows={d} ids={primary} />
             </details>
             <section className="bento-card compare-section-card compare-section-peer">
               <h2>Peer profile</h2>
